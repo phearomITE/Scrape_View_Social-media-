@@ -749,16 +749,19 @@ export function normalizeBrightDataRecord(raw, classified) {
   }
 
   // Facebook (Post or Reel)
-  const isReel = finalUrl.toLowerCase().includes('/reel') || finalUrl.toLowerCase().includes('fb.watch');
+  const isReel =
+    finalUrl.toLowerCase().includes('/reel') || finalUrl.toLowerCase().includes('fb.watch');
   const creator =
     rec.user_username_raw ||
     rec.page_name ||
+    rec.profile_name ||
     rec.author_name ||
     rec.user_handle ||
     'Facebook Page';
-  const caption = rec.content || rec.description || rec.post_text || rec.title || 'Facebook Post';
+  const caption =
+    rec.content || rec.description || rec.post_text || rec.text || rec.title || 'Facebook Post';
   const views = parseCompactNumber(
-    rec.video_view_count ?? rec.play_count ?? rec.views ?? rec.video_plays ?? 0
+    rec.video_view_count ?? rec.play_count ?? rec.views ?? rec.video_plays ?? rec.num_views ?? 0
   );
   const likes = parseCompactNumber(
     rec.likes ?? rec.num_likes ?? rec.reaction_count ?? rec.reactions ?? 0
@@ -816,53 +819,64 @@ async function resolveCanonicalUrl(classified) {
     if (reclass?.valid) classified = reclass;
   }
 
-  const isShort =
-    host.startsWith('vt.tiktok.com') ||
-    host.startsWith('vm.tiktok.com') ||
-    host.startsWith('m.tiktok.com') ||
-    pathname.startsWith('/t/') ||
-    host.includes('fb.watch') ||
-    host.includes('fb.me') ||
-    pathname.startsWith('/share/');
+  let current = classified;
+  for (let hop = 0; hop < 3; hop++) {
+    const h = current.parsed?.hostname?.toLowerCase() || '';
+    const p = current.parsed?.pathname?.toLowerCase() || '';
+    const needsHop =
+      h.startsWith('vt.tiktok.com') ||
+      h.startsWith('vm.tiktok.com') ||
+      h.startsWith('m.tiktok.com') ||
+      p.startsWith('/t/') ||
+      h.includes('fb.watch') ||
+      h.includes('fb.me') ||
+      p.startsWith('/share/');
 
-  if (!isShort) return classified;
+    if (!needsHop) break;
 
-  try {
-    const res = await safeFetch(
-      classified.url,
-      {
-        method: 'GET',
-        redirect: 'manual',
-        headers: {
-          'User-Agent': BROWSER_UA,
-          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-          'Accept-Language': 'en-US,en;q=0.9',
-          'Sec-Fetch-Mode': 'navigate',
-          'Sec-Fetch-Dest': 'document',
-          'Sec-Fetch-Site': 'none'
-        }
-      },
-      7000
-    );
-    const loc = res.headers.get('location');
-    const resolvedRaw = loc ? new URL(loc, classified.url).toString() : res.url;
-    if (resolvedRaw && !resolvedRaw.includes('/login')) {
+    try {
+      const res = await safeFetch(
+        current.url,
+        {
+          method: 'GET',
+          redirect: 'manual',
+          headers: {
+            'User-Agent': BROWSER_UA,
+            Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.9',
+            'Sec-Fetch-Mode': 'navigate',
+            'Sec-Fetch-Dest': 'document',
+            'Sec-Fetch-Site': 'none'
+          }
+        },
+        7000
+      );
+      const loc = res.headers.get('location');
+      if (!loc) break;
+      const resolvedRaw = new URL(loc, current.url).toString();
+      if (!resolvedRaw || resolvedRaw.includes('/login')) break;
+
       let cleanUrl = resolvedRaw;
-      if (classified.platform === 'tiktok') {
+      if (current.platform === 'tiktok') {
         cleanUrl = resolvedRaw.split('?')[0];
-      } else if (classified.platform === 'facebook') {
+      } else if (current.platform === 'facebook') {
         const u = new URL(resolvedRaw);
         u.searchParams.delete('rdid');
         u.searchParams.delete('share_url');
+        u.searchParams.delete('mibextid');
         cleanUrl = u.toString();
       }
       const reclass = classifyUrl(cleanUrl);
-      if (reclass?.valid) return reclass;
+      if (reclass?.valid && reclass.url !== current.url) {
+        current = reclass;
+      } else {
+        break;
+      }
+    } catch {
+      break;
     }
-  } catch {
-    // Keep original URL if redirect lookup fails (Bright Data also follows redirects)
   }
-  return classified;
+  return current;
 }
 
 async function scrapeViaBrightData(classified, { apiKey, datasets = {} } = {}) {
@@ -1027,7 +1041,8 @@ export async function triggerBrightDataBatch(rawUrls, { env = {}, brightData = {
           snapshotId: data.snapshot_id,
           datasetId: group.datasetId,
           platform: group.platform,
-          count: group.urls.length
+          count: group.urls.length,
+          urls: group.urls
         });
       } else {
         errors.push({

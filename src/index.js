@@ -194,11 +194,12 @@ export default {
         });
       }
 
-      // 5b. Poll Bright Data Snapshot & Persist Completed Records to D1
+      // 5b. Poll Bright Data Snapshot & Persist Completed Records to D1 (with Live Edge fallback)
       if (pathname === '/api/brightdata/poll' && method === 'POST') {
         const body = await request.json().catch(() => null);
         const snapshotId = String(body?.snapshotId || '').trim();
         const platform = String(body?.platform || 'tiktok');
+        const urls = Array.isArray(body?.urls) ? body.urls : [];
         const brightData = body?.brightData || {};
         if (!snapshotId) {
           return jsonResponse({ error: 'Missing snapshotId.' }, 400);
@@ -212,6 +213,16 @@ export default {
         const saved = [];
         for (const rec of polled.records || []) {
           saved.push(await upsertPost(env.DB, rec));
+        }
+
+        // If Bright Data returned 0 records for any URLs, fall back cleanly to Live Edge extraction
+        if (saved.length === 0 && urls.length > 0) {
+          for (const fallbackUrl of urls.slice(0, 5)) {
+            const liveScraped = await scrapeUrl(fallbackUrl, { env, provider: 'live' });
+            if (!liveScraped.error) {
+              saved.push(await upsertPost(env.DB, liveScraped));
+            }
+          }
         }
 
         return jsonResponse({

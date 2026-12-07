@@ -169,6 +169,7 @@ export default function App() {
               const polled = await pollBrightDataJob({
                 snapshotId: job.snapshotId,
                 platform: job.platform,
+                urls: job.urls || [],
                 brightData: brightDataConfig
               });
               if (polled.status === 'running') continue;
