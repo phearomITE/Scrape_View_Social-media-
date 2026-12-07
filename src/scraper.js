@@ -644,20 +644,30 @@ export function resolveBrightDataDatasetId(classified, overrides = {}) {
 export function normalizeBrightDataRecord(raw, classified) {
   const rec = Array.isArray(raw) ? raw[0] : raw;
   if (!rec || typeof rec !== 'object') return null;
+  if (rec.error || rec.error_code) {
+    return {
+      error: true,
+      url: classified.url,
+      message: `Bright Data could not extract this URL: ${rec.error || rec.error_code}`
+    };
+  }
 
   const { platform, url } = classified;
   const finalUrl = rec.url || rec.post_url || rec.video_url || url;
 
   if (platform === 'tiktok') {
+    const handleFromUrl =
+      (rec.profile_url || finalUrl || '').match(/\/(@[^/?]+)/)?.[1] || '';
     const rawCreator =
       rec.author_unique_id ||
+      handleFromUrl ||
       rec.profile_username ||
       rec.account_id ||
       rec.author?.uniqueId ||
       rec.author_name ||
       '';
     const creator = rawCreator
-      ? rawCreator.startsWith('@')
+      ? rawCreator.startsWith('@') || rawCreator.includes(' ')
         ? rawCreator
         : `@${rawCreator}`
       : '@tiktok_creator';
@@ -753,82 +763,286 @@ export function normalizeBrightDataRecord(raw, classified) {
   };
 }
 
-async function scrapeViaBrightData(classified, { apiKey, datasets = {} } = {}) {
-  const datasetId = resolveBrightDataDatasetId(classified, datasets);
-  const endpoint = `https://api.brightdata.com/datasets/v3/scrape?dataset_id=${encodeURIComponent(
-    datasetId
-  )}&format=json`;
+async function resolveCanonicalUrl(classified) {
+  const host = classified.parsed?.hostname?.toLowerCase() || '';
+  const isShort =
+    host.startsWith('vt.tiktok.com') ||
+    host.startsWith('vm.tiktok.com') ||
+    host.includes('fb.watch') ||
+    host.includes('youtu.be');
+  if (!isShort) return classified;
 
-  const res = await safeFetch(
-    endpoint,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json'
+  try {
+    const res = await safeFetch(
+      classified.url,
+      {
+        method: 'GET',
+        headers: { 'User-Agent': BROWSER_UA }
       },
-      body: JSON.stringify([{ url: classified.url }])
-    },
-    25000
-  );
+      7000
+    );
+    if (res.url && !res.url.includes('/login')) {
+      const cleanUrl =
+        classified.platform === 'tiktok' ? res.url.split('?')[0] : res.url;
+      const reclass = classifyUrl(cleanUrl);
+      if (reclass?.valid) return reclass;
+    }
+  } catch {
+    // Keep original URL if redirect lookup fails
+  }
+  return classified;
+}
 
-  if (res.status === 202) {
-    // Bright Data switched to async snapshot; poll briefly before timing out
-    const pending = await res.json().catch(() => ({}));
-    if (pending?.snapshot_id) {
-      const snapUrl = `https://api.brightdata.com/datasets/v3/snapshot/${encodeURIComponent(
-        pending.snapshot_id
-      )}?format=json`;
-      for (let attempt = 0; attempt < 4; attempt++) {
-        await new Promise((r) => setTimeout(r, 3500));
-        const pollRes = await safeFetch(
-          snapUrl,
-          { headers: { Authorization: `Bearer ${apiKey}` } },
-          10000
-        );
-        if (pollRes.status === 200) {
-          const data = await pollRes.json().catch(() => null);
-          const normalized = normalizeBrightDataRecord(data, classified);
-          if (normalized) return normalized;
-          break;
+async function scrapeViaBrightData(classified, { apiKey, datasets = {} } = {}) {
+  try {
+    const resolved = await resolveCanonicalUrl(classified);
+    const datasetId = resolveBrightDataDatasetId(resolved, datasets);
+    const endpoint = `https://api.brightdata.com/datasets/v3/scrape?dataset_id=${encodeURIComponent(
+      datasetId
+    )}&format=json`;
+
+    const res = await safeFetch(
+      endpoint,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify([{ url: resolved.url }])
+      },
+      70000
+    );
+
+    if (res.status === 202) {
+      // Bright Data switched to async snapshot; poll until ready
+      const pending = await res.json().catch(() => ({}));
+      if (pending?.snapshot_id) {
+        const snapUrl = `https://api.brightdata.com/datasets/v3/snapshot/${encodeURIComponent(
+          pending.snapshot_id
+        )}?format=json`;
+        for (let attempt = 0; attempt < 8; attempt++) {
+          await new Promise((r) => setTimeout(r, 4000));
+          const pollRes = await safeFetch(
+            snapUrl,
+            { headers: { Authorization: `Bearer ${apiKey}` } },
+            15000
+          );
+          if (pollRes.status === 200) {
+            const data = await pollRes.json().catch(() => null);
+            const normalized = normalizeBrightDataRecord(data, resolved);
+            if (normalized) return normalized;
+            break;
+          }
         }
+        return {
+          error: true,
+          url: resolved.url,
+          message: `Bright Data snapshot ${pending.snapshot_id} is still processing. Please click Scrape again in a few seconds.`
+        };
       }
+    }
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
       return {
         error: true,
-        url: classified.url,
-        message: `Bright Data snapshot ${pending.snapshot_id} is still processing. Please retry in a few seconds.`
+        url: resolved.url,
+        message: `Bright Data API error (${res.status}): ${errText.slice(0, 220) || res.statusText}`
       };
+    }
+
+    const text = await res.text();
+    let parsed = null;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      const firstLine = text.split('\n').find((l) => l.trim().startsWith('{'));
+      if (firstLine) parsed = JSON.parse(firstLine);
+    }
+
+    const normalized = normalizeBrightDataRecord(parsed, resolved);
+    if (!normalized) {
+      return {
+        error: true,
+        url: resolved.url,
+        message: 'Bright Data returned an empty record for this URL.'
+      };
+    }
+    return normalized;
+  } catch (err) {
+    return {
+      error: true,
+      url: classified.url,
+      message:
+        err?.name === 'AbortError'
+          ? 'Bright Data request timed out while scraping this link. Please try again.'
+          : `Bright Data request failed: ${err?.message || String(err)}`
+    };
+  }
+}
+
+export async function triggerBrightDataBatch(rawUrls, { env = {}, brightData = {} } = {}) {
+  const apiKey = (brightData?.apiKey || env.BRIGHTDATA_API_KEY || '').trim();
+  if (!apiKey) {
+    return {
+      jobs: [],
+      errors: [
+        {
+          error: true,
+          message:
+            'Bright Data API key is not configured. Enter your Bright Data API token or set BRIGHTDATA_API_KEY on Cloudflare Workers.'
+        }
+      ]
+    };
+  }
+
+  const datasets = brightData?.datasets || {};
+  const groups = new Map();
+  const errors = [];
+
+  for (const rawUrl of rawUrls.slice(0, 15)) {
+    const classified = classifyUrl(rawUrl);
+    if (!classified || !classified.valid) {
+      errors.push({
+        error: true,
+        url: rawUrl,
+        message: 'Unsupported URL. Only TikTok, Facebook, and YouTube links are supported.'
+      });
+      continue;
+    }
+    const resolved = await resolveCanonicalUrl(classified);
+    const datasetId = resolveBrightDataDatasetId(resolved, datasets);
+    const key = `${datasetId}::${resolved.platform}`;
+    if (!groups.has(key)) {
+      groups.set(key, { datasetId, platform: resolved.platform, urls: [] });
+    }
+    groups.get(key).urls.push(resolved.url);
+  }
+
+  const jobs = [];
+  for (const group of groups.values()) {
+    try {
+      const endpoint = `https://api.brightdata.com/datasets/v3/trigger?dataset_id=${encodeURIComponent(
+        group.datasetId
+      )}&format=json`;
+      const res = await safeFetch(
+        endpoint,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(group.urls.map((u) => ({ url: u })))
+        },
+        15000
+      );
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        errors.push({
+          error: true,
+          url: group.urls[0],
+          message: `Bright Data API error (${res.status}): ${errText.slice(0, 220) || res.statusText}`
+        });
+        continue;
+      }
+
+      const data = await res.json().catch(() => ({}));
+      if (data?.snapshot_id) {
+        jobs.push({
+          snapshotId: data.snapshot_id,
+          datasetId: group.datasetId,
+          platform: group.platform,
+          count: group.urls.length
+        });
+      } else {
+        errors.push({
+          error: true,
+          url: group.urls[0],
+          message: 'Bright Data did not return a snapshot_id.'
+        });
+      }
+    } catch (err) {
+      errors.push({
+        error: true,
+        url: group.urls[0],
+        message: `Bright Data trigger failed: ${err?.message || String(err)}`
+      });
     }
   }
 
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    return {
-      error: true,
-      url: classified.url,
-      message: `Bright Data API error (${res.status}): ${errText.slice(0, 180) || res.statusText}`
-    };
+  return { jobs, errors };
+}
+
+export async function pollBrightDataSnapshot(
+  snapshotId,
+  { env = {}, brightData = {}, platform = 'tiktok' } = {}
+) {
+  const apiKey = (brightData?.apiKey || env.BRIGHTDATA_API_KEY || '').trim();
+  if (!apiKey) {
+    return { status: 'error', message: 'Bright Data API key is not configured.' };
   }
 
-  const text = await res.text();
-  let parsed = null;
   try {
-    parsed = JSON.parse(text);
-  } catch {
-    // Handle NDJSON fallback if returned line-delimited
-    const firstLine = text.split('\n').find((l) => l.trim().startsWith('{'));
-    if (firstLine) parsed = JSON.parse(firstLine);
-  }
+    const snapUrl = `https://api.brightdata.com/datasets/v3/snapshot/${encodeURIComponent(
+      snapshotId
+    )}?format=json`;
+    const res = await safeFetch(
+      snapUrl,
+      { headers: { Authorization: `Bearer ${apiKey}` } },
+      15000
+    );
 
-  const normalized = normalizeBrightDataRecord(parsed, classified);
-  if (!normalized) {
+    if (res.status === 202) {
+      return { status: 'running', snapshotId };
+    }
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      return {
+        status: 'error',
+        snapshotId,
+        message: `Bright Data snapshot error (${res.status}): ${errText.slice(0, 200) || res.statusText}`
+      };
+    }
+
+    const text = await res.text();
+    let parsed = [];
+    try {
+      const json = JSON.parse(text);
+      parsed = Array.isArray(json) ? json : [json];
+    } catch {
+      parsed = text
+        .split('\n')
+        .map((l) => l.trim())
+        .filter((l) => l.startsWith('{'))
+        .map((l) => JSON.parse(l));
+    }
+
+    const records = [];
+    const errors = [];
+    for (const item of parsed) {
+      const itemUrl = item?.url || item?.post_url || item?.video_url || '';
+      const classified = classifyUrl(itemUrl) || { valid: true, platform, url: itemUrl };
+      const normalized = normalizeBrightDataRecord(item, classified);
+      if (!normalized) continue;
+      if (normalized.error) {
+        errors.push(normalized);
+      } else {
+        records.push(normalized);
+      }
+    }
+
+    return { status: 'ready', snapshotId, records, errors };
+  } catch (err) {
     return {
-      error: true,
-      url: classified.url,
-      message: 'Bright Data returned an empty record for this URL.'
+      status: 'error',
+      snapshotId,
+      message: `Bright Data poll failed: ${err?.message || String(err)}`
     };
   }
-  return normalized;
 }
 
 export async function scrapeUrl(rawUrl, { env = {}, provider = 'live', brightData = {} } = {}) {

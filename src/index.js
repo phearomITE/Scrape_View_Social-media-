@@ -3,7 +3,11 @@
  * Full-stack API + Dashboard UI backed by Cloudflare D1
  */
 
-import { scrapeUrl } from './scraper.js';
+import {
+  scrapeUrl,
+  triggerBrightDataBatch,
+  pollBrightDataSnapshot
+} from './scraper.js';
 import {
   listPosts,
   getPostById,
@@ -143,7 +147,7 @@ export default {
         });
       }
 
-      // 5. Batch Scrape URLs & Persist to D1 (Live Edge or Bright Data Scraper API)
+      // 5. Batch Scrape URLs & Persist to D1 (Live Edge or Bright Data Async Trigger)
       if (pathname === '/api/scrape' && method === 'POST') {
         const body = await request.json().catch(() => null);
         const urls = Array.isArray(body?.urls) ? body.urls : [];
@@ -152,6 +156,16 @@ export default {
 
         if (urls.length === 0) {
           return jsonResponse({ error: 'Provide a non-empty "urls" array.' }, 400);
+        }
+
+        if (provider === 'brightdata') {
+          const { jobs, errors } = await triggerBrightDataBatch(urls, { env, brightData });
+          return jsonResponse({
+            mode: 'brightdata',
+            status: jobs.length > 0 ? 'pending' : 'error',
+            jobs,
+            errors
+          });
         }
 
         // Cap per-request batch to stay well within Workers subrequest limits
@@ -175,6 +189,36 @@ export default {
           failed: errors.length,
           results,
           errors
+        });
+      }
+
+      // 5b. Poll Bright Data Snapshot & Persist Completed Records to D1
+      if (pathname === '/api/brightdata/poll' && method === 'POST') {
+        const body = await request.json().catch(() => null);
+        const snapshotId = String(body?.snapshotId || '').trim();
+        const platform = String(body?.platform || 'tiktok');
+        const brightData = body?.brightData || {};
+        if (!snapshotId) {
+          return jsonResponse({ error: 'Missing snapshotId.' }, 400);
+        }
+
+        const polled = await pollBrightDataSnapshot(snapshotId, { env, brightData, platform });
+        if (polled.status !== 'ready') {
+          return jsonResponse(polled);
+        }
+
+        const saved = [];
+        for (const rec of polled.records || []) {
+          saved.push(await upsertPost(env.DB, rec));
+        }
+
+        return jsonResponse({
+          status: 'ready',
+          snapshotId,
+          processed: saved.length,
+          failed: (polled.errors || []).length,
+          results: saved,
+          errors: polled.errors || []
         });
       }
 

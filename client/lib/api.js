@@ -8,7 +8,7 @@ async function requestJson(url, options = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || data.message || `Request failed (${res.status})`);
+    throw new Error(data.message || data.error || `Request failed (${res.status})`);
   }
   return data;
 }
@@ -45,6 +45,13 @@ export async function scrapeUrls({
       provider: mode === 'brightdata' ? 'brightdata' : 'live',
       brightData: mode === 'brightdata' ? brightData : undefined
     })
+  });
+}
+
+export async function pollBrightDataJob({ snapshotId, platform, brightData = {} }) {
+  return requestJson('/api/brightdata/poll', {
+    method: 'POST',
+    body: JSON.stringify({ snapshotId, platform, brightData })
   });
 }
 

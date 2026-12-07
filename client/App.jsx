@@ -13,6 +13,7 @@ import {
   fetchHealth,
   fetchPosts,
   scrapeUrls,
+  pollBrightDataJob,
   refreshAllPosts,
   refreshSinglePost,
   updatePostMetrics,
@@ -110,6 +111,52 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [loadPosts, search]);
 
+  const pollBrightDataJobs = useCallback(
+    async (jobs) => {
+      for (const job of jobs) {
+        const pollLoop = async () => {
+          for (let attempt = 0; attempt < 45; attempt++) {
+            await new Promise((r) => setTimeout(r, 4000));
+            try {
+              const polled = await pollBrightDataJob({
+                snapshotId: job.snapshotId,
+                platform: job.platform,
+                brightData: brightDataConfig
+              });
+              if (polled.status === 'running') continue;
+              if (polled.status === 'ready') {
+                if (polled.processed > 0) {
+                  pushToast(
+                    `Bright Data saved ${polled.processed} ${job.platform} post${
+                      polled.processed > 1 ? 's' : ''
+                    } to Cloudflare D1.`,
+                    'success'
+                  );
+                } else {
+                  const firstErr = polled.errors?.[0]?.message;
+                  pushToast(
+                    firstErr || `Bright Data finished (${job.platform}) with 0 extractable posts.`,
+                    'error'
+                  );
+                }
+                await loadPosts();
+                return;
+              }
+              pushToast(polled.message || 'Bright Data job failed.', 'error');
+              return;
+            } catch (err) {
+              pushToast(err.message || 'Bright Data polling error', 'error');
+              return;
+            }
+          }
+          pushToast('Bright Data job is taking longer than expected. Refresh shortly.', 'info');
+        };
+        pollLoop();
+      }
+    },
+    [brightDataConfig, loadPosts, pushToast]
+  );
+
   const handleScrape = async (urls) => {
     setIsScraping(true);
     try {
@@ -119,6 +166,17 @@ export default function App() {
         customApiUrl,
         brightData: brightDataConfig
       });
+
+      if (res.status === 'pending' && Array.isArray(res.jobs) && res.jobs.length > 0) {
+        const totalLinks = res.jobs.reduce((acc, j) => acc + (j.count || 1), 0);
+        pushToast(
+          `Bright Data is collecting ${totalLinks} link${totalLinks > 1 ? 's' : ''}… results will appear automatically (usually 30–60s).`,
+          'info'
+        );
+        pollBrightDataJobs(res.jobs);
+        return true;
+      }
+
       const processed = res.processed ?? res.results?.length ?? 0;
       const failed = res.failed ?? res.errors?.length ?? 0;
       if (processed > 0) {
