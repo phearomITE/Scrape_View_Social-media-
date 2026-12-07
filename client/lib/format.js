@@ -64,6 +64,10 @@ export function getPlatformMeta(platform) {
 }
 
 export const SOURCE_META = {
+  brightdata: {
+    label: 'Bright Data',
+    className: 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-300 border-cyan-500/20'
+  },
   live_html: {
     label: 'Live',
     className: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 border-emerald-500/20'

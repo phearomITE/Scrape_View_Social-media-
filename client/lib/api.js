@@ -26,7 +26,12 @@ export async function fetchPosts({ platform = 'all', q = '', sort = 'newest' } =
   return requestJson(`/api/posts${qs ? `?${qs}` : ''}`);
 }
 
-export async function scrapeUrls({ urls, mode = 'live', customApiUrl = '' }) {
+export async function scrapeUrls({
+  urls,
+  mode = 'brightdata',
+  customApiUrl = '',
+  brightData = {}
+}) {
   if (mode === 'custom' && customApiUrl.trim()) {
     return requestJson(customApiUrl.trim(), {
       method: 'POST',
@@ -35,19 +40,31 @@ export async function scrapeUrls({ urls, mode = 'live', customApiUrl = '' }) {
   }
   return requestJson('/api/scrape', {
     method: 'POST',
-    body: JSON.stringify({ urls })
+    body: JSON.stringify({
+      urls,
+      provider: mode === 'brightdata' ? 'brightdata' : 'live',
+      brightData: mode === 'brightdata' ? brightData : undefined
+    })
   });
 }
 
-export async function refreshAllPosts() {
+export async function refreshAllPosts({ mode = 'live', brightData = {} } = {}) {
   return requestJson('/api/posts/refresh-all', {
-    method: 'POST'
+    method: 'POST',
+    body: JSON.stringify({
+      provider: mode === 'brightdata' ? 'brightdata' : 'live',
+      brightData: mode === 'brightdata' ? brightData : undefined
+    })
   });
 }
 
-export async function refreshSinglePost(id) {
+export async function refreshSinglePost(id, { mode = 'live', brightData = {} } = {}) {
   return requestJson(`/api/posts/${encodeURIComponent(id)}/refresh`, {
-    method: 'POST'
+    method: 'POST',
+    body: JSON.stringify({
+      provider: mode === 'brightdata' ? 'brightdata' : 'live',
+      brightData: mode === 'brightdata' ? brightData : undefined
+    })
   });
 }
 

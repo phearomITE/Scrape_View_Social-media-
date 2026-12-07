@@ -616,7 +616,222 @@ async function scrapeFacebook(classified) {
   };
 }
 
-export async function scrapeUrl(rawUrl, { env = {} } = {}) {
+// ============================================================================
+// BRIGHT DATA WEB SCRAPER API PROVIDER (TikTok, Facebook Posts/Reels, YouTube)
+// ============================================================================
+export const BRIGHTDATA_DEFAULTS = {
+  tiktok: 'gd_lu702nij2f790tmv9h',
+  facebook_post: 'gd_lyclm1571iy3mv57zw',
+  facebook_reel: 'gd_lyclm3ey2q6rww027t',
+  youtube: 'gd_lk56epmy2i5g7lzu0k'
+};
+
+export function resolveBrightDataDatasetId(classified, overrides = {}) {
+  const { platform, url } = classified;
+  if (platform === 'tiktok') {
+    return overrides.tiktok || BRIGHTDATA_DEFAULTS.tiktok;
+  }
+  if (platform === 'youtube') {
+    return overrides.youtube || BRIGHTDATA_DEFAULTS.youtube;
+  }
+  const isReel = url.toLowerCase().includes('/reel') || url.toLowerCase().includes('fb.watch');
+  if (isReel) {
+    return overrides.facebook_reel || BRIGHTDATA_DEFAULTS.facebook_reel;
+  }
+  return overrides.facebook_post || BRIGHTDATA_DEFAULTS.facebook_post;
+}
+
+export function normalizeBrightDataRecord(raw, classified) {
+  const rec = Array.isArray(raw) ? raw[0] : raw;
+  if (!rec || typeof rec !== 'object') return null;
+
+  const { platform, url } = classified;
+  const finalUrl = rec.url || rec.post_url || rec.video_url || url;
+
+  if (platform === 'tiktok') {
+    const rawCreator =
+      rec.author_unique_id ||
+      rec.profile_username ||
+      rec.account_id ||
+      rec.author?.uniqueId ||
+      rec.author_name ||
+      '';
+    const creator = rawCreator
+      ? rawCreator.startsWith('@')
+        ? rawCreator
+        : `@${rawCreator}`
+      : '@tiktok_creator';
+    const views = parseCompactNumber(rec.play_count ?? rec.views ?? rec.video_play_count ?? 0);
+    const likes = parseCompactNumber(rec.digg_count ?? rec.likes ?? rec.like_count ?? 0);
+    const comments = parseCompactNumber(rec.comment_count ?? rec.comments ?? rec.num_comments ?? 0);
+    const shares = parseCompactNumber(rec.share_count ?? rec.shares ?? rec.num_shares ?? 0);
+    const saves = parseCompactNumber(rec.collect_count ?? rec.saves ?? rec.bookmark_count ?? 0);
+    const caption = rec.description || rec.desc || rec.title || 'TikTok Video';
+
+    return {
+      id: makeStableId('tiktok', finalUrl),
+      platform: 'tiktok',
+      contentType: finalUrl.includes('/photo/') ? 'Photo Carousel' : 'Video',
+      creator,
+      url: finalUrl,
+      caption,
+      views,
+      likes,
+      comments,
+      shares,
+      saves,
+      engagementRate: calculateEngagementRate({ views, likes, comments, shares }),
+      scrapeSource: 'brightdata',
+      scrapeNote: 'Extracted via Bright Data Web Scraper API',
+      scrapedAt: new Date().toISOString()
+    };
+  }
+
+  if (platform === 'youtube') {
+    const isShort = finalUrl.toLowerCase().includes('/shorts/');
+    const creator =
+      rec.youtuber || rec.channel_name || rec.channel_title || rec.author || 'YouTube Creator';
+    const caption = rec.title || rec.video_title || rec.description || 'YouTube Video';
+    const views = parseCompactNumber(rec.views ?? rec.view_count ?? 0);
+    const likes = parseCompactNumber(rec.likes ?? rec.like_count ?? 0);
+    const comments = parseCompactNumber(rec.num_comments ?? rec.comment_count ?? rec.comments ?? 0);
+
+    return {
+      id: makeStableId('youtube', finalUrl),
+      platform: 'youtube',
+      contentType: isShort ? 'Short' : 'Video',
+      creator,
+      url: finalUrl,
+      caption,
+      views,
+      likes,
+      comments,
+      shares: 0,
+      saves: 0,
+      engagementRate: calculateEngagementRate({ views, likes, comments, shares: 0 }),
+      scrapeSource: 'brightdata',
+      scrapeNote: 'Extracted via Bright Data Web Scraper API',
+      scrapedAt: new Date().toISOString()
+    };
+  }
+
+  // Facebook (Post or Reel)
+  const isReel = finalUrl.toLowerCase().includes('/reel') || finalUrl.toLowerCase().includes('fb.watch');
+  const creator =
+    rec.user_username_raw ||
+    rec.page_name ||
+    rec.author_name ||
+    rec.user_handle ||
+    'Facebook Page';
+  const caption = rec.content || rec.description || rec.post_text || rec.title || 'Facebook Post';
+  const views = parseCompactNumber(
+    rec.video_view_count ?? rec.play_count ?? rec.views ?? rec.video_plays ?? 0
+  );
+  const likes = parseCompactNumber(
+    rec.likes ?? rec.num_likes ?? rec.reaction_count ?? rec.reactions ?? 0
+  );
+  const comments = parseCompactNumber(rec.num_comments ?? rec.comment_count ?? rec.comments ?? 0);
+  const shares = parseCompactNumber(rec.num_shares ?? rec.share_count ?? rec.shares ?? 0);
+  const saves = parseCompactNumber(rec.saves ?? rec.num_saves ?? 0);
+
+  return {
+    id: makeStableId('facebook', finalUrl),
+    platform: 'facebook',
+    contentType: isReel ? 'Reel' : 'Video Post',
+    creator,
+    url: finalUrl,
+    caption,
+    views,
+    likes,
+    comments,
+    shares,
+    saves,
+    engagementRate: calculateEngagementRate({ views, likes, comments, shares }),
+    scrapeSource: 'brightdata',
+    scrapeNote: 'Extracted via Bright Data Web Scraper API',
+    scrapedAt: new Date().toISOString()
+  };
+}
+
+async function scrapeViaBrightData(classified, { apiKey, datasets = {} } = {}) {
+  const datasetId = resolveBrightDataDatasetId(classified, datasets);
+  const endpoint = `https://api.brightdata.com/datasets/v3/scrape?dataset_id=${encodeURIComponent(
+    datasetId
+  )}&format=json`;
+
+  const res = await safeFetch(
+    endpoint,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify([{ url: classified.url }])
+    },
+    25000
+  );
+
+  if (res.status === 202) {
+    // Bright Data switched to async snapshot; poll briefly before timing out
+    const pending = await res.json().catch(() => ({}));
+    if (pending?.snapshot_id) {
+      const snapUrl = `https://api.brightdata.com/datasets/v3/snapshot/${encodeURIComponent(
+        pending.snapshot_id
+      )}?format=json`;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        await new Promise((r) => setTimeout(r, 3500));
+        const pollRes = await safeFetch(
+          snapUrl,
+          { headers: { Authorization: `Bearer ${apiKey}` } },
+          10000
+        );
+        if (pollRes.status === 200) {
+          const data = await pollRes.json().catch(() => null);
+          const normalized = normalizeBrightDataRecord(data, classified);
+          if (normalized) return normalized;
+          break;
+        }
+      }
+      return {
+        error: true,
+        url: classified.url,
+        message: `Bright Data snapshot ${pending.snapshot_id} is still processing. Please retry in a few seconds.`
+      };
+    }
+  }
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    return {
+      error: true,
+      url: classified.url,
+      message: `Bright Data API error (${res.status}): ${errText.slice(0, 180) || res.statusText}`
+    };
+  }
+
+  const text = await res.text();
+  let parsed = null;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    // Handle NDJSON fallback if returned line-delimited
+    const firstLine = text.split('\n').find((l) => l.trim().startsWith('{'));
+    if (firstLine) parsed = JSON.parse(firstLine);
+  }
+
+  const normalized = normalizeBrightDataRecord(parsed, classified);
+  if (!normalized) {
+    return {
+      error: true,
+      url: classified.url,
+      message: 'Bright Data returned an empty record for this URL.'
+    };
+  }
+  return normalized;
+}
+
+export async function scrapeUrl(rawUrl, { env = {}, provider = 'live', brightData = {} } = {}) {
   const classified = classifyUrl(rawUrl);
   if (!classified || !classified.valid) {
     return {
@@ -624,6 +839,22 @@ export async function scrapeUrl(rawUrl, { env = {} } = {}) {
       url: rawUrl,
       message: 'Unsupported URL. Only TikTok, Facebook, and YouTube links are supported.'
     };
+  }
+
+  const bdKey = (brightData?.apiKey || env.BRIGHTDATA_API_KEY || '').trim();
+  if (provider === 'brightdata') {
+    if (!bdKey) {
+      return {
+        error: true,
+        url: rawUrl,
+        message:
+          'Bright Data API key is not configured. Enter your Bright Data API token in Bright Data Settings or set BRIGHTDATA_API_KEY on Cloudflare Workers.'
+      };
+    }
+    return scrapeViaBrightData(classified, {
+      apiKey: bdKey,
+      datasets: brightData?.datasets || {}
+    });
   }
 
   if (classified.platform === 'youtube') {

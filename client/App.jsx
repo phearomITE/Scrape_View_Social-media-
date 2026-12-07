@@ -37,8 +37,19 @@ export default function App() {
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState('newest');
 
-  const [scrapeMode, setScrapeMode] = useState('live');
+  const [scrapeMode, setScrapeMode] = useState(() => {
+    if (typeof window === 'undefined') return 'brightdata';
+    return localStorage.getItem('socialpulse-engine') || 'brightdata';
+  });
   const [customApiUrl, setCustomApiUrl] = useState('');
+  const [brightDataConfig, setBrightDataConfig] = useState(() => {
+    if (typeof window === 'undefined') return { apiKey: '', datasets: {} };
+    try {
+      return JSON.parse(localStorage.getItem('socialpulse-brightdata') || '{"apiKey":"","datasets":{}}');
+    } catch {
+      return { apiKey: '', datasets: {} };
+    }
+  });
   const [isScraping, setIsScraping] = useState(false);
   const [isRefreshingAll, setIsRefreshingAll] = useState(false);
   const [refreshingId, setRefreshingId] = useState(null);
@@ -81,6 +92,14 @@ export default function App() {
   }, [platform, search, sort, pushToast]);
 
   useEffect(() => {
+    localStorage.setItem('socialpulse-engine', scrapeMode);
+  }, [scrapeMode]);
+
+  useEffect(() => {
+    localStorage.setItem('socialpulse-brightdata', JSON.stringify(brightDataConfig));
+  }, [brightDataConfig]);
+
+  useEffect(() => {
     fetchHealth().then(setHealth).catch(() => {});
   }, []);
 
@@ -97,7 +116,8 @@ export default function App() {
       const res = await scrapeUrls({
         urls,
         mode: scrapeMode,
-        customApiUrl
+        customApiUrl,
+        brightData: brightDataConfig
       });
       const processed = res.processed ?? res.results?.length ?? 0;
       const failed = res.failed ?? res.errors?.length ?? 0;
@@ -109,7 +129,12 @@ export default function App() {
           'success'
         );
       } else {
-        pushToast('No URLs could be scraped. Verify that the links are valid public TikTok, YouTube, or Facebook URLs.', 'error');
+        const firstErr = res.errors?.[0]?.message;
+        pushToast(
+          firstErr ||
+            'No URLs could be scraped. Verify that the links are valid public TikTok, YouTube, or Facebook URLs.',
+          'error'
+        );
       }
       await loadPosts();
       return processed > 0;
@@ -124,7 +149,10 @@ export default function App() {
   const handleRefreshAll = async () => {
     setIsRefreshingAll(true);
     try {
-      const res = await refreshAllPosts();
+      const res = await refreshAllPosts({
+        mode: scrapeMode,
+        brightData: brightDataConfig
+      });
       pushToast(`Refreshed ${res.refreshed || 0} tracked posts.`, 'success');
       await loadPosts();
     } catch (err) {
@@ -137,7 +165,10 @@ export default function App() {
   const handleRefreshSingle = async (post) => {
     setRefreshingId(post.id);
     try {
-      await refreshSinglePost(post.id);
+      await refreshSinglePost(post.id, {
+        mode: scrapeMode,
+        brightData: brightDataConfig
+      });
       pushToast(`Updated metrics for ${post.creator}.`, 'success');
       await loadPosts();
     } catch (err) {
@@ -228,6 +259,9 @@ export default function App() {
                   onModeChange={setScrapeMode}
                   customApiUrl={customApiUrl}
                   onCustomApiUrlChange={setCustomApiUrl}
+                  brightDataConfig={brightDataConfig}
+                  onBrightDataConfigChange={setBrightDataConfig}
+                  serverHasBrightData={Boolean(health?.brightDataConfigured)}
                   onScrape={handleScrape}
                   isScraping={isScraping}
                 />
@@ -294,6 +328,9 @@ export default function App() {
                   onModeChange={setScrapeMode}
                   customApiUrl={customApiUrl}
                   onCustomApiUrlChange={setCustomApiUrl}
+                  brightDataConfig={brightDataConfig}
+                  onBrightDataConfigChange={setBrightDataConfig}
+                  serverHasBrightData={Boolean(health?.brightDataConfigured)}
                   onScrape={handleScrape}
                   isScraping={isScraping}
                   expanded

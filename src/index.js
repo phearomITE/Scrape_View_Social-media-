@@ -99,6 +99,7 @@ export default {
           service: 'socialpulse-scraper',
           database: dbOk ? 'd1_connected' : 'missing_binding',
           totalPosts,
+          brightDataConfigured: Boolean(env.BRIGHTDATA_API_KEY),
           timestamp: new Date().toISOString()
         });
       }
@@ -142,10 +143,12 @@ export default {
         });
       }
 
-      // 5. Batch Scrape URLs & Persist to D1 (Live Production Engine)
+      // 5. Batch Scrape URLs & Persist to D1 (Live Edge or Bright Data Scraper API)
       if (pathname === '/api/scrape' && method === 'POST') {
         const body = await request.json().catch(() => null);
         const urls = Array.isArray(body?.urls) ? body.urls : [];
+        const provider = body?.provider === 'brightdata' ? 'brightdata' : 'live';
+        const brightData = body?.brightData || {};
 
         if (urls.length === 0) {
           return jsonResponse({ error: 'Provide a non-empty "urls" array.' }, 400);
@@ -157,7 +160,7 @@ export default {
         const errors = [];
 
         for (const rawUrl of batch) {
-          const scraped = await scrapeUrl(rawUrl, { env });
+          const scraped = await scrapeUrl(rawUrl, { env, provider, brightData });
           if (scraped.error) {
             errors.push(scraped);
             continue;
@@ -167,7 +170,7 @@ export default {
         }
 
         return jsonResponse({
-          mode: 'live',
+          mode: provider,
           processed: results.length,
           failed: errors.length,
           results,
@@ -177,12 +180,15 @@ export default {
 
       // 6. Refresh All Tracked Posts
       if (pathname === '/api/posts/refresh-all' && method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const provider = body?.provider === 'brightdata' ? 'brightdata' : 'live';
+        const brightData = body?.brightData || {};
         const posts = await listPosts(env.DB, { sort: 'newest' });
         const targets = posts.slice(0, 10);
         const updated = [];
 
         for (const post of targets) {
-          const refreshed = await refreshOnePost(env.DB, post, env);
+          const refreshed = await refreshOnePost(env.DB, post, env, { provider, brightData });
           if (refreshed) updated.push(refreshed);
         }
 
@@ -198,7 +204,10 @@ export default {
         if (subAction === 'refresh' && method === 'POST') {
           const post = await getPostById(env.DB, postId);
           if (!post) return jsonResponse({ error: 'Post not found.' }, 404);
-          const saved = await refreshOnePost(env.DB, post, env);
+          const body = await request.json().catch(() => ({}));
+          const provider = body?.provider === 'brightdata' ? 'brightdata' : 'live';
+          const brightData = body?.brightData || {};
+          const saved = await refreshOnePost(env.DB, post, env, { provider, brightData });
           return jsonResponse({ result: saved });
         }
 
@@ -241,8 +250,8 @@ export default {
   }
 };
 
-async function refreshOnePost(db, post, env) {
-  const scraped = await scrapeUrl(post.url, { env });
+async function refreshOnePost(db, post, env, { provider = 'live', brightData = {} } = {}) {
+  const scraped = await scrapeUrl(post.url, { env, provider, brightData });
   if (scraped.error) {
     return post;
   }

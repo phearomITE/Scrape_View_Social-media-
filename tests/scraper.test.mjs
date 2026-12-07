@@ -6,7 +6,9 @@ import {
   parseCompactNumber,
   parseYouTubeHtml,
   parseTikTokHtml,
-  parseFacebookHtml
+  parseFacebookHtml,
+  normalizeBrightDataRecord,
+  resolveBrightDataDatasetId
 } from '../src/scraper.js';
 import { buildCsvExport } from '../src/db.js';
 
@@ -123,4 +125,41 @@ test('buildCsvExport outputs exact 12 columns with UTF-8 BOM', () => {
   );
   assert.equal(lines.length, 2);
   assert.ok(lines[1].startsWith('TIKTOK,Video,@techpulse.kh,'));
+});
+
+test('normalizeBrightDataRecord normalizes TikTok, Facebook Reel, and YouTube payloads', () => {
+  const tt = normalizeBrightDataRecord(
+    {
+      author_unique_id: 'techpulse.kh',
+      description: 'Foldable camera test',
+      play_count: 500000,
+      digg_count: 40000,
+      comment_count: 1000,
+      share_count: 2000,
+      collect_count: 3500
+    },
+    classifyUrl('https://www.tiktok.com/@techpulse.kh/video/7441892301928374')
+  );
+  assert.equal(tt.creator, '@techpulse.kh');
+  assert.equal(tt.views, 500000);
+  assert.equal(tt.saves, 3500);
+  assert.equal(tt.scrapeSource, 'brightdata');
+  assert.equal(tt.engagementRate, 8.6);
+
+  const fbClass = classifyUrl('https://www.facebook.com/reel/1092837465192837');
+  assert.equal(resolveBrightDataDatasetId(fbClass), 'gd_lyclm3ey2q6rww027t');
+  const fb = normalizeBrightDataRecord(
+    {
+      page_name: 'Khmer Street Eats',
+      content: 'Crispy recipe',
+      video_view_count: 100000,
+      likes: 5000,
+      num_comments: 200,
+      num_shares: 800
+    },
+    fbClass
+  );
+  assert.equal(fb.creator, 'Khmer Street Eats');
+  assert.equal(fb.contentType, 'Reel');
+  assert.equal(fb.engagementRate, 6);
 });
