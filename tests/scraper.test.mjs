@@ -12,12 +12,34 @@ import {
 } from '../src/scraper.js';
 import { buildCsvExport } from '../src/db.js';
 
-test('classifyUrl detects TikTok, Facebook, and YouTube URLs', () => {
+test('classifyUrl detects all TikTok, Facebook, and YouTube link formats', () => {
+  // TikTok variants
   assert.equal(classifyUrl('https://www.tiktok.com/@techpulse.kh/video/7441892301928374').platform, 'tiktok');
+  assert.equal(classifyUrl('https://vt.tiktok.com/ZSsTW2sK1/').platform, 'tiktok');
+  assert.equal(classifyUrl('https://vm.tiktok.com/ZM8abc123/').platform, 'tiktok');
+  assert.equal(classifyUrl('https://www.tiktok.com/t/ZT8abc123/').platform, 'tiktok');
+  assert.equal(classifyUrl('https://m.tiktok.com/v/7441892301928374.html').platform, 'tiktok');
+  assert.equal(classifyUrl('https://www.tiktok.com/@user/photo/7441892301928374').platform, 'tiktok');
+
+  // YouTube variants
   assert.equal(classifyUrl('https://www.youtube.com/watch?v=9a8b7c6d5e4').platform, 'youtube');
   assert.equal(classifyUrl('https://youtu.be/dQw4w9WgXcQ').platform, 'youtube');
+  assert.equal(classifyUrl('https://www.youtube.com/shorts/abc123def45').platform, 'youtube');
+  assert.equal(classifyUrl('https://www.youtube.com/live/abc123def45').platform, 'youtube');
+  assert.equal(classifyUrl('https://m.youtube.com/watch?v=dQw4w9WgXcQ').platform, 'youtube');
+  assert.equal(classifyUrl('https://music.youtube.com/watch?v=dQw4w9WgXcQ').platform, 'youtube');
+  assert.equal(classifyUrl('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ').platform, 'youtube');
+
+  // Facebook variants
   assert.equal(classifyUrl('https://www.facebook.com/reel/1092837465192837').platform, 'facebook');
+  assert.equal(classifyUrl('https://www.facebook.com/share/v/16vHxjMhnZ/').platform, 'facebook');
+  assert.equal(classifyUrl('https://www.facebook.com/share/r/16vHxjMhnZ/').platform, 'facebook');
+  assert.equal(classifyUrl('https://www.facebook.com/share/p/16vHxjMhnZ/').platform, 'facebook');
   assert.equal(classifyUrl('https://fb.watch/vX92kLmP1/').platform, 'facebook');
+  assert.equal(classifyUrl('https://fb.me/e/123456').platform, 'facebook');
+  assert.equal(classifyUrl('https://m.facebook.com/story.php?story_fbid=123456&id=789').platform, 'facebook');
+  assert.equal(classifyUrl('https://web.facebook.com/watch/?v=123456789').platform, 'facebook');
+
   assert.equal(classifyUrl('https://example.com/post/1').valid, false);
 });
 

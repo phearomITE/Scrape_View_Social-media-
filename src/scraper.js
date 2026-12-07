@@ -27,13 +27,29 @@ export function classifyUrl(rawUrl) {
     const parsed = new URL(normalizedUrl);
     const host = parsed.hostname.toLowerCase();
 
-    if (host.includes('tiktok.com')) {
+    if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) {
       return { valid: true, platform: 'tiktok', url: normalizedUrl, parsed };
     }
-    if (host.includes('facebook.com') || host.includes('fb.watch') || host.includes('fb.com')) {
+    if (
+      host === 'facebook.com' ||
+      host.endsWith('.facebook.com') ||
+      host === 'fb.watch' ||
+      host.endsWith('.fb.watch') ||
+      host === 'fb.com' ||
+      host.endsWith('.fb.com') ||
+      host === 'fb.me' ||
+      host.endsWith('.fb.me')
+    ) {
       return { valid: true, platform: 'facebook', url: normalizedUrl, parsed };
     }
-    if (host.includes('youtube.com') || host.includes('youtu.be')) {
+    if (
+      host === 'youtube.com' ||
+      host.endsWith('.youtube.com') ||
+      host === 'youtu.be' ||
+      host.endsWith('.youtu.be') ||
+      host === 'youtube-nocookie.com' ||
+      host.endsWith('.youtube-nocookie.com')
+    ) {
       return { valid: true, platform: 'youtube', url: normalizedUrl, parsed };
     }
     return { valid: false, platform: 'unknown', url: normalizedUrl };
@@ -91,7 +107,7 @@ function extractYouTubeVideoId(parsedUrl) {
   const parts = parsedUrl.pathname.split('/').filter(Boolean);
   if (host.includes('youtu.be') && parts[0]) return parts[0];
   if (parsedUrl.searchParams.get('v')) return parsedUrl.searchParams.get('v');
-  const idx = parts.findIndex((p) => p === 'shorts' || p === 'embed' || p === 'live');
+  const idx = parts.findIndex((p) => p === 'shorts' || p === 'embed' || p === 'live' || p === 'v');
   if (idx !== -1 && parts[idx + 1]) return parts[idx + 1];
   return null;
 }
@@ -107,7 +123,9 @@ function deterministicHash(str) {
 
 function makeStableId(platform, url) {
   const prefix = platform === 'tiktok' ? 'tt' : platform === 'facebook' ? 'fb' : 'yt';
-  const idMatch = url.match(/(?:video|reel|videos|shorts)\/([A-Za-z0-9_-]{6,})/) || url.match(/[?&]v=([A-Za-z0-9_-]{6,})/);
+  const idMatch =
+    url.match(/(?:video|photo|reel|reels|videos|posts|shorts|live|embed|share\/[vrp])\/([A-Za-z0-9_-]{6,})/i) ||
+    url.match(/[?&](?:v|fbid|story_fbid)=([A-Za-z0-9_-]{6,})/i);
   if (idMatch) {
     return `${prefix}_${idMatch[1].slice(0, 16)}`;
   }
@@ -634,7 +652,12 @@ export function resolveBrightDataDatasetId(classified, overrides = {}) {
   if (platform === 'youtube') {
     return overrides.youtube || BRIGHTDATA_DEFAULTS.youtube;
   }
-  const isReel = url.toLowerCase().includes('/reel') || url.toLowerCase().includes('fb.watch');
+  const lower = url.toLowerCase();
+  const isReel =
+    lower.includes('/reel/') ||
+    lower.includes('/reels/') ||
+    lower.includes('/share/r/') ||
+    lower.includes('fb.watch');
   if (isReel) {
     return overrides.facebook_reel || BRIGHTDATA_DEFAULTS.facebook_reel;
   }
@@ -765,11 +788,43 @@ export function normalizeBrightDataRecord(raw, classified) {
 
 async function resolveCanonicalUrl(classified) {
   const host = classified.parsed?.hostname?.toLowerCase() || '';
+  const pathname = classified.parsed?.pathname?.toLowerCase() || '';
+
+  // Normalize YouTube links (youtu.be, m.youtube.com, music.youtube.com, embed, live, shorts)
+  if (classified.platform === 'youtube') {
+    const vid = extractYouTubeVideoId(classified.parsed);
+    if (vid) {
+      const canonical = pathname.includes('/shorts/')
+        ? `https://www.youtube.com/shorts/${vid}`
+        : `https://www.youtube.com/watch?v=${vid}`;
+      const reclass = classifyUrl(canonical);
+      if (reclass?.valid) return reclass;
+    }
+    return classified;
+  }
+
+  // Normalize mobile Facebook hosts (m.facebook.com, mbasic.facebook.com, web.facebook.com)
+  if (
+    classified.platform === 'facebook' &&
+    (host.startsWith('m.') || host.startsWith('mbasic.') || host.startsWith('web.'))
+  ) {
+    const normalized = classified.url.replace(
+      /^https?:\/\/(m|mbasic|web)\.facebook\.com/i,
+      'https://www.facebook.com'
+    );
+    const reclass = classifyUrl(normalized);
+    if (reclass?.valid) classified = reclass;
+  }
+
   const isShort =
     host.startsWith('vt.tiktok.com') ||
     host.startsWith('vm.tiktok.com') ||
+    host.startsWith('m.tiktok.com') ||
+    pathname.startsWith('/t/') ||
     host.includes('fb.watch') ||
-    host.includes('youtu.be');
+    host.includes('fb.me') ||
+    pathname.startsWith('/share/');
+
   if (!isShort) return classified;
 
   try {
@@ -777,7 +832,10 @@ async function resolveCanonicalUrl(classified) {
       classified.url,
       {
         method: 'GET',
-        headers: { 'User-Agent': BROWSER_UA }
+        headers: {
+          'User-Agent': BROWSER_UA,
+          'Accept-Language': 'en-US,en;q=0.9'
+        }
       },
       7000
     );
@@ -788,7 +846,7 @@ async function resolveCanonicalUrl(classified) {
       if (reclass?.valid) return reclass;
     }
   } catch {
-    // Keep original URL if redirect lookup fails
+    // Keep original URL if redirect lookup fails (Bright Data also follows redirects)
   }
   return classified;
 }

@@ -43,7 +43,9 @@ async function serveDistFromGithub(pathname) {
   const isAsset = pathname.startsWith('/assets/') && !pathname.includes('..');
   const targetPath = isAsset ? pathname : '/index.html';
   const upstream = await fetch(`${GITHUB_DIST_BASE}${targetPath}`, {
-    cf: { cacheTtl: isAsset ? 86400 : 60, cacheEverything: true }
+    cf: isAsset
+      ? { cacheTtl: 86400, cacheEverything: true }
+      : { cacheTtl: 0, cacheEverything: false }
   });
   if (!upstream.ok) {
     return new Response(`Unable to load dashboard asset (${targetPath}): HTTP ${upstream.status}`, {

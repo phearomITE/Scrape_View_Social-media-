@@ -101,16 +101,40 @@ export const SOURCE_META = {
 export function detectPlatform(url) {
   const lower = String(url || '').toLowerCase();
   if (lower.includes('tiktok.com')) return 'tiktok';
-  if (lower.includes('youtube.com') || lower.includes('youtu.be')) return 'youtube';
-  if (lower.includes('facebook.com') || lower.includes('fb.watch') || lower.includes('fb.com')) {
+  if (
+    lower.includes('youtube.com') ||
+    lower.includes('youtu.be') ||
+    lower.includes('youtube-nocookie.com')
+  ) {
+    return 'youtube';
+  }
+  if (
+    lower.includes('facebook.com') ||
+    lower.includes('fb.watch') ||
+    lower.includes('fb.com') ||
+    lower.includes('fb.me')
+  ) {
     return 'facebook';
   }
   return 'unknown';
 }
 
 export function parseUrlsFromInput(text) {
-  return text
-    .split(/[\n,\s]+/)
-    .map((u) => u.trim())
-    .filter((u) => /^https?:\/\//i.test(u));
+  const raw = String(text || '');
+  const matches =
+    raw.match(
+      /(?:https?:\/\/[^\s"'<>]+|(?:www\.|m\.|vt\.|vm\.|web\.|mbasic\.|music\.)?(?:tiktok\.com|facebook\.com|fb\.watch|fb\.com|fb\.me|youtube\.com|youtu\.be|youtube-nocookie\.com)\/[^\s"'<>]+)/gi
+    ) || [];
+
+  const seen = new Set();
+  const out = [];
+  for (let m of matches) {
+    m = m.replace(/[),.;!?]+$/, '');
+    if (!/^https?:\/\//i.test(m)) m = `https://${m}`;
+    if (!seen.has(m)) {
+      seen.add(m);
+      out.push(m);
+    }
+  }
+  return out;
 }
