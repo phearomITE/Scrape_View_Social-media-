@@ -21,6 +21,40 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Headers': 'Content-Type, Authorization'
 };
 
+const GITHUB_DIST_BASE =
+  'https://raw.githubusercontent.com/phearomITE/Scrape_View_Social-media-/main/dist';
+
+function contentTypeForPath(pathname) {
+  if (pathname.endsWith('.js') || pathname.endsWith('.mjs')) {
+    return 'application/javascript; charset=utf-8';
+  }
+  if (pathname.endsWith('.css')) return 'text/css; charset=utf-8';
+  if (pathname.endsWith('.svg')) return 'image/svg+xml';
+  if (pathname.endsWith('.png')) return 'image/png';
+  if (pathname.endsWith('.json')) return 'application/json; charset=utf-8';
+  return 'text/html; charset=utf-8';
+}
+
+async function serveDistFromGithub(pathname) {
+  const isAsset = pathname.startsWith('/assets/') && !pathname.includes('..');
+  const targetPath = isAsset ? pathname : '/index.html';
+  const upstream = await fetch(`${GITHUB_DIST_BASE}${targetPath}`, {
+    cf: { cacheTtl: isAsset ? 86400 : 60, cacheEverything: true }
+  });
+  if (!upstream.ok) {
+    return new Response(`Unable to load dashboard asset (${targetPath}): HTTP ${upstream.status}`, {
+      status: 502
+    });
+  }
+  return new Response(upstream.body, {
+    status: 200,
+    headers: {
+      'Content-Type': contentTypeForPath(targetPath),
+      'Cache-Control': isAsset ? 'public, max-age=31536000, immutable' : 'no-cache'
+    }
+  });
+}
+
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -48,7 +82,7 @@ export default {
         if (env.ASSETS) {
           return env.ASSETS.fetch(request);
         }
-        return jsonResponse({ error: 'Frontend assets not built. Run "npm run build".' }, 404);
+        return serveDistFromGithub(pathname);
       }
 
       // 2. Health Check
