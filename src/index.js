@@ -13,7 +13,6 @@ import {
   getPostHistory,
   buildCsvExport
 } from './db.js';
-import { DASHBOARD_HTML } from './ui.js';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -43,15 +42,12 @@ export default {
     }
 
     try {
-      // 1. Serve Dashboard UI
-      if ((pathname === '/' || pathname === '/index.html') && method === 'GET') {
-        return new Response(DASHBOARD_HTML, {
-          status: 200,
-          headers: {
-            'Content-Type': 'text/html; charset=utf-8',
-            'Cache-Control': 'no-cache'
-          }
-        });
+      // 1. Serve React Dashboard Static Assets for non-API routes
+      if (!pathname.startsWith('/api/')) {
+        if (env.ASSETS) {
+          return env.ASSETS.fetch(request);
+        }
+        return jsonResponse({ error: 'Frontend assets not built. Run "npm run build".' }, 404);
       }
 
       // 2. Health Check

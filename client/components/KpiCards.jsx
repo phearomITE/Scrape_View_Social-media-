@@ -1,0 +1,136 @@
+import React, { useEffect, useState } from 'react';
+import { motion, animate } from 'framer-motion';
+import { Eye, Heart, MessageCircle, TrendingUp, ArrowUpRight } from 'lucide-react';
+import { formatCompact } from '../lib/format.js';
+
+function AnimatedValue({ value, format = 'compact', suffix = '' }) {
+  const [display, setDisplay] = useState(value);
+
+  useEffect(() => {
+    const controls = animate(display, value, {
+      duration: 0.65,
+      ease: [0.22, 1, 0.36, 1],
+      onUpdate: (latest) => setDisplay(latest)
+    });
+    return () => controls.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+
+  if (format === 'percent') {
+    return (
+      <>
+        {Number(display || 0).toFixed(2)}
+        {suffix}
+      </>
+    );
+  }
+  return (
+    <>
+      {formatCompact(Math.round(display || 0))}
+      {suffix}
+    </>
+  );
+}
+
+export default function KpiCards({ posts }) {
+  const totalViews = posts.reduce((acc, p) => acc + (Number(p.views) || 0), 0);
+  const totalDeltaViews = posts.reduce((acc, p) => acc + (Number(p.lastDeltaViews) || 0), 0);
+  const totalLikes = posts.reduce((acc, p) => acc + (Number(p.likes) || 0), 0);
+  const totalInteractions = posts.reduce(
+    (acc, p) => acc + (Number(p.comments) || 0) + (Number(p.shares) || 0) + (Number(p.saves) || 0),
+    0
+  );
+  const avgEngagement =
+    posts.length > 0
+      ? posts.reduce((acc, p) => acc + (Number(p.engagementRate) || 0), 0) / posts.length
+      : 0;
+
+  const cards = [
+    {
+      label: 'Combined Views',
+      value: totalViews,
+      format: 'compact',
+      icon: Eye,
+      badge: totalDeltaViews > 0 ? `+${formatCompact(totalDeltaViews)} recent` : `${posts.length} tracked`,
+      accent: 'from-indigo-500/15 to-cyan-500/10 text-indigo-500 dark:text-indigo-400',
+      ring: 'group-hover:border-indigo-500/30'
+    },
+    {
+      label: 'Total Likes',
+      value: totalLikes,
+      format: 'compact',
+      icon: Heart,
+      badge: totalViews > 0 ? `${((totalLikes / totalViews) * 100).toFixed(1)}% like rate` : '0% like rate',
+      accent: 'from-rose-500/15 to-pink-500/10 text-rose-500 dark:text-rose-400',
+      ring: 'group-hover:border-rose-500/30'
+    },
+    {
+      label: 'Comments, Shares & Saves',
+      value: totalInteractions,
+      format: 'compact',
+      icon: MessageCircle,
+      badge: 'Deep engagement',
+      accent: 'from-amber-500/15 to-orange-500/10 text-amber-500 dark:text-amber-400',
+      ring: 'group-hover:border-amber-500/30'
+    },
+    {
+      label: 'Avg. Engagement Rate',
+      value: avgEngagement,
+      format: 'percent',
+      suffix: '%',
+      icon: TrendingUp,
+      badge: avgEngagement >= 5 ? 'High performing' : 'Steady reach',
+      accent: 'from-emerald-500/15 to-teal-500/10 text-emerald-500 dark:text-emerald-400',
+      ring: 'group-hover:border-emerald-500/30'
+    }
+  ];
+
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {cards.map((card, idx) => {
+        const Icon = card.icon;
+        return (
+          <motion.div
+            key={card.label}
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: 0.42,
+              delay: idx * 0.06,
+              ease: [0.22, 1, 0.36, 1]
+            }}
+            whileHover={{ y: -2 }}
+            className={`group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white/85 p-5 shadow-xs backdrop-blur-md transition-colors dark:border-white/[0.08] dark:bg-[#0e121d]/80 ${card.ring}`}
+          >
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  {card.label}
+                </p>
+                <div className="mt-2 font-mono-num text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-[28px]">
+                  <AnimatedValue
+                    value={card.value}
+                    format={card.format}
+                    suffix={card.suffix}
+                  />
+                </div>
+              </div>
+              <div
+                className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${card.accent}`}
+              >
+                <Icon className="h-4.5 w-4.5" />
+              </div>
+            </div>
+
+            <div className="mt-4 flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-emerald-600 dark:text-emerald-400">
+                <ArrowUpRight className="h-3 w-3" />
+                {card.badge}
+              </span>
+            </div>
+          </motion.div>
+        );
+      })}
+    </div>
+  );
+}

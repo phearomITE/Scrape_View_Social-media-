@@ -6,12 +6,25 @@
   "type": "module",
   "scripts": {
     "dev": "npx wrangler dev",
-    "deploy": "npx wrangler deploy",
+    "dev:ui": "vite",
+    "build": "vite build",
+    "deploy": "npm run build && npx wrangler deploy",
     "db:migrate:local": "npx wrangler d1 execute socialpulse-db --local --file=./migrations/0001_init.sql",
     "db:migrate:remote": "npx wrangler d1 execute socialpulse-db --remote --file=./migrations/0001_init.sql",
     "test": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.1",
     "wrangler": "^4.0.0"
+  },
+  "dependencies": {
+    "framer-motion": "^15.0.1",
+    "lucide-react": "^1.88.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3"
   }
 }

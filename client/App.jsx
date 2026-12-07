@@ -1,0 +1,323 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import Sidebar from './components/Sidebar.jsx';
+import Header from './components/Header.jsx';
+import KpiCards from './components/KpiCards.jsx';
+import ScrapeBar from './components/ScrapeBar.jsx';
+import AnalyticsCharts from './components/AnalyticsCharts.jsx';
+import PostsView from './components/PostsView.jsx';
+import EditMetricsModal from './components/EditMetricsModal.jsx';
+import HistoryDrawer from './components/HistoryDrawer.jsx';
+import ToastStack from './components/ToastStack.jsx';
+import {
+  fetchHealth,
+  fetchPosts,
+  scrapeUrls,
+  refreshAllPosts,
+  refreshSinglePost,
+  updatePostMetrics,
+  deleteTrackedPost,
+  getCsvExportUrl
+} from './lib/api.js';
+
+export default function App() {
+  const [theme, setTheme] = useState(() => {
+    if (typeof window === 'undefined') return 'dark';
+    return localStorage.getItem('socialpulse-theme') || 'dark';
+  });
+  const [activeTab, setActiveTab] = useState('overview');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const [health, setHealth] = useState(null);
+  const [posts, setPosts] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const [platform, setPlatform] = useState('all');
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState('newest');
+
+  const [scrapeMode, setScrapeMode] = useState('live');
+  const [customApiUrl, setCustomApiUrl] = useState('');
+  const [isScraping, setIsScraping] = useState(false);
+  const [isRefreshingAll, setIsRefreshingAll] = useState(false);
+  const [refreshingId, setRefreshingId] = useState(null);
+
+  const [editingPost, setEditingPost] = useState(null);
+  const [historyPost, setHistoryPost] = useState(null);
+  const [toasts, setToasts] = useState([]);
+
+  const pushToast = useCallback((message, type = 'info') => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev, { id, message, type }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4200);
+  }, []);
+
+  const dismissToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    localStorage.setItem('socialpulse-theme', theme);
+  }, [theme]);
+
+  const loadPosts = useCallback(async () => {
+    try {
+      const data = await fetchPosts({ platform, q: search, sort });
+      setPosts(data.results || []);
+    } catch (err) {
+      pushToast(err.message || 'Failed to load tracked posts', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [platform, search, sort, pushToast]);
+
+  useEffect(() => {
+    fetchHealth().then(setHealth).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadPosts();
+    }, search ? 200 : 0);
+    return () => clearTimeout(timer);
+  }, [loadPosts, search]);
+
+  const handleScrape = async (urls) => {
+    setIsScraping(true);
+    try {
+      const res = await scrapeUrls({
+        urls,
+        mode: scrapeMode,
+        customApiUrl
+      });
+      const processed = res.processed ?? res.results?.length ?? 0;
+      const failed = res.failed ?? res.errors?.length ?? 0;
+      if (processed > 0) {
+        pushToast(
+          `Scraped and saved ${processed} post${processed > 1 ? 's' : ''}${
+            failed > 0 ? ` (${failed} failed)` : ''
+          }.`,
+          'success'
+        );
+      } else {
+        pushToast('No URLs could be scraped. Check the URL format or try Demo mode.', 'error');
+      }
+      await loadPosts();
+      return processed > 0;
+    } catch (err) {
+      pushToast(err.message || 'Scrape failed', 'error');
+      return false;
+    } finally {
+      setIsScraping(false);
+    }
+  };
+
+  const handleRefreshAll = async () => {
+    setIsRefreshingAll(true);
+    try {
+      const res = await refreshAllPosts(scrapeMode === 'demo' ? 'demo' : 'live');
+      pushToast(`Refreshed ${res.refreshed || 0} tracked posts.`, 'success');
+      await loadPosts();
+    } catch (err) {
+      pushToast(err.message || 'Refresh failed', 'error');
+    } finally {
+      setIsRefreshingAll(false);
+    }
+  };
+
+  const handleRefreshSingle = async (post) => {
+    setRefreshingId(post.id);
+    try {
+      await refreshSinglePost(post.id, scrapeMode === 'demo' ? 'demo' : 'live');
+      pushToast(`Updated metrics for ${post.creator}.`, 'success');
+      await loadPosts();
+    } catch (err) {
+      pushToast(err.message || 'Failed to refresh post', 'error');
+    } finally {
+      setRefreshingId(null);
+    }
+  };
+
+  const handleSaveManual = async (id, patch) => {
+    try {
+      await updatePostMetrics(id, patch);
+      pushToast('Metrics saved to Cloudflare D1.', 'success');
+      await loadPosts();
+    } catch (err) {
+      pushToast(err.message || 'Failed to update metrics', 'error');
+      throw err;
+    }
+  };
+
+  const handleDeletePost = async (post) => {
+    if (!window.confirm(`Remove "${post.creator}" from tracked posts?`)) return;
+    try {
+      await deleteTrackedPost(post.id);
+      pushToast(`Removed ${post.creator}.`, 'info');
+      await loadPosts();
+    } catch (err) {
+      pushToast(err.message || 'Failed to delete post', 'error');
+    }
+  };
+
+  const handleExportCsv = () => {
+    const url = getCsvExportUrl({ platform, q: search, sort });
+    window.open(url, '_blank', 'noopener');
+    pushToast('Exporting 12-column UTF-8 CSV report…', 'info');
+  };
+
+  const isDark = theme === 'dark';
+
+  return (
+    <div className="ambient-bg flex min-h-screen bg-[#f8fafc] text-slate-900 dark:bg-[#07090f] dark:text-slate-100">
+      <Sidebar
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        health={health}
+        totalPosts={posts.length}
+        onExportCsv={handleExportCsv}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+      />
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Header
+          activeTab={activeTab}
+          theme={theme}
+          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          onRefreshAll={handleRefreshAll}
+          isRefreshingAll={isRefreshingAll}
+          onExportCsv={handleExportCsv}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+        />
+
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          <AnimatePresence mode="wait">
+            {activeTab === 'overview' && (
+              <motion.div
+                key="overview"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.25 }}
+                className="space-y-6"
+              >
+                <KpiCards posts={posts} />
+                <ScrapeBar
+                  mode={scrapeMode}
+                  onModeChange={setScrapeMode}
+                  customApiUrl={customApiUrl}
+                  onCustomApiUrlChange={setCustomApiUrl}
+                  onScrape={handleScrape}
+                  isScraping={isScraping}
+                />
+                <PostsView
+                  posts={posts}
+                  loading={loading}
+                  platform={platform}
+                  onPlatformChange={setPlatform}
+                  search={search}
+                  onSearchChange={setSearch}
+                  sort={sort}
+                  onSortChange={setSort}
+                  refreshingId={refreshingId}
+                  onRefreshPost={handleRefreshSingle}
+                  onEditPost={setEditingPost}
+                  onViewHistory={setHistoryPost}
+                  onDeletePost={handleDeletePost}
+                />
+              </motion.div>
+            )}
+
+            {activeTab === 'analytics' && (
+              <motion.div
+                key="analytics"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.25 }}
+                className="space-y-6"
+              >
+                <KpiCards posts={posts} />
+                <AnalyticsCharts posts={posts} isDark={isDark} />
+                <PostsView
+                  posts={posts}
+                  loading={loading}
+                  platform={platform}
+                  onPlatformChange={setPlatform}
+                  search={search}
+                  onSearchChange={setSearch}
+                  sort={sort}
+                  onSortChange={setSort}
+                  refreshingId={refreshingId}
+                  onRefreshPost={handleRefreshSingle}
+                  onEditPost={setEditingPost}
+                  onViewHistory={setHistoryPost}
+                  onDeletePost={handleDeletePost}
+                />
+              </motion.div>
+            )}
+
+            {activeTab === 'scraper' && (
+              <motion.div
+                key="scraper"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.25 }}
+                className="space-y-6"
+              >
+                <ScrapeBar
+                  mode={scrapeMode}
+                  onModeChange={setScrapeMode}
+                  customApiUrl={customApiUrl}
+                  onCustomApiUrlChange={setCustomApiUrl}
+                  onScrape={handleScrape}
+                  isScraping={isScraping}
+                  expanded
+                />
+                <PostsView
+                  posts={posts}
+                  loading={loading}
+                  platform={platform}
+                  onPlatformChange={setPlatform}
+                  search={search}
+                  onSearchChange={setSearch}
+                  sort={sort}
+                  onSortChange={setSort}
+                  refreshingId={refreshingId}
+                  onRefreshPost={handleRefreshSingle}
+                  onEditPost={setEditingPost}
+                  onViewHistory={setHistoryPost}
+                  onDeletePost={handleDeletePost}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </main>
+      </div>
+
+      <EditMetricsModal
+        post={editingPost}
+        onClose={() => setEditingPost(null)}
+        onSave={handleSaveManual}
+      />
+
+      <HistoryDrawer
+        post={historyPost}
+        onClose={() => setHistoryPost(null)}
+        isDark={isDark}
+      />
+
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
+    </div>
+  );
+}
