@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "socialpulse-scraper",
+  "main": "src/index.js",
+  "compatibility_date": "2026-04-01",
+  "observability": {
+    "enabled": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "socialpulse-db",
+      "database_id": "9d86a200-c34f-44e7-a69b-1db799d3635e"
+    }
+  ]
+}

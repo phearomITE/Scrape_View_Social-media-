@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SocialPulse — TikTok, Facebook & YouTube Views & Engagement Scraper</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        tiktok: {
+                            DEFAULT: '#0F172A',
+                            cyan: '#00F2FE',
+                            pink: '#FE2C55',
+                        },
+                        facebook: {
+                            DEFAULT: '#1877F2',
+                            light: '#E7F3FF',
+                            dark: '#0C5DC7',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .glass-header {
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+    <!-- Toast Notification Banner -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Top Navigation Header -->
+    <header class="sticky top-0 z-30 glass-header border-b border-slate-200/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-wrap items-center justify-between h-auto py-3 md:h-16 md:py-0 gap-3">
+                <!-- Brand Logo -->
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 via-blue-600 to-cyan-500 flex items-center justify-center text-white shadow-sm shadow-indigo-200">
+                        <i class="ph-bold ph-chart-polar text-xl"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-lg font-bold tracking-tight text-slate-900">SocialPulse</h1>
+                            <span class="px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200/70 rounded-full">Cloudflare + D1</span>
+                        </div>
+                        <p class="text-xs text-slate-500 hidden sm:block">Facebook, TikTok & YouTube Link Views & Engagement Tracker</p>
+                    </div>
+                </div>
+
+                <!-- Header Navigation & Actions -->
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <button onclick="openModal('apiConfigModal')" class="flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition shadow-2xs" title="Configure Scraper Engine">
+                        <span id="headerModeDot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span id="headerModeLabel">Cloudflare Live</span>
+                        <i class="ph ph-gear text-slate-400 text-sm"></i>
+                    </button>
+
+                    <button onclick="openSchemaModal()" class="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition shadow-2xs">
+                        <i class="ph ph-code text-base text-indigo-600"></i>
+                        <span class="hidden sm:inline">API Schema</span>
+                    </button>
+
+                    <button onclick="exportToCSV()" class="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-900 hover:bg-slate-800 text-white transition shadow-sm">
+                        <i class="ph-bold ph-download-simple text-sm"></i>
+                        <span>Export CSV</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Dashboard Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Section 1: Batch & Single URL Scraper Input Panel -->
+        <section class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+            <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-base font-bold text-slate-900">Extract Metrics from Links</h2>
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700">
+                            <i class="ph-fill ph-tiktok-logo text-slate-900"></i> TikTok
+                        </span>
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-blue-50 text-blue-700">
+                            <i class="ph-fill ph-facebook-logo text-blue-600"></i> Facebook
+                        </span>
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-red-50 text-red-700">
+                            <i class="ph-fill ph-youtube-logo text-red-600"></i> YouTube
+                        </span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-1">Paste one or multiple public post, video, reel, or short URLs below (one link per line). Results save automatically to Cloudflare D1.</p>
+                </div>
+
+                <!-- Mode Switcher & Sample Loader -->
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200/70">
+                        <button id="btnModeLive" onclick="setScraperMode('live')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white text-slate-900 shadow-2xs">
+                            Live Edge Scraper
+                        </button>
+                        <button id="btnModeDemo" onclick="setScraperMode('demo')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900">
+                            Simulated Demo
+                        </button>
+                        <button id="btnModeExternal" onclick="setScraperMode('external')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900">
+                            Custom API
+                        </button>
+                    </div>
+
+                    <button onclick="loadSampleLinks()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/70 transition">
+                        <i class="ph-bold ph-sparkle"></i>
+                        <span>Load Sample Links</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                <!-- Left: URL Input Textarea -->
+                <div class="lg:col-span-8 space-y-3">
+                    <div class="relative">
+                        <textarea
+                            id="urlInput"
+                            rows="4"
+                            placeholder="https://www.youtube.com/watch?v=dQw4w9WgXcQ&#10;https://www.tiktok.com/@creator/video/7441892301928374&#10;https://www.facebook.com/reel/1092837465192837"
+                            class="w-full rounded-xl border border-slate-300 bg-slate-50/60 focus:bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 p-3.5 text-sm font-mono text-slate-800 placeholder:text-slate-400 transition outline-none resize-y"
+                        ></textarea>
+                        <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                            <div id="detectedUrlsSummary" class="flex items-center gap-2">
+                                <span class="inline-flex items-center gap-1 text-slate-500">
+                                    <i class="ph ph-link"></i> Paste URLs to auto-detect platform
+                                </span>
+                            </div>
+                            <button onclick="clearInput()" class="text-slate-400 hover:text-slate-600 font-medium transition">Clear input</button>
+                        </div>
+                    </div>
+
+                    <!-- Animated Scraping Progress & Execution Log -->
+                    <div id="scraperProgressCard" class="hidden rounded-xl border border-indigo-100 bg-indigo-50/50 p-4 space-y-2.5">
+                        <div class="flex items-center justify-between text-xs font-semibold">
+                            <span id="progressStepText" class="text-indigo-900 flex items-center gap-2">
+                                <i class="ph-bold ph-spinner animate-spin text-indigo-600 text-sm"></i>
+                                Initializing extraction pipeline...
+                            </span>
+                            <span id="progressPercentText" class="font-mono text-indigo-700">0%</span>
+                        </div>
+                        <div class="w-full h-2 bg-indigo-100 rounded-full overflow-hidden">
+                            <div id="progressBarFill" class="h-full bg-gradient-to-r from-indigo-600 to-cyan-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                        <div id="scraperTerminalLog" class="font-mono text-[11px] text-slate-600 bg-white/80 rounded-lg p-2.5 border border-indigo-100 max-h-28 overflow-y-auto space-y-1"></div>
+                    </div>
+                </div>
+
+                <!-- Right: Action Panel -->
+                <div class="lg:col-span-4 bg-slate-50 rounded-xl border border-slate-200/80 p-4 space-y-4">
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Extraction Engine</span>
+                            <button onclick="openModal('apiConfigModal')" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700">Configure &rarr;</button>
+                        </div>
+                        <p id="modeDescriptionText" class="text-xs text-slate-600 leading-relaxed">
+                            <strong>Live Edge Scraper:</strong> Extracts public metadata &amp; engagement directly on Cloudflare Workers and saves to D1 database.
+                        </p>
+                    </div>
+
+                    <div class="pt-1 border-t border-slate-200/80 flex flex-col gap-2">
+                        <button id="btnStartScrape" onclick="runScraperPipeline()" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm shadow-indigo-200 flex items-center justify-center gap-2 transition cursor-pointer">
+                            <i class="ph-bold ph-magnifying-glass text-base"></i>
+                            <span>Scrape Views &amp; Engagement</span>
+                        </button>
+                        <p class="text-[11px] text-center text-slate-400">
+                            Supports <code class="text-slate-600">tiktok.com</code>, <code class="text-slate-600">facebook.com</code>, <code class="text-slate-600">youtube.com</code>, <code class="text-slate-600">youtu.be</code>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: Executive KPI Summary Cards -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Tracked Links</span>
+                    <div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+                        <i class="ph-bold ph-link-simple text-lg"></i>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <div id="kpiTotalPosts" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">0</div>
+                    <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
+                        <span id="kpiSplitTikTok" class="px-2 py-0.5 rounded-md bg-slate-900 text-white">0 TikTok</span>
+                        <span id="kpiSplitFacebook" class="px-2 py-0.5 rounded-md bg-blue-600 text-white">0 FB</span>
+                        <span id="kpiSplitYouTube" class="px-2 py-0.5 rounded-md bg-red-600 text-white">0 YT</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Combined Views</span>
+                    <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                        <i class="ph-bold ph-eye text-lg"></i>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <div id="kpiTotalViews" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">0</div>
+                    <p id="kpiAvgViews" class="mt-2 text-xs text-slate-500">Avg. 0 views / post</p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Engagements</span>
+                    <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                        <i class="ph-bold ph-heart text-lg"></i>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <div id="kpiTotalEngagements" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">0</div>
+                    <p id="kpiEngagementBreakdown" class="mt-2 text-xs text-slate-500">Likes + Comments + Shares</p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Avg. Engagement Rate</span>
+                    <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                        <i class="ph-bold ph-trend-up text-lg"></i>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <div class="flex items-baseline gap-2">
+                        <span id="kpiAvgEr" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">0.00%</span>
+                        <span id="kpiErBadge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Healthy</span>
+                    </div>
+                    <p class="mt-2 text-xs text-slate-500">(Likes + Comments + Shares) &divide; Views</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 3: Filterable & Sortable Results Table -->
+        <section class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+            <div class="p-5 sm:p-6 border-b border-slate-200/80 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h3 class="text-base font-bold text-slate-900 mr-2">Scraped Links Results</h3>
+                    <div class="inline-flex flex-wrap p-1 rounded-xl bg-slate-100 border border-slate-200/70 text-xs font-semibold">
+                        <button onclick="setPlatformFilter('all')" id="filterAll" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-2xs transition">All</button>
+                        <button onclick="setPlatformFilter('tiktok')" id="filterTikTok" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center gap-1">
+                            <i class="ph-fill ph-tiktok-logo"></i> TikTok
+                        </button>
+                        <button onclick="setPlatformFilter('facebook')" id="filterFacebook" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center gap-1">
+                            <i class="ph-fill ph-facebook-logo text-blue-600"></i> Facebook
+                        </button>
+                        <button onclick="setPlatformFilter('youtube')" id="filterYouTube" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center gap-1">
+                            <i class="ph-fill ph-youtube-logo text-red-600"></i> YouTube
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <div class="relative flex-1 sm:w-56">
+                        <i class="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input
+                            type="text"
+                            id="searchInput"
+                            oninput="renderDashboard()"
+                            placeholder="Search creator, caption, URL..."
+                            class="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 outline-none transition"
+                        />
+                    </div>
+
+                    <select id="sortSelect" onchange="renderDashboard()" class="px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white text-slate-700 focus:border-indigo-500 outline-none cursor-pointer">
+                        <option value="newest">Sort: Recently Scraped</option>
+                        <option value="views_desc">Sort: Most Views</option>
+                        <option value="er_desc">Sort: Highest Eng. Rate</option>
+                        <option value="likes_desc">Sort: Most Likes</option>
+                        <option value="comments_desc">Sort: Most Comments</option>
+                    </select>
+
+                    <button id="btnRefreshAll" onclick="refreshAllItems()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition" title="Re-scrape all tracked links">
+                        <i class="ph-bold ph-arrows-clockwise text-sm text-indigo-600"></i>
+                        <span>Refresh All</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Responsive Table Wrapper -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                            <th class="py-3.5 px-4 sm:px-5">Platform</th>
+                            <th class="py-3.5 px-4">Creator &amp; Post Link</th>
+                            <th class="py-3.5 px-3 text-right">Views</th>
+                            <th class="py-3.5 px-3 text-right">Likes</th>
+                            <th class="py-3.5 px-3 text-right">Comments</th>
+                            <th class="py-3.5 px-3 text-right">Shares</th>
+                            <th class="py-3.5 px-3 text-right">Saves</th>
+                            <th class="py-3.5 px-3 text-right">Eng. Rate</th>
+                            <th class="py-3.5 px-3">Scraped</th>
+                            <th class="py-3.5 px-4 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="resultsTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+                </table>
+            </div>
+
+            <!-- Loading State -->
+            <div id="loadingTableState" class="py-12 px-6 text-center">
+                <i class="ph-bold ph-spinner animate-spin text-2xl text-indigo-600"></i>
+                <p class="text-xs text-slate-500 mt-2">Loading tracked links from Cloudflare D1...</p>
+            </div>
+
+            <!-- Empty State -->
+            <div id="emptyTableState" class="hidden py-14 px-6 text-center">
+                <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                    <i class="ph ph-magnifying-glass text-2xl"></i>
+                </div>
+                <h4 class="text-sm font-bold text-slate-800">No matching links found</h4>
+                <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">Try clearing your search filter or paste new TikTok, Facebook, or YouTube URLs above to extract engagement metrics.</p>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL 1: Scraper Engine & Custom API Configuration -->
+    <div id="apiConfigModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-lg w-full overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                        <i class="ph-bold ph-plugs-connected text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Scraper Engine &amp; API Settings</h3>
+                        <p class="text-xs text-slate-500">Use built-in Cloudflare Edge Scraper or connect Apify / RapidAPI</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('apiConfigModal')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                    <i class="ph-bold ph-x text-base"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Active Execution Mode</label>
+                    <select id="modalModeSelect" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus:border-indigo-500 outline-none">
+                        <option value="live">Cloudflare Live Edge Scraper (Built-in + D1 Storage)</option>
+                        <option value="demo">Simulated Demo (Realistic Mock Telemetry + D1)</option>
+                        <option value="external">Custom External API Endpoint (POST JSON { urls: [...] })</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Custom External Endpoint URL (Optional)</label>
+                    <input
+                        type="url"
+                        id="apiEndpointInput"
+                        placeholder="https://api.apify.com/v2/acts/... or https://api.yourdomain.com/v1/scrape"
+                        class="w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-indigo-500 outline-none"
+                    />
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Bearer API Key / Apify Token (Optional)</label>
+                    <input
+                        type="password"
+                        id="apiTokenInput"
+                        placeholder="apify_api_xxxxxxxxxxxxxxxxxxxxxxxx"
+                        class="w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-indigo-500 outline-none"
+                    />
+                </div>
+
+                <div class="rounded-xl bg-emerald-50 border border-emerald-200/80 p-3 text-xs text-emerald-900 flex items-start gap-2.5">
+                    <i class="ph-fill ph-cloud-check text-emerald-600 text-base shrink-0 mt-0.5"></i>
+                    <div>
+                        <strong>Built-in Backend Active:</strong> Your dashboard is connected to <code class="font-mono">/api/scrape</code> &amp; Cloudflare D1. All scraped posts persist automatically.
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                <button onclick="closeModal('apiConfigModal')" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50">Cancel</button>
+                <button onclick="saveApiConfig()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs">Save Configuration</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: Raw JSON Payload / Schema Inspector -->
+    <div id="jsonInspectorModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-2xl w-full overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                    <h3 id="jsonModalTitle" class="text-base font-bold text-slate-900">Normalized JSON Payload</h3>
+                    <p id="jsonModalSubtitle" class="text-xs text-slate-500">Standardized schema stored in Cloudflare D1</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="copyJsonPayload()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
+                        <i class="ph-bold ph-copy"></i>
+                        <span>Copy JSON</span>
+                    </button>
+                    <button onclick="closeModal('jsonInspectorModal')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                        <i class="ph-bold ph-x text-base"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="p-5 bg-slate-950 text-emerald-400 font-mono text-xs overflow-auto max-h-[65vh]">
+                <pre id="jsonCodeBlock" class="leading-relaxed"></pre>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: Edit Metrics Modal (for manual adjustments / private posts) -->
+    <div id="editMetricsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-lg w-full overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900">Edit Tracked Post Metrics</h3>
+                    <p id="editModalSubtitle" class="text-xs text-slate-500 truncate max-w-sm"></p>
+                </div>
+                <button onclick="closeModal('editMetricsModal')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                    <i class="ph-bold ph-x text-base"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-3.5">
+                <input type="hidden" id="editPostId" />
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Creator</label>
+                        <input id="editCreator" type="text" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:border-indigo-500 outline-none" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Content Type</label>
+                        <input id="editContentType" type="text" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:border-indigo-500 outline-none" />
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Caption</label>
+                    <textarea id="editCaption" rows="2" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:border-indigo-500 outline-none"></textarea>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Views</label>
+                        <input id="editViews" type="number" min="0" class="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 focus:border-indigo-500 outline-none" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Likes</label>
+                        <input id="editLikes" type="number" min="0" class="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 focus:border-indigo-500 outline-none" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Comments</label>
+                        <input id="editComments" type="number" min="0" class="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 focus:border-indigo-500 outline-none" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Shares</label>
+                        <input id="editShares" type="number" min="0" class="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 focus:border-indigo-500 outline-none" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Saves</label>
+                        <input id="editSaves" type="number" min="0" class="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 focus:border-indigo-500 outline-none" />
+                    </div>
+                </div>
+            </div>
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                <button onclick="closeModal('editMetricsModal')" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50">Cancel</button>
+                <button onclick="saveManualEdit()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs">Save to D1</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. STATE & CONFIG
+        // =========================================================================
+        const CONFIG_STORAGE_KEY = 'socialpulse_scraper_config_v1';
+        let scraperConfig = {
+            mode: 'live', // 'live' | 'demo' | 'external'
+            endpoint: '',
+            token: ''
+        };
+
+        try {
+            const saved = JSON.parse(localStorage.getItem(CONFIG_STORAGE_KEY) || 'null');
+            if (saved && ['live', 'demo', 'external'].includes(saved.mode)) {
+                scraperConfig = { ...scraperConfig, ...saved };
+            }
+        } catch {}
+
+        let activePlatformFilter = 'all';
+        let scrapedItems = [];
+
+        // =========================================================================
+        // 2. UTILITY & FORMATTING HELPERS
+        // =========================================================================
+        function formatCompactNumber(num) {
+            if (num === null || num === undefined || isNaN(num)) return '0';
+            if (num >= 1_000_000) return (num / 1_000_000).toFixed(2).replace(/\.00$/, '') + 'M';
+            if (num >= 1_000) return (num / 1_000).toFixed(1).replace(/\.0$/, '') + 'K';
+            return Number(num).toLocaleString();
+        }
+
+        function calculateEngagementRate(item) {
+            if (!item.views || item.views <= 0) return 0;
+            const totalEngagements = (item.likes || 0) + (item.comments || 0) + (item.shares || 0);
+            return (totalEngagements / item.views) * 100;
+        }
+
+        function getErBadgeHTML(er) {
+            if (er >= 5.0) {
+                return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">${er.toFixed(2)}%</span>`;
+            } else if (er >= 2.0) {
+                return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200/80">${er.toFixed(2)}%</span>`;
+            }
+            return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200">${er.toFixed(2)}%</span>`;
+        }
+
+        function getSourceBadgeHTML(source, note) {
+            const map = {
+                live_html: ['Live', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
+                youtube_api_v3: ['YT API', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
+                oembed_partial: ['Partial', 'bg-amber-50 text-amber-700 border-amber-200'],
+                opengraph_partial: ['Partial', 'bg-amber-50 text-amber-700 border-amber-200'],
+                manual: ['Edited', 'bg-indigo-50 text-indigo-700 border-indigo-200'],
+                demo: ['Demo', 'bg-slate-100 text-slate-600 border-slate-200'],
+                seed: ['Sample', 'bg-slate-100 text-slate-500 border-slate-200']
+            };
+            const [label, cls] = map[source] || ['Live', 'bg-slate-100 text-slate-600 border-slate-200'];
+            return `<span title="${escapeHTML(note || label)}" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border ${cls}">${label}</span>`;
+        }
+
+        function formatRelativeTime(isoString) {
+            const ts = new Date(isoString).getTime();
+            if (isNaN(ts)) return '—';
+            const diffSeconds = Math.max(1, Math.floor((Date.now() - ts) / 1000));
+            if (diffSeconds < 60) return `${diffSeconds}s ago`;
+            const diffMins = Math.floor(diffSeconds / 60);
+            if (diffMins < 60) return `${diffMins}m ago`;
+            const diffHours = Math.floor(diffMins / 60);
+            if (diffHours < 24) return `${diffHours}h ago`;
+            return `${Math.floor(diffHours / 24)}d ago`;
+        }
+
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str == null ? '' : String(str);
+            return div.innerHTML;
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const styles = {
+                success: 'bg-slate-900 text-white border-slate-700',
+                error: 'bg-rose-600 text-white border-rose-500',
+                warning: 'bg-amber-600 text-white border-amber-500',
+                info: 'bg-indigo-600 text-white border-indigo-500'
+            };
+            const icons = {
+                success: 'ph-check-circle',
+                error: 'ph-warning-circle',
+                warning: 'ph-warning',
+                info: 'ph-info'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-xs font-medium transition-all duration-300 translate-y-2 opacity-0 ${styles[type] || styles.info}`;
+            toast.innerHTML = `
+                <i class="ph-fill ${icons[type] || icons.info} text-base shrink-0"></i>
+                <span class="flex-1 leading-snug">${escapeHTML(message)}</span>
+            `;
+            container.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3800);
+        }
+
+        // =========================================================================
+        // 3. DATA LOADING FROM CLOUDFLARE D1
+        // =========================================================================
+        async function loadPostsFromServer() {
+            const loadingEl = document.getElementById('loadingTableState');
+            try {
+                const res = await fetch('/api/posts');
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                scrapedItems = Array.isArray(data.results) ? data.results : [];
+            } catch (err) {
+                showToast(`Could not load posts from D1: ${err.message}`, 'error');
+            } finally {
+                loadingEl.classList.add('hidden');
+                renderDashboard();
+            }
+        }
+
+        // =========================================================================
+        // 4. URL DETECTION & SCRAPER PIPELINE
+        // =========================================================================
+        function classifyUrl(rawUrl) {
+            const trimmed = rawUrl.trim();
+            if (!trimmed) return null;
+            let normalizedUrl = trimmed;
+            if (!/^https?:\/\//i.test(normalizedUrl)) normalizedUrl = 'https://' + normalizedUrl;
+            try {
+                const parsed = new URL(normalizedUrl);
+                const host = parsed.hostname.toLowerCase();
+                if (host.includes('tiktok.com')) return { valid: true, platform: 'tiktok', url: normalizedUrl, parsed };
+                if (host.includes('facebook.com') || host.includes('fb.watch') || host.includes('fb.com')) return { valid: true, platform: 'facebook', url: normalizedUrl, parsed };
+                if (host.includes('youtube.com') || host.includes('youtu.be')) return { valid: true, platform: 'youtube', url: normalizedUrl, parsed };
+                return { valid: false, platform: 'unknown', url: normalizedUrl };
+            } catch {
+                return { valid: false, platform: 'invalid', url: trimmed };
+            }
+        }
+
+        document.getElementById('urlInput').addEventListener('input', updateDetectedUrlSummary);
+
+        function updateDetectedUrlSummary() {
+            const lines = document.getElementById('urlInput').value.split('\n').map(l => l.trim()).filter(Boolean);
+            const summaryEl = document.getElementById('detectedUrlsSummary');
+            if (lines.length === 0) {
+                summaryEl.innerHTML = `<span class="inline-flex items-center gap-1 text-slate-500"><i class="ph ph-link"></i> Paste URLs to auto-detect platform</span>`;
+                return;
+            }
+            let tt = 0, fb = 0, yt = 0, invalid = 0;
+            lines.forEach(line => {
+                const res = classifyUrl(line);
+                if (!res || !res.valid) invalid++;
+                else if (res.platform === 'tiktok') tt++;
+                else if (res.platform === 'facebook') fb++;
+                else if (res.platform === 'youtube') yt++;
+            });
+            summaryEl.innerHTML = `
+                <span class="font-semibold text-slate-700">${lines.length} link(s) detected:</span>
+                <span class="px-2 py-0.5 rounded bg-slate-900 text-white font-medium">${tt} TikTok</span>
+                <span class="px-2 py-0.5 rounded bg-blue-600 text-white font-medium">${fb} FB</span>
+                <span class="px-2 py-0.5 rounded bg-red-600 text-white font-medium">${yt} YT</span>
+                ${invalid > 0 ? `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-medium">${invalid} Unsupported</span>` : ''}
+            `;
+        }
+
+        function loadSampleLinks() {
+            const sampleBatch = [
+                'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+                'https://www.tiktok.com/@techpulse.kh/video/7441892301928374',
+                'https://www.facebook.com/reel/1092837465192837'
+            ];
+            document.getElementById('urlInput').value = sampleBatch.join('\n');
+            updateDetectedUrlSummary();
+            showToast('Loaded 3 sample YouTube, TikTok & Facebook URLs.', 'info');
+        }
+
+        function clearInput() {
+            document.getElementById('urlInput').value = '';
+            updateDetectedUrlSummary();
+        }
+
+        async function runScraperPipeline() {
+            const rawLines = document.getElementById('urlInput').value.split('\n').map(l => l.trim()).filter(Boolean);
+            if (rawLines.length === 0) {
+                showToast('Please paste at least one TikTok, Facebook, or YouTube URL first.', 'warning');
+                return;
+            }
+
+            const validTargets = [];
+            let skippedCount = 0;
+            rawLines.forEach(line => {
+                const res = classifyUrl(line);
+                if (res && res.valid) validTargets.push(res);
+                else skippedCount++;
+            });
+
+            if (validTargets.length === 0) {
+                showToast('No valid TikTok, Facebook, or YouTube URLs detected.', 'error');
+                return;
+            }
+            if (skippedCount > 0) {
+                showToast(`Skipped ${skippedCount} unsupported URL(s). Processing ${validTargets.length} valid link(s).`, 'warning');
+            }
+
+            const btn = document.getElementById('btnStartScrape');
+            const progressCard = document.getElementById('scraperProgressCard');
+            const progressStep = document.getElementById('progressStepText');
+            const progressPercent = document.getElementById('progressPercentText');
+            const progressBar = document.getElementById('progressBarFill');
+            const terminalLog = document.getElementById('scraperTerminalLog');
+
+            btn.disabled = true;
+            btn.classList.add('opacity-60', 'cursor-not-allowed');
+            progressCard.classList.remove('hidden');
+            progressBar.classList.remove('from-rose-500');
+            progressBar.classList.add('from-indigo-600');
+            terminalLog.innerHTML = '';
+
+            const appendLog = (msg) => {
+                const lineEl = document.createElement('div');
+                lineEl.textContent = `[${new Date().toLocaleTimeString([], { hour12: false })}] ${msg}`;
+                terminalLog.appendChild(lineEl);
+                terminalLog.scrollTop = terminalLog.scrollHeight;
+            };
+
+            const setProgress = (pct, label) => {
+                progressPercent.textContent = `${pct}%`;
+                progressBar.style.width = `${pct}%`;
+                progressStep.innerHTML = `<i class="ph-bold ph-spinner animate-spin text-indigo-600 text-sm"></i> ${escapeHTML(label)}`;
+            };
+
+            try {
+                setProgress(20, `Dispatching ${validTargets.length} URL(s) in ${scraperConfig.mode.toUpperCase()} mode...`);
+                appendLog(`Preparing ${validTargets.length} target URL(s)...`);
+
+                let endpoint = '/api/scrape';
+                const headers = { 'Content-Type': 'application/json' };
+                let bodyPayload = {
+                    urls: validTargets.map(t => t.url),
+                    mode: scraperConfig.mode === 'demo' ? 'demo' : 'live'
+                };
+
+                if (scraperConfig.mode === 'external') {
+                    if (!scraperConfig.endpoint) {
+                        throw new Error('Custom API mode is active, but no Endpoint URL is configured in Settings.');
+                    }
+                    endpoint = scraperConfig.endpoint;
+                    if (scraperConfig.token) headers['Authorization'] = `Bearer ${scraperConfig.token}`;
+                    bodyPayload = { urls: validTargets.map(t => t.url) };
+                }
+
+                setProgress(55, `Scraping via ${endpoint}...`);
+                appendLog(`POST ${endpoint}`);
+
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify(bodyPayload)
+                });
+
+                const payload = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    throw new Error(payload.error || payload.message || `HTTP ${response.status}`);
+                }
+
+                const newResults = Array.isArray(payload) ? payload : (payload.results || payload.data || []);
+                setProgress(90, 'Persisting metrics & recalculating engagement rates...');
+
+                newResults.forEach(item => {
+                    appendLog(`[${String(item.platform || '').toUpperCase()}] ${item.creator} — ${Number(item.views || 0).toLocaleString()} views (${item.scrapeSource || 'live'})`);
+                });
+
+                await loadPostsFromServer();
+
+                setProgress(100, 'Extraction complete & saved to Cloudflare D1!');
+                appendLog(`Saved ${newResults.length} record(s) to D1.`);
+                clearInput();
+                showToast(`Extracted & saved ${newResults.length} link(s) to Cloudflare D1!`, 'success');
+
+                setTimeout(() => progressCard.classList.add('hidden'), 2800);
+            } catch (err) {
+                appendLog(`ERROR: ${err.message}`);
+                progressStep.innerHTML = `<i class="ph-bold ph-warning-circle text-rose-600 text-sm"></i> Extraction failed: ${escapeHTML(err.message)}`;
+                progressBar.classList.replace('from-indigo-600', 'from-rose-500');
+                showToast(err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-60', 'cursor-not-allowed');
+            }
+        }
+
+        // =========================================================================
+        // 5. ROW ACTIONS: REFRESH, EDIT, INSPECT JSON, DELETE
+        // =========================================================================
+        async function refreshSingleItem(id) {
+            showToast('Refreshing metrics from source...', 'info');
+            try {
+                const res = await fetch(`/api/posts/${encodeURIComponent(id)}/refresh`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mode: scraperConfig.mode === 'demo' ? 'demo' : 'live' })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+                const updated = data.result;
+                const idx = scrapedItems.findIndex(i => i.id === id);
+                if (idx !== -1 && updated) scrapedItems[idx] = updated;
+                renderDashboard();
+                const deltaMsg = updated?.lastDeltaViews > 0 ? ` (+${formatCompactNumber(updated.lastDeltaViews)} views)` : '';
+                showToast(`Refreshed ${updated?.creator || id}${deltaMsg}.`, 'success');
+            } catch (err) {
+                showToast(`Refresh failed: ${err.message}`, 'error');
+            }
+        }
+
+        async function refreshAllItems() {
+            const btn = document.getElementById('btnRefreshAll');
+            btn.disabled = true;
+            btn.classList.add('opacity-60');
+            showToast('Refreshing tracked posts...', 'info');
+            try {
+                const res = await fetch('/api/posts/refresh-all', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mode: scraperConfig.mode === 'demo' ? 'demo' : 'live' })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+                await loadPostsFromServer();
+                showToast(`Refreshed ${data.refreshed || 0} tracked link(s).`, 'success');
+            } catch (err) {
+                showToast(`Batch refresh failed: ${err.message}`, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-60');
+            }
+        }
+
+        function openEditModal(id) {
+            const item = scrapedItems.find(i => i.id === id);
+            if (!item) return;
+            document.getElementById('editPostId').value = item.id;
+            document.getElementById('editModalSubtitle').textContent = item.url;
+            document.getElementById('editCreator').value = item.creator || '';
+            document.getElementById('editContentType').value = item.contentType || 'Video';
+            document.getElementById('editCaption').value = item.caption || '';
+            document.getElementById('editViews').value = item.views || 0;
+            document.getElementById('editLikes').value = item.likes || 0;
+            document.getElementById('editComments').value = item.comments || 0;
+            document.getElementById('editShares').value = item.shares || 0;
+            document.getElementById('editSaves').value = item.saves || 0;
+            openModal('editMetricsModal');
+        }
+
+        async function saveManualEdit() {
+            const id = document.getElementById('editPostId').value;
+            const body = {
+                creator: document.getElementById('editCreator').value,
+                contentType: document.getElementById('editContentType').value,
+                caption: document.getElementById('editCaption').value,
+                views: Number(document.getElementById('editViews').value || 0),
+                likes: Number(document.getElementById('editLikes').value || 0),
+                comments: Number(document.getElementById('editComments').value || 0),
+                shares: Number(document.getElementById('editShares').value || 0),
+                saves: Number(document.getElementById('editSaves').value || 0)
+            };
+            try {
+                const res = await fetch(`/api/posts/${encodeURIComponent(id)}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+                const idx = scrapedItems.findIndex(i => i.id === id);
+                if (idx !== -1 && data.result) scrapedItems[idx] = data.result;
+                closeModal('editMetricsModal');
+                renderDashboard();
+                showToast('Updated metrics saved to Cloudflare D1.', 'success');
+            } catch (err) {
+                showToast(`Save failed: ${err.message}`, 'error');
+            }
+        }
+
+        async function deleteItem(id) {
+            try {
+                const res = await fetch(`/api/posts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                scrapedItems = scrapedItems.filter(item => item.id !== id);
+                renderDashboard();
+                showToast('Removed link from Cloudflare D1.', 'info');
+            } catch (err) {
+                showToast(`Delete failed: ${err.message}`, 'error');
+            }
+        }
+
+        async function inspectItemJson(id) {
+            const item = scrapedItems.find(i => i.id === id);
+            if (!item) return;
+
+            let history = [];
+            try {
+                const res = await fetch(`/api/posts/${encodeURIComponent(id)}/history`);
+                if (res.ok) {
+                    const data = await res.json();
+                    history = data.history || [];
+                }
+            } catch {}
+
+            const normalizedPayload = {
+                id: item.id,
+                platform: item.platform,
+                content_type: item.contentType,
+                source_url: item.url,
+                author: item.creator,
+                caption: item.caption,
+                metrics: {
+                    views: item.views,
+                    likes: item.likes,
+                    comments: item.comments,
+                    shares: item.shares,
+                    saves: item.saves || 0,
+                    total_engagements: (item.likes || 0) + (item.comments || 0) + (item.shares || 0),
+                    engagement_rate_percent: Number(calculateEngagementRate(item).toFixed(2))
+                },
+                scrape_source: item.scrapeSource,
+                scrape_note: item.scrapeNote,
+                scraped_at: item.scrapedAt,
+                recent_snapshots: history.slice(0, 10)
+            };
+
+            document.getElementById('jsonModalTitle').textContent = `Extracted Payload — ${item.creator}`;
+            document.getElementById('jsonModalSubtitle').textContent = item.url;
+            document.getElementById('jsonCodeBlock').textContent = JSON.stringify(normalizedPayload, null, 2);
+            openModal('jsonInspectorModal');
+        }
+
+        function openSchemaModal() {
+            const base = window.location.origin;
+            const schemaExample = {
+                live_endpoints: {
+                    list_posts: `GET ${base}/api/posts`,
+                    batch_scrape: `POST ${base}/api/scrape`,
+                    refresh_post: `POST ${base}/api/posts/:id/refresh`,
+                    edit_post: `PATCH ${base}/api/posts/:id`,
+                    delete_post: `DELETE ${base}/api/posts/:id`,
+                    export_csv: `GET ${base}/api/export/csv`,
+                    health: `GET ${base}/api/health`
+                },
+                post_scrape_request: {
+                    urls: [
+                        'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+                        'https://www.tiktok.com/@techpulse.kh/video/7441892301928374',
+                        'https://www.facebook.com/reel/1092837465192837'
+                    ],
+                    mode: 'live'
+                },
+                csv_columns: [
+                    'Platform', 'Content Type', 'Creator', 'URL', 'Caption',
+                    'Views', 'Likes', 'Comments', 'Shares', 'Saves',
+                    'Engagement Rate (%)', 'Scraped At (ISO)'
+                ]
+            };
+
+            document.getElementById('jsonModalTitle').textContent = 'SocialPulse REST API & CSV Schema';
+            document.getElementById('jsonModalSubtitle').textContent = 'Live Cloudflare Workers + D1 API Contract';
+            document.getElementById('jsonCodeBlock').textContent = JSON.stringify(schemaExample, null, 2);
+            openModal('jsonInspectorModal');
+        }
+
+        function copyJsonPayload() {
+            const text = document.getElementById('jsonCodeBlock').textContent;
+            navigator.clipboard?.writeText(text).then(
+                () => showToast('JSON payload copied to clipboard!', 'success'),
+                () => showToast('Unable to copy automatically.', 'warning')
+            );
+        }
+
+        // =========================================================================
+        // 6. FILTERING, SORTING, KPI & TABLE RENDERING
+        // =========================================================================
+        function setPlatformFilter(platform) {
+            activePlatformFilter = platform;
+            const pills = {
+                all: document.getElementById('filterAll'),
+                tiktok: document.getElementById('filterTikTok'),
+                facebook: document.getElementById('filterFacebook'),
+                youtube: document.getElementById('filterYouTube')
+            };
+            Object.entries(pills).forEach(([key, el]) => {
+                el.className = key === platform
+                    ? 'px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-2xs transition flex items-center gap-1'
+                    : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center gap-1';
+            });
+            renderDashboard();
+        }
+
+        function getFilteredAndSortedItems() {
+            const query = document.getElementById('searchInput').value.trim().toLowerCase();
+            const sortBy = document.getElementById('sortSelect').value;
+
+            let filtered = scrapedItems.filter(item => {
+                const matchesPlatform = activePlatformFilter === 'all' || item.platform === activePlatformFilter;
+                const matchesQuery = !query ||
+                    (item.creator || '').toLowerCase().includes(query) ||
+                    (item.caption || '').toLowerCase().includes(query) ||
+                    (item.url || '').toLowerCase().includes(query);
+                return matchesPlatform && matchesQuery;
+            });
+
+            filtered.sort((a, b) => {
+                if (sortBy === 'views_desc') return (b.views || 0) - (a.views || 0);
+                if (sortBy === 'likes_desc') return (b.likes || 0) - (a.likes || 0);
+                if (sortBy === 'comments_desc') return (b.comments || 0) - (a.comments || 0);
+                if (sortBy === 'er_desc') return calculateEngagementRate(b) - calculateEngagementRate(a);
+                return new Date(b.scrapedAt).getTime() - new Date(a.scrapedAt).getTime();
+            });
+
+            return filtered;
+        }
+
+        function renderDashboard() {
+            const items = getFilteredAndSortedItems();
+
+            const totalPosts = items.length;
+            const ttCount = items.filter(i => i.platform === 'tiktok').length;
+            const fbCount = items.filter(i => i.platform === 'facebook').length;
+            const ytCount = items.filter(i => i.platform === 'youtube').length;
+
+            const totalViews = items.reduce((sum, i) => sum + (Number(i.views) || 0), 0);
+            const totalLikes = items.reduce((sum, i) => sum + (Number(i.likes) || 0), 0);
+            const totalComments = items.reduce((sum, i) => sum + (Number(i.comments) || 0), 0);
+            const totalShares = items.reduce((sum, i) => sum + (Number(i.shares) || 0), 0);
+            const totalEngagements = totalLikes + totalComments + totalShares;
+
+            const avgViews = totalPosts > 0 ? Math.round(totalViews / totalPosts) : 0;
+            const avgEr = totalPosts > 0
+                ? items.reduce((sum, i) => sum + calculateEngagementRate(i), 0) / totalPosts
+                : 0;
+
+            document.getElementById('kpiTotalPosts').textContent = totalPosts.toLocaleString();
+            document.getElementById('kpiSplitTikTok').textContent = `${ttCount} TikTok`;
+            document.getElementById('kpiSplitFacebook').textContent = `${fbCount} FB`;
+            document.getElementById('kpiSplitYouTube').textContent = `${ytCount} YT`;
+            document.getElementById('kpiTotalViews').textContent = formatCompactNumber(totalViews);
+            document.getElementById('kpiAvgViews').textContent = `Avg. ${formatCompactNumber(avgViews)} views / post`;
+
+            document.getElementById('kpiTotalEngagements').textContent = formatCompactNumber(totalEngagements);
+            document.getElementById('kpiEngagementBreakdown').textContent =
+                `${formatCompactNumber(totalLikes)} Likes • ${formatCompactNumber(totalComments)} Comments`;
+
+            document.getElementById('kpiAvgEr').textContent = `${avgEr.toFixed(2)}%`;
+            const erBadge = document.getElementById('kpiErBadge');
+            if (avgEr >= 5) {
+                erBadge.textContent = 'Viral Tier';
+                erBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+            } else if (avgEr >= 2) {
+                erBadge.textContent = 'Strong';
+                erBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200';
+            } else {
+                erBadge.textContent = 'Baseline';
+                erBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200';
+            }
+
+            const tbody = document.getElementById('resultsTableBody');
+            const emptyState = document.getElementById('emptyTableState');
+
+            if (items.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                tbody.innerHTML = items.map(item => {
+                    const er = calculateEngagementRate(item);
+                    let platformBadge = '';
+                    if (item.platform === 'tiktok') {
+                        platformBadge = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-900 text-white shadow-2xs"><i class="ph-fill ph-tiktok-logo text-cyan-300"></i> TikTok</span>`;
+                    } else if (item.platform === 'facebook') {
+                        platformBadge = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-600 text-white shadow-2xs"><i class="ph-fill ph-facebook-logo"></i> Facebook</span>`;
+                    } else {
+                        platformBadge = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-red-600 text-white shadow-2xs"><i class="ph-fill ph-youtube-logo"></i> YouTube</span>`;
+                    }
+
+                    const deltaBadge = item.lastDeltaViews > 0
+                        ? `<div class="text-[11px] font-semibold text-emerald-600">+${formatCompactNumber(item.lastDeltaViews)}</div>`
+                        : '';
+
+                    return `
+                        <tr class="hover:bg-slate-50/90 transition group">
+                            <td class="py-3.5 px-4 sm:px-5 whitespace-nowrap">
+                                <div class="flex flex-col items-start gap-1">
+                                    ${platformBadge}
+                                    <div class="flex items-center gap-1.5 pl-0.5">
+                                        <span class="text-[11px] font-medium text-slate-400">${escapeHTML(item.contentType)}</span>
+                                        ${getSourceBadgeHTML(item.scrapeSource, item.scrapeNote)}
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="py-3.5 px-4 max-w-xs sm:max-w-sm">
+                                <div class="font-bold text-slate-900 text-xs sm:text-sm truncate">${escapeHTML(item.creator)}</div>
+                                <p class="text-xs text-slate-500 line-clamp-1 mt-0.5" title="${escapeHTML(item.caption)}">${escapeHTML(item.caption)}</p>
+                                <a href="${escapeHTML(item.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-mono text-indigo-600 hover:text-indigo-800 mt-1 max-w-[240px] truncate">
+                                    <span class="truncate">${escapeHTML(item.url)}</span>
+                                    <i class="ph ph-arrow-up-right shrink-0"></i>
+                                </a>
+                            </td>
+                            <td class="py-3.5 px-3 text-right whitespace-nowrap">
+                                <div class="font-bold text-slate-900 font-mono text-xs sm:text-sm">${Number(item.views || 0).toLocaleString()}</div>
+                                ${deltaBadge}
+                            </td>
+                            <td class="py-3.5 px-3 text-right whitespace-nowrap font-mono text-xs sm:text-sm text-slate-700">${Number(item.likes || 0).toLocaleString()}</td>
+                            <td class="py-3.5 px-3 text-right whitespace-nowrap font-mono text-xs sm:text-sm text-slate-700">${Number(item.comments || 0).toLocaleString()}</td>
+                            <td class="py-3.5 px-3 text-right whitespace-nowrap font-mono text-xs sm:text-sm text-slate-700">${Number(item.shares || 0).toLocaleString()}</td>
+                            <td class="py-3.5 px-3 text-right whitespace-nowrap font-mono text-xs sm:text-sm text-slate-700">${Number(item.saves || 0).toLocaleString()}</td>
+                            <td class="py-3.5 px-3 text-right whitespace-nowrap">${getErBadgeHTML(er)}</td>
+                            <td class="py-3.5 px-3 whitespace-nowrap text-xs text-slate-500" title="${escapeHTML(item.scrapedAt)}">${formatRelativeTime(item.scrapedAt)}</td>
+                            <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                                <div class="inline-flex items-center gap-0.5">
+                                    <button onclick="refreshSingleItem('${escapeHTML(item.id)}')" title="Re-scrape / Refresh Metrics" class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition">
+                                        <i class="ph-bold ph-arrows-clockwise text-base"></i>
+                                    </button>
+                                    <button onclick="openEditModal('${escapeHTML(item.id)}')" title="Edit Metrics Manually" class="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition">
+                                        <i class="ph-bold ph-pencil-simple text-base"></i>
+                                    </button>
+                                    <button onclick="inspectItemJson('${escapeHTML(item.id)}')" title="View JSON &amp; History" class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition">
+                                        <i class="ph-bold ph-code text-base"></i>
+                                    </button>
+                                    <button onclick="deleteItem('${escapeHTML(item.id)}')" title="Delete Row" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                                        <i class="ph-bold ph-trash text-base"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+        }
+
+        // =========================================================================
+        // 7. CSV EXPORT & MODE / MODAL CONTROLS
+        // =========================================================================
+        function exportToCSV() {
+            const params = new URLSearchParams({
+                platform: activePlatformFilter,
+                q: document.getElementById('searchInput').value.trim(),
+                sort: document.getElementById('sortSelect').value
+            });
+            window.location.href = `/api/export/csv?${params.toString()}`;
+            showToast('Downloading CSV report with all 12 engagement columns.', 'success');
+        }
+
+        function setScraperMode(mode) {
+            scraperConfig.mode = mode;
+            localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(scraperConfig));
+            document.getElementById('modalModeSelect').value = mode;
+
+            const btnLive = document.getElementById('btnModeLive');
+            const btnDemo = document.getElementById('btnModeDemo');
+            const btnExt = document.getElementById('btnModeExternal');
+            const headerDot = document.getElementById('headerModeDot');
+            const headerLabel = document.getElementById('headerModeLabel');
+            const modeDesc = document.getElementById('modeDescriptionText');
+
+            const activeCls = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white text-slate-900 shadow-2xs';
+            const idleCls = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900';
+
+            btnLive.className = mode === 'live' ? activeCls : idleCls;
+            btnDemo.className = mode === 'demo' ? activeCls : idleCls;
+            btnExt.className = mode === 'external' ? activeCls : idleCls;
+
+            if (mode === 'live') {
+                headerDot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+                headerLabel.textContent = 'Cloudflare Live';
+                modeDesc.innerHTML = '<strong>Live Edge Scraper:</strong> Extracts public metadata &amp; engagement directly on Cloudflare Workers and saves to D1 database.';
+            } else if (mode === 'demo') {
+                headerDot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+                headerLabel.textContent = 'Demo Engine';
+                modeDesc.innerHTML = '<strong>Simulated Demo:</strong> Generates realistic engagement telemetry for any link and persists to Cloudflare D1.';
+            } else {
+                headerDot.className = 'w-2 h-2 rounded-full bg-indigo-500 animate-pulse';
+                headerLabel.textContent = 'Custom API';
+                modeDesc.innerHTML = scraperConfig.endpoint
+                    ? `<strong>Custom API:</strong> Connected to <code class="text-indigo-700">${escapeHTML(scraperConfig.endpoint)}</code>`
+                    : '<strong>Custom API:</strong> No endpoint URL set yet. Click <em>Configure</em> to enter your Apify / RapidAPI webhook.';
+            }
+        }
+
+        function saveApiConfig() {
+            scraperConfig.mode = document.getElementById('modalModeSelect').value;
+            scraperConfig.endpoint = document.getElementById('apiEndpointInput').value.trim();
+            scraperConfig.token = document.getElementById('apiTokenInput').value.trim();
+            localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(scraperConfig));
+            setScraperMode(scraperConfig.mode);
+            closeModal('apiConfigModal');
+            showToast('Scraper engine configuration saved.', 'success');
+        }
+
+        function openModal(modalId) {
+            if (modalId === 'apiConfigModal') {
+                document.getElementById('modalModeSelect').value = scraperConfig.mode;
+                document.getElementById('apiEndpointInput').value = scraperConfig.endpoint || '';
+                document.getElementById('apiTokenInput').value = scraperConfig.token || '';
+            }
+            const modal = document.getElementById(modalId);
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal(modalId) {
+            const modal = document.getElementById(modalId);
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            setScraperMode(scraperConfig.mode);
+            loadPostsFromServer();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "socialpulse-scraper-dashboard",
+  "version": "1.0.0",
+  "description": "SocialPulse — Full-stack TikTok, Facebook & YouTube Views & Engagement Scraper Dashboard on Cloudflare Workers + D1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npx wrangler dev",
+    "deploy": "npx wrangler deploy",
+    "db:migrate:local": "npx wrangler d1 execute socialpulse-db --local --file=./migrations/0001_init.sql",
+    "db:migrate:remote": "npx wrangler d1 execute socialpulse-db --remote --file=./migrations/0001_init.sql",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
