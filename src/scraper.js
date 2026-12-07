@@ -832,16 +832,30 @@ async function resolveCanonicalUrl(classified) {
       classified.url,
       {
         method: 'GET',
+        redirect: 'manual',
         headers: {
           'User-Agent': BROWSER_UA,
-          'Accept-Language': 'en-US,en;q=0.9'
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'Accept-Language': 'en-US,en;q=0.9',
+          'Sec-Fetch-Mode': 'navigate',
+          'Sec-Fetch-Dest': 'document',
+          'Sec-Fetch-Site': 'none'
         }
       },
       7000
     );
-    if (res.url && !res.url.includes('/login')) {
-      const cleanUrl =
-        classified.platform === 'tiktok' ? res.url.split('?')[0] : res.url;
+    const loc = res.headers.get('location');
+    const resolvedRaw = loc ? new URL(loc, classified.url).toString() : res.url;
+    if (resolvedRaw && !resolvedRaw.includes('/login')) {
+      let cleanUrl = resolvedRaw;
+      if (classified.platform === 'tiktok') {
+        cleanUrl = resolvedRaw.split('?')[0];
+      } else if (classified.platform === 'facebook') {
+        const u = new URL(resolvedRaw);
+        u.searchParams.delete('rdid');
+        u.searchParams.delete('share_url');
+        cleanUrl = u.toString();
+      }
       const reclass = classifyUrl(cleanUrl);
       if (reclass?.valid) return reclass;
     }
