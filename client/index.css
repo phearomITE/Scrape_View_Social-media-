@@ -4,9 +4,48 @@
 
 @layer base {
   :root {
-    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-display: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    --font-sans: 'Inter', 'Noto Sans Khmer', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-display: 'Plus Jakarta Sans', 'Noto Sans Khmer', 'Inter', sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --accent-500: #6366f1;
+    --accent-400: #818cf8;
+    --accent-600: #4f46e5;
+    --accent-rgb: 99, 102, 241;
+  }
+
+  [data-accent="emerald"] {
+    --accent-500: #10b981;
+    --accent-400: #34d399;
+    --accent-600: #059669;
+    --accent-rgb: 16, 185, 129;
+  }
+
+  [data-accent="cyan"] {
+    --accent-500: #06b6d4;
+    --accent-400: #22d3ee;
+    --accent-600: #0891b2;
+    --accent-rgb: 6, 182, 212;
+  }
+
+  [data-accent="rose"] {
+    --accent-500: #f43f5e;
+    --accent-400: #fb7185;
+    --accent-600: #e11d48;
+    --accent-rgb: 244, 63, 94;
+  }
+
+  [data-accent="amber"] {
+    --accent-500: #f59e0b;
+    --accent-400: #fbbf24;
+    --accent-600: #d97706;
+    --accent-rgb: 245, 158, 11;
+  }
+
+  [data-accent="violet"] {
+    --accent-500: #8b5cf6;
+    --accent-400: #a78bfa;
+    --accent-600: #7c3aed;
+    --accent-rgb: 139, 92, 246;
   }
 
   body {
@@ -17,7 +56,7 @@
   }
 
   .dark body {
-    background-color: #07090f;
+    background-color: #06080f;
     color: #f1f5f9;
   }
 
@@ -31,18 +70,57 @@
   }
 }
 
-/* Ambient subtle mesh gradient */
+.accent-btn {
+  background: linear-gradient(135deg, var(--accent-500), var(--accent-600));
+  box-shadow: 0 8px 24px -6px rgba(var(--accent-rgb), 0.42);
+}
+.accent-btn:hover {
+  filter: brightness(1.08);
+}
+
+.accent-text {
+  color: var(--accent-500);
+}
+.dark .accent-text {
+  color: var(--accent-400);
+}
+
+.accent-soft {
+  background-color: rgba(var(--accent-rgb), 0.12);
+  color: var(--accent-600);
+  border-color: rgba(var(--accent-rgb), 0.24);
+}
+.dark .accent-soft {
+  background-color: rgba(var(--accent-rgb), 0.14);
+  color: var(--accent-400);
+  border-color: rgba(var(--accent-rgb), 0.28);
+}
+
+/* Ambient subtle mesh gradient reactive to user accent color */
 .ambient-bg {
   background-image:
-    radial-gradient(ellipse 60% 40% at 15% -10%, rgba(99, 102, 241, 0.14), transparent),
-    radial-gradient(ellipse 50% 35% at 85% 0%, rgba(16, 185, 129, 0.08), transparent);
+    radial-gradient(ellipse 60% 42% at 15% -10%, rgba(var(--accent-rgb), 0.14), transparent),
+    radial-gradient(ellipse 50% 35% at 88% 0%, rgba(16, 185, 129, 0.08), transparent);
 }
 
 .dark .ambient-bg {
   background-image:
-    radial-gradient(ellipse 65% 45% at 12% -10%, rgba(99, 102, 241, 0.16), transparent),
-    radial-gradient(ellipse 50% 40% at 88% -5%, rgba(6, 182, 212, 0.10), transparent),
-    radial-gradient(ellipse 40% 35% at 50% 100%, rgba(139, 92, 246, 0.06), transparent);
+    radial-gradient(ellipse 65% 45% at 12% -10%, rgba(var(--accent-rgb), 0.18), transparent),
+    radial-gradient(ellipse 48% 38% at 88% -5%, rgba(6, 182, 212, 0.10), transparent),
+    radial-gradient(ellipse 45% 35% at 50% 100%, rgba(var(--accent-rgb), 0.07), transparent);
+}
+
+/* Glass surface hairline highlight */
+.glass-card {
+  position: relative;
+}
+.dark .glass-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
+  pointer-events: none;
 }
 
 /* Refined scrollbars */

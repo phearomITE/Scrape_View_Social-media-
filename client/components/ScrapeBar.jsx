@@ -9,9 +9,7 @@ import {
   Plug,
   Eraser,
   ShieldCheck,
-  KeyRound,
-  ChevronDown,
-  ExternalLink
+  SlidersHorizontal
 } from 'lucide-react';
 import { detectPlatform, parseUrlsFromInput } from '../lib/format.js';
 
@@ -27,14 +25,13 @@ export default function ScrapeBar({
   customApiUrl,
   onCustomApiUrlChange,
   brightDataConfig,
-  onBrightDataConfigChange,
   serverHasBrightData,
+  onOpenCustomize,
   onScrape,
   isScraping,
   expanded = false
 }) {
   const [rawInput, setRawInput] = useState('');
-  const [showAdvancedIds, setShowAdvancedIds] = useState(false);
   const detectedUrls = useMemo(() => parseUrlsFromInput(rawInput), [rawInput]);
 
   const counts = useMemo(() => {
@@ -61,19 +58,40 @@ export default function ScrapeBar({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-      className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white/85 p-5 shadow-xs backdrop-blur-md dark:border-white/[0.08] dark:bg-[#0e121d]/85"
+      className="glass-card relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white/85 p-5 shadow-xs backdrop-blur-md dark:border-white/[0.08] dark:bg-[#0d111c]/85"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-500 dark:text-indigo-400">
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl border accent-soft">
             <Zap className="h-4 w-4" />
           </div>
           <div>
-            <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
-              Extract Metrics from Links
-            </h2>
+            <div className="flex items-center gap-2">
+              <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
+                Extract Metrics from Links
+              </h2>
+              {mode === 'brightdata' && (
+                <button
+                  type="button"
+                  onClick={onOpenCustomize}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition ${
+                    hasBrightDataKey
+                      ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/15 dark:text-emerald-400'
+                      : 'border-amber-500/25 bg-amber-500/10 text-amber-600 hover:bg-amber-500/15 dark:text-amber-300'
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      hasBrightDataKey ? 'bg-emerald-400' : 'bg-amber-400'
+                    }`}
+                  />
+                  {hasBrightDataKey ? 'Bright Data Ready' : 'Set API Key'}
+                  <SlidersHorizontal className="h-2.5 w-2.5 opacity-75" />
+                </button>
+              )}
+            </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Paste public TikTok, YouTube, or Facebook URLs (one per line). Saved directly to Cloudflare D1.
+              Paste any TikTok, Facebook, or YouTube link — mobile share text &amp; short URLs auto-detected.
             </p>
           </div>
         </div>
@@ -101,7 +119,7 @@ export default function ScrapeBar({
                     className="absolute inset-0 rounded-lg bg-white shadow-xs dark:bg-white/10"
                   />
                 )}
-                <Icon className="relative z-10 h-3 w-3" />
+                <Icon className={`relative z-10 h-3 w-3 ${active ? 'accent-text' : ''}`} />
                 <span className="relative z-10">{m.label}</span>
               </button>
             );
@@ -109,124 +127,8 @@ export default function ScrapeBar({
         </div>
       </div>
 
-      {/* Bright Data Config Panel */}
+      {/* Custom API URL field */}
       <AnimatePresence initial={false}>
-        {mode === 'brightdata' && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className="overflow-hidden"
-          >
-            <div className="mt-3.5 rounded-xl border border-cyan-500/20 bg-cyan-500/[0.04] p-3.5 dark:bg-cyan-500/[0.06]">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-100">
-                  <ShieldCheck className="h-4 w-4 text-cyan-500" />
-                  Bright Data Web Scraper API
-                  <span className="rounded-full bg-cyan-500/15 px-2 py-0.5 text-[10px] font-semibold text-cyan-700 dark:text-cyan-300">
-                    5,000 free/mo · Proxies &amp; Unblocking
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  {hasBrightDataKey ? (
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                      {serverHasBrightData && !brightDataConfig?.apiKey
-                        ? 'Server Secret Active'
-                        : 'API Token Ready'}
-                    </span>
-                  ) : (
-                    <a
-                      href="https://brightdata.com/products/web-scraper/social-media-scrape"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-cyan-600 hover:underline dark:text-cyan-400"
-                    >
-                      Get Free API Key
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
-                </div>
-              </div>
-
-              <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-center">
-                <div className="relative flex-1">
-                  <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="password"
-                    value={brightDataConfig?.apiKey || ''}
-                    onChange={(e) =>
-                      onBrightDataConfigChange({
-                        ...brightDataConfig,
-                        apiKey: e.target.value
-                      })
-                    }
-                    placeholder={
-                      serverHasBrightData
-                        ? 'Using Cloudflare Worker BRIGHTDATA_API_KEY secret (or paste override token)'
-                        : 'Paste your Bright Data API Bearer Token here...'
-                    }
-                    className="w-full rounded-xl border border-slate-200/90 bg-white/90 py-2 pl-9 pr-3 font-mono text-xs text-slate-800 placeholder:text-slate-400 focus:border-cyan-500 focus:outline-none dark:border-white/10 dark:bg-[#080b12]/90 dark:text-slate-100"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowAdvancedIds((v) => !v)}
-                  className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200/80 bg-white/80 px-3 py-2 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]"
-                >
-                  Dataset IDs
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 transition-transform ${
-                      showAdvancedIds ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-              </div>
-
-              <AnimatePresence initial={false}>
-                {showAdvancedIds && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="overflow-hidden"
-                  >
-                    <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                      {[
-                        { key: 'tiktok', label: 'TikTok Posts', placeholder: 'gd_lu702nij2f790tmv9h' },
-                        { key: 'facebook_reel', label: 'Facebook Reels', placeholder: 'gd_lyclm3ey2q6rww027t' },
-                        { key: 'facebook_post', label: 'Facebook Posts', placeholder: 'gd_lyclm1571iy3mv57zw' },
-                        { key: 'youtube', label: 'YouTube Videos', placeholder: 'gd_lk56epmy2i5g7lzu0k' }
-                      ].map((ds) => (
-                        <label key={ds.key} className="block">
-                          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                            {ds.label}
-                          </span>
-                          <input
-                            type="text"
-                            value={brightDataConfig?.datasets?.[ds.key] || ''}
-                            onChange={(e) =>
-                              onBrightDataConfigChange({
-                                ...brightDataConfig,
-                                datasets: {
-                                  ...(brightDataConfig?.datasets || {}),
-                                  [ds.key]: e.target.value
-                                }
-                              })
-                            }
-                            placeholder={ds.placeholder}
-                            className="mt-1 w-full rounded-lg border border-slate-200/80 bg-white px-2.5 py-1.5 font-mono text-[11px] text-slate-800 placeholder:text-slate-400 focus:border-cyan-500 focus:outline-none dark:border-white/10 dark:bg-[#080b12] dark:text-slate-200"
-                          />
-                        </label>
-                      ))}
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          </motion.div>
-        )}
-
         {mode === 'custom' && (
           <motion.div
             initial={{ opacity: 0, height: 0 }}
@@ -254,8 +156,8 @@ export default function ScrapeBar({
             rows={expanded ? 5 : 2}
             value={rawInput}
             onChange={(e) => setRawInput(e.target.value)}
-            placeholder="Paste public TikTok, YouTube, or Facebook URLs (one per line)..."
-            className="w-full resize-y rounded-xl border border-slate-200/90 bg-slate-50/60 py-3 pl-10 pr-4 font-mono text-xs leading-relaxed text-slate-800 placeholder:text-slate-400 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/15 dark:border-white/10 dark:bg-[#080b12]/80 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:bg-[#0a0d16]"
+            placeholder="https://vt.tiktok.com/...  •  https://www.facebook.com/share/v/...  •  https://youtu.be/..."
+            className="w-full resize-y rounded-xl border border-slate-200/90 bg-slate-50/60 py-3 pl-10 pr-4 font-mono text-xs leading-relaxed text-slate-800 placeholder:text-slate-400 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/15 dark:border-white/10 dark:bg-[#070a12]/90 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-white/25 dark:focus:bg-[#090d17]"
           />
         </div>
 
@@ -272,7 +174,7 @@ export default function ScrapeBar({
               </button>
             ) : (
               <span className="text-[11px] text-slate-400 dark:text-slate-500">
-                Supports tiktok.com, facebook.com, fb.watch, youtube.com, youtu.be
+                Supports all TikTok, Facebook (Reels/Share/Watch/Posts) &amp; YouTube (Videos/Shorts/Live) links
               </span>
             )}
 
@@ -297,12 +199,12 @@ export default function ScrapeBar({
             whileTap={{ scale: 0.97 }}
             type="submit"
             disabled={detectedUrls.length === 0 || isScraping}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-indigo-500/20 transition hover:from-indigo-400 hover:to-violet-400 disabled:cursor-not-allowed disabled:opacity-50"
+            className="accent-btn inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isScraping ? (
               <>
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Scraping...
+                Dispatching...
               </>
             ) : (
               <>

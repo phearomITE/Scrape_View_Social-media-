@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search,
@@ -14,7 +14,8 @@ import {
   MessageSquare,
   Heart,
   Eye,
-  ArrowUpDown
+  ArrowUpDown,
+  Copy
 } from 'lucide-react';
 import {
   formatCompact,
@@ -52,9 +53,35 @@ export default function PostsView({
   onEditPost,
   onViewHistory,
   onDeletePost,
-  onClearAll
+  onClearAll,
+  onCopyUrl,
+  density = 'comfortable',
+  visibleColumns = {
+    comments: true,
+    shares: true,
+    saves: true,
+    engagementRate: true,
+    source: true
+  }
 }) {
   const [viewMode, setViewMode] = useState('table');
+  const searchRef = useRef(null);
+  const cellPad = density === 'compact' ? 'py-2' : 'py-3.5';
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (
+        e.key === '/' &&
+        document.activeElement?.tagName !== 'INPUT' &&
+        document.activeElement?.tagName !== 'TEXTAREA'
+      ) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   return (
     <motion.section
@@ -97,10 +124,11 @@ export default function PostsView({
           <div className="relative flex-1 sm:w-56 sm:flex-none">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
+              ref={searchRef}
               type="text"
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search creator, caption..."
+              placeholder="Search creator, caption... (/)"
               className="w-full rounded-xl border border-slate-200/90 bg-slate-50/70 py-1.5 pl-8.5 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-100 dark:placeholder:text-slate-500"
             />
           </div>
@@ -188,10 +216,10 @@ export default function PostsView({
                 <th className="px-4 py-3">Content</th>
                 <th className="px-3 py-3 text-right">Views</th>
                 <th className="px-3 py-3 text-right">Likes</th>
-                <th className="px-3 py-3 text-right">Comments</th>
-                <th className="px-3 py-3 text-right">Shares</th>
-                <th className="px-3 py-3 text-right">Saves</th>
-                <th className="px-3 py-3 text-right">ER %</th>
+                {visibleColumns.comments && <th className="px-3 py-3 text-right">Comments</th>}
+                {visibleColumns.shares && <th className="px-3 py-3 text-right">Shares</th>}
+                {visibleColumns.saves && <th className="px-3 py-3 text-right">Saves</th>}
+                {visibleColumns.engagementRate && <th className="px-3 py-3 text-right">ER %</th>}
                 <th className="px-3 py-3">Updated</th>
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
@@ -212,7 +240,7 @@ export default function PostsView({
                       exit={{ opacity: 0 }}
                       className="group transition-colors hover:bg-slate-50/90 dark:hover:bg-white/[0.025]"
                     >
-                      <td className="max-w-[320px] px-4 py-3.5">
+                      <td className={`max-w-[320px] px-4 ${cellPad}`}>
                         <div className="flex items-start gap-2.5">
                           <span
                             className={`mt-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[10px] font-semibold ${pMeta.badgeClass}`}
@@ -236,7 +264,7 @@ export default function PostsView({
                         </div>
                       </td>
 
-                      <td className="px-3 py-3.5 text-right font-mono-num">
+                      <td className={`px-3 ${cellPad} text-right font-mono-num`}>
                         <div className="font-semibold text-slate-900 dark:text-white">
                           {formatCompact(post.views)}
                         </div>
@@ -247,52 +275,63 @@ export default function PostsView({
                         )}
                       </td>
 
-                      <td className="px-3 py-3.5 text-right font-mono-num text-slate-700 dark:text-slate-300">
+                      <td className={`px-3 ${cellPad} text-right font-mono-num text-slate-700 dark:text-slate-300`}>
                         {formatCompact(post.likes)}
                       </td>
 
-                      <td className="px-3 py-3.5 text-right font-mono-num text-slate-700 dark:text-slate-300">
-                        {formatCompact(post.comments)}
-                      </td>
+                      {visibleColumns.comments && (
+                        <td className={`px-3 ${cellPad} text-right font-mono-num text-slate-700 dark:text-slate-300`}>
+                          {formatCompact(post.comments)}
+                        </td>
+                      )}
 
-                      <td className="px-3 py-3.5 text-right font-mono-num text-slate-700 dark:text-slate-300">
-                        {formatCompact(post.shares)}
-                      </td>
+                      {visibleColumns.shares && (
+                        <td className={`px-3 ${cellPad} text-right font-mono-num text-slate-700 dark:text-slate-300`}>
+                          {formatCompact(post.shares)}
+                        </td>
+                      )}
 
-                      <td className="px-3 py-3.5 text-right font-mono-num text-slate-700 dark:text-slate-300">
-                        {formatCompact(post.saves)}
-                      </td>
+                      {visibleColumns.saves && (
+                        <td className={`px-3 ${cellPad} text-right font-mono-num text-slate-700 dark:text-slate-300`}>
+                          {formatCompact(post.saves)}
+                        </td>
+                      )}
 
-                      <td className="px-3 py-3.5 text-right font-mono-num">
-                        <div className="inline-flex flex-col items-end gap-1">
-                          <span className="font-semibold text-slate-900 dark:text-white">
-                            {Number(post.engagementRate || 0).toFixed(2)}%
-                          </span>
-                          <div className="h-1 w-14 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
-                            <div
-                              className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-cyan-400"
-                              style={{
-                                width: `${Math.min(100, Number(post.engagementRate || 0) * 8)}%`
-                              }}
-                            />
+                      {visibleColumns.engagementRate && (
+                        <td className={`px-3 ${cellPad} text-right font-mono-num`}>
+                          <div className="inline-flex flex-col items-end gap-1">
+                            <span className="font-semibold text-slate-900 dark:text-white">
+                              {Number(post.engagementRate || 0).toFixed(2)}%
+                            </span>
+                            <div className="h-1 w-14 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
+                              <div
+                                className="h-full rounded-full"
+                                style={{
+                                  width: `${Math.min(100, Number(post.engagementRate || 0) * 8)}%`,
+                                  background: 'linear-gradient(90deg, var(--accent-500), #22d3ee)'
+                                }}
+                              />
+                            </div>
                           </div>
-                        </div>
-                      </td>
+                        </td>
+                      )}
 
-                      <td className="px-3 py-3.5">
+                      <td className={`px-3 ${cellPad}`}>
                         <div className="flex flex-col gap-1">
                           <span className="text-[11px] text-slate-600 dark:text-slate-300">
                             {formatRelativeTime(post.scrapedAt)}
                           </span>
-                          <span
-                            className={`inline-flex w-fit items-center rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${sMeta.className}`}
-                          >
-                            {sMeta.label}
-                          </span>
+                          {visibleColumns.source && (
+                            <span
+                              className={`inline-flex w-fit items-center rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${sMeta.className}`}
+                            >
+                              {sMeta.label}
+                            </span>
+                          )}
                         </div>
                       </td>
 
-                      <td className="px-4 py-3.5">
+                      <td className={`px-4 ${cellPad}`}>
                         <div className="flex items-center justify-end gap-1">
                           <button
                             onClick={() => onRefreshPost(post)}
@@ -301,7 +340,7 @@ export default function PostsView({
                             className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-200/70 hover:text-indigo-600 dark:hover:bg-white/10 dark:hover:text-indigo-400"
                           >
                             <RefreshCw
-                              className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin text-indigo-500' : ''}`}
+                              className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin accent-text' : ''}`}
                             />
                           </button>
                           <button
@@ -318,6 +357,15 @@ export default function PostsView({
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
+                          {onCopyUrl && (
+                            <button
+                              onClick={() => onCopyUrl(post.url)}
+                              title="Copy post URL"
+                              className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-white"
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                            </button>
+                          )}
                           <a
                             href={post.url}
                             target="_blank"

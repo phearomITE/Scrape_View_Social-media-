@@ -4,10 +4,12 @@ import Sidebar from './components/Sidebar.jsx';
 import Header from './components/Header.jsx';
 import KpiCards from './components/KpiCards.jsx';
 import ScrapeBar from './components/ScrapeBar.jsx';
+import ActiveJobsBanner from './components/ActiveJobsBanner.jsx';
 import AnalyticsCharts from './components/AnalyticsCharts.jsx';
 import PostsView from './components/PostsView.jsx';
 import EditMetricsModal from './components/EditMetricsModal.jsx';
 import HistoryDrawer from './components/HistoryDrawer.jsx';
+import CustomizeDrawer from './components/CustomizeDrawer.jsx';
 import ToastStack from './components/ToastStack.jsx';
 import {
   fetchHealth,
@@ -22,13 +24,39 @@ import {
   getCsvExportUrl
 } from './lib/api.js';
 
+const DEFAULT_PREFS = {
+  accent: 'indigo',
+  density: 'comfortable',
+  autoRefreshSec: 0,
+  columns: {
+    comments: true,
+    shares: true,
+    saves: true,
+    engagementRate: true,
+    source: true
+  }
+};
+
 export default function App() {
   const [theme, setTheme] = useState(() => {
     if (typeof window === 'undefined') return 'dark';
     return localStorage.getItem('socialpulse-theme') || 'dark';
   });
+  const [prefs, setPrefs] = useState(() => {
+    if (typeof window === 'undefined') return DEFAULT_PREFS;
+    try {
+      const saved = JSON.parse(localStorage.getItem('socialpulse-prefs') || 'null');
+      return saved
+        ? { ...DEFAULT_PREFS, ...saved, columns: { ...DEFAULT_PREFS.columns, ...(saved.columns || {}) } }
+        : DEFAULT_PREFS;
+    } catch {
+      return DEFAULT_PREFS;
+    }
+  });
+
   const [activeTab, setActiveTab] = useState('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [customizeOpen, setCustomizeOpen] = useState(false);
 
   const [health, setHealth] = useState(null);
   const [posts, setPosts] = useState([]);
@@ -46,11 +74,15 @@ export default function App() {
   const [brightDataConfig, setBrightDataConfig] = useState(() => {
     if (typeof window === 'undefined') return { apiKey: '', datasets: {} };
     try {
-      return JSON.parse(localStorage.getItem('socialpulse-brightdata') || '{"apiKey":"","datasets":{}}');
+      return JSON.parse(
+        localStorage.getItem('socialpulse-brightdata') || '{"apiKey":"","datasets":{}}'
+      );
     } catch {
       return { apiKey: '', datasets: {} };
     }
   });
+
+  const [activeJobs, setActiveJobs] = useState([]);
   const [isScraping, setIsScraping] = useState(false);
   const [isRefreshingAll, setIsRefreshingAll] = useState(false);
   const [refreshingId, setRefreshingId] = useState(null);
@@ -64,7 +96,7 @@ export default function App() {
     setToasts((prev) => [...prev, { id, message, type }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4200);
+    }, 4500);
   }, []);
 
   const dismissToast = useCallback((id) => {
@@ -81,6 +113,19 @@ export default function App() {
     localStorage.setItem('socialpulse-theme', theme);
   }, [theme]);
 
+  useEffect(() => {
+    document.documentElement.setAttribute('data-accent', prefs.accent || 'indigo');
+    localStorage.setItem('socialpulse-prefs', JSON.stringify(prefs));
+  }, [prefs]);
+
+  useEffect(() => {
+    localStorage.setItem('socialpulse-engine', scrapeMode);
+  }, [scrapeMode]);
+
+  useEffect(() => {
+    localStorage.setItem('socialpulse-brightdata', JSON.stringify(brightDataConfig));
+  }, [brightDataConfig]);
+
   const loadPosts = useCallback(async () => {
     try {
       const data = await fetchPosts({ platform, q: search, sort });
@@ -93,14 +138,6 @@ export default function App() {
   }, [platform, search, sort, pushToast]);
 
   useEffect(() => {
-    localStorage.setItem('socialpulse-engine', scrapeMode);
-  }, [scrapeMode]);
-
-  useEffect(() => {
-    localStorage.setItem('socialpulse-brightdata', JSON.stringify(brightDataConfig));
-  }, [brightDataConfig]);
-
-  useEffect(() => {
     fetchHealth().then(setHealth).catch(() => {});
   }, []);
 
@@ -111,13 +148,24 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [loadPosts, search]);
 
+  useEffect(() => {
+    if (!prefs.autoRefreshSec || prefs.autoRefreshSec <= 0) return;
+    const id = setInterval(() => {
+      loadPosts();
+    }, prefs.autoRefreshSec * 1000);
+    return () => clearInterval(id);
+  }, [prefs.autoRefreshSec, loadPosts]);
+
   const pollBrightDataJobs = useCallback(
-    async (jobs) => {
-      for (const job of jobs) {
+    (jobs) => {
+      const tagged = jobs.map((j) => ({ ...j, startedAt: Date.now() }));
+      setActiveJobs((prev) => [...prev, ...tagged]);
+
+      for (const job of tagged) {
         const pollLoop = async () => {
-          for (let attempt = 0; attempt < 45; attempt++) {
-            await new Promise((r) => setTimeout(r, 4000));
-            try {
+          try {
+            for (let attempt = 0; attempt < 45; attempt++) {
+              await new Promise((r) => setTimeout(r, 4000));
               const polled = await pollBrightDataJob({
                 snapshotId: job.snapshotId,
                 platform: job.platform,
@@ -135,7 +183,8 @@ export default function App() {
                 } else {
                   const firstErr = polled.errors?.[0]?.message;
                   pushToast(
-                    firstErr || `Bright Data finished (${job.platform}) with 0 extractable posts.`,
+                    firstErr ||
+                      `Bright Data finished (${job.platform}) with 0 extractable posts. Ensure the post is public.`,
                     'error'
                   );
                 }
@@ -144,12 +193,13 @@ export default function App() {
               }
               pushToast(polled.message || 'Bright Data job failed.', 'error');
               return;
-            } catch (err) {
-              pushToast(err.message || 'Bright Data polling error', 'error');
-              return;
             }
+            pushToast('Bright Data job is still running — refresh shortly.', 'info');
+          } catch (err) {
+            pushToast(err.message || 'Bright Data polling error', 'error');
+          } finally {
+            setActiveJobs((prev) => prev.filter((j) => j.snapshotId !== job.snapshotId));
           }
-          pushToast('Bright Data job is taking longer than expected. Refresh shortly.', 'info');
         };
         pollLoop();
       }
@@ -170,7 +220,7 @@ export default function App() {
       if (res.status === 'pending' && Array.isArray(res.jobs) && res.jobs.length > 0) {
         const totalLinks = res.jobs.reduce((acc, j) => acc + (j.count || 1), 0);
         pushToast(
-          `Bright Data is collecting ${totalLinks} link${totalLinks > 1 ? 's' : ''}… results will appear automatically (usually 30–60s).`,
+          `Bright Data started collecting ${totalLinks} link${totalLinks > 1 ? 's' : ''}.`,
           'info'
         );
         pollBrightDataJobs(res.jobs);
@@ -275,16 +325,57 @@ export default function App() {
     pushToast('Exporting 12-column UTF-8 CSV report…', 'info');
   };
 
+  const handleCopyJson = async () => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(posts, null, 2));
+      pushToast(`Copied ${posts.length} tracked posts as JSON.`, 'success');
+    } catch {
+      pushToast('Could not access clipboard.', 'error');
+    }
+  };
+
+  const handleCopyUrl = async (url) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      pushToast('Post URL copied to clipboard.', 'info');
+    } catch {
+      pushToast('Could not access clipboard.', 'error');
+    }
+  };
+
   const isDark = theme === 'dark';
 
+  const sharedPostsView = (
+    <PostsView
+      posts={posts}
+      loading={loading}
+      platform={platform}
+      onPlatformChange={setPlatform}
+      search={search}
+      onSearchChange={setSearch}
+      sort={sort}
+      onSortChange={setSort}
+      refreshingId={refreshingId}
+      onRefreshPost={handleRefreshSingle}
+      onEditPost={setEditingPost}
+      onViewHistory={setHistoryPost}
+      onDeletePost={handleDeletePost}
+      onClearAll={handleClearAll}
+      onCopyUrl={handleCopyUrl}
+      density={prefs.density}
+      visibleColumns={prefs.columns}
+    />
+  );
+
   return (
-    <div className="ambient-bg flex min-h-screen bg-[#f8fafc] text-slate-900 dark:bg-[#07090f] dark:text-slate-100">
+    <div className="ambient-bg flex min-h-screen bg-[#f8fafc] text-slate-900 dark:bg-[#06080f] dark:text-slate-100">
       <Sidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         health={health}
         totalPosts={posts.length}
         onExportCsv={handleExportCsv}
+        onOpenCustomize={() => setCustomizeOpen(true)}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
@@ -292,11 +383,12 @@ export default function App() {
       <div className="flex min-w-0 flex-1 flex-col">
         <Header
           activeTab={activeTab}
-          theme={theme}
-          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          autoRefreshSec={prefs.autoRefreshSec}
           onRefreshAll={handleRefreshAll}
           isRefreshingAll={isRefreshingAll}
           onExportCsv={handleExportCsv}
+          onCopyJson={handleCopyJson}
+          onOpenCustomize={() => setCustomizeOpen(true)}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
 
@@ -309,7 +401,7 @@ export default function App() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.25 }}
-                className="space-y-6"
+                className="space-y-5"
               >
                 <KpiCards posts={posts} />
                 <ScrapeBar
@@ -318,27 +410,13 @@ export default function App() {
                   customApiUrl={customApiUrl}
                   onCustomApiUrlChange={setCustomApiUrl}
                   brightDataConfig={brightDataConfig}
-                  onBrightDataConfigChange={setBrightDataConfig}
                   serverHasBrightData={Boolean(health?.brightDataConfigured)}
+                  onOpenCustomize={() => setCustomizeOpen(true)}
                   onScrape={handleScrape}
                   isScraping={isScraping}
                 />
-                <PostsView
-                  posts={posts}
-                  loading={loading}
-                  platform={platform}
-                  onPlatformChange={setPlatform}
-                  search={search}
-                  onSearchChange={setSearch}
-                  sort={sort}
-                  onSortChange={setSort}
-                  refreshingId={refreshingId}
-                  onRefreshPost={handleRefreshSingle}
-                  onEditPost={setEditingPost}
-                  onViewHistory={setHistoryPost}
-                  onDeletePost={handleDeletePost}
-                  onClearAll={handleClearAll}
-                />
+                <ActiveJobsBanner jobs={activeJobs} />
+                {sharedPostsView}
               </motion.div>
             )}
 
@@ -349,26 +427,11 @@ export default function App() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.25 }}
-                className="space-y-6"
+                className="space-y-5"
               >
                 <KpiCards posts={posts} />
                 <AnalyticsCharts posts={posts} isDark={isDark} />
-                <PostsView
-                  posts={posts}
-                  loading={loading}
-                  platform={platform}
-                  onPlatformChange={setPlatform}
-                  search={search}
-                  onSearchChange={setSearch}
-                  sort={sort}
-                  onSortChange={setSort}
-                  refreshingId={refreshingId}
-                  onRefreshPost={handleRefreshSingle}
-                  onEditPost={setEditingPost}
-                  onViewHistory={setHistoryPost}
-                  onDeletePost={handleDeletePost}
-                  onClearAll={handleClearAll}
-                />
+                {sharedPostsView}
               </motion.div>
             )}
 
@@ -379,7 +442,7 @@ export default function App() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.25 }}
-                className="space-y-6"
+                className="space-y-5"
               >
                 <ScrapeBar
                   mode={scrapeMode}
@@ -387,28 +450,14 @@ export default function App() {
                   customApiUrl={customApiUrl}
                   onCustomApiUrlChange={setCustomApiUrl}
                   brightDataConfig={brightDataConfig}
-                  onBrightDataConfigChange={setBrightDataConfig}
                   serverHasBrightData={Boolean(health?.brightDataConfigured)}
+                  onOpenCustomize={() => setCustomizeOpen(true)}
                   onScrape={handleScrape}
                   isScraping={isScraping}
                   expanded
                 />
-                <PostsView
-                  posts={posts}
-                  loading={loading}
-                  platform={platform}
-                  onPlatformChange={setPlatform}
-                  search={search}
-                  onSearchChange={setSearch}
-                  sort={sort}
-                  onSortChange={setSort}
-                  refreshingId={refreshingId}
-                  onRefreshPost={handleRefreshSingle}
-                  onEditPost={setEditingPost}
-                  onViewHistory={setHistoryPost}
-                  onDeletePost={handleDeletePost}
-                  onClearAll={handleClearAll}
-                />
+                <ActiveJobsBanner jobs={activeJobs} />
+                {sharedPostsView}
               </motion.div>
             )}
           </AnimatePresence>
@@ -425,6 +474,23 @@ export default function App() {
         post={historyPost}
         onClose={() => setHistoryPost(null)}
         isDark={isDark}
+      />
+
+      <CustomizeDrawer
+        open={customizeOpen}
+        onClose={() => setCustomizeOpen(false)}
+        theme={theme}
+        onThemeChange={setTheme}
+        prefs={prefs}
+        onPrefsChange={setPrefs}
+        onResetPrefs={() => {
+          setPrefs(DEFAULT_PREFS);
+          setTheme('dark');
+          pushToast('Workspace appearance reset to defaults.', 'info');
+        }}
+        brightDataConfig={brightDataConfig}
+        onBrightDataConfigChange={setBrightDataConfig}
+        serverHasBrightData={Boolean(health?.brightDataConfigured)}
       />
 
       <ToastStack toasts={toasts} onDismiss={dismissToast} />

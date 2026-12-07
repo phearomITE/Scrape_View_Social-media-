@@ -45,6 +45,11 @@ export default function KpiCards({ posts }) {
       ? posts.reduce((acc, p) => acc + (Number(p.engagementRate) || 0), 0) / posts.length
       : 0;
 
+  const ttCount = posts.filter((p) => p.platform === 'tiktok').length;
+  const ytCount = posts.filter((p) => p.platform === 'youtube').length;
+  const fbCount = posts.filter((p) => p.platform === 'facebook').length;
+  const avgViews = posts.length > 0 ? Math.round(totalViews / posts.length) : 0;
+
   const cards = [
     {
       label: 'Combined Views',
@@ -52,8 +57,9 @@ export default function KpiCards({ posts }) {
       format: 'compact',
       icon: Eye,
       badge: totalDeltaViews > 0 ? `+${formatCompact(totalDeltaViews)} recent` : `${posts.length} tracked`,
+      sub: posts.length > 0 ? `Avg ${formatCompact(avgViews)} / post` : 'Ready to track',
       accent: 'from-indigo-500/15 to-cyan-500/10 text-indigo-500 dark:text-indigo-400',
-      ring: 'group-hover:border-indigo-500/30'
+      ring: 'group-hover:border-indigo-500/35'
     },
     {
       label: 'Total Likes',
@@ -61,8 +67,9 @@ export default function KpiCards({ posts }) {
       format: 'compact',
       icon: Heart,
       badge: totalViews > 0 ? `${((totalLikes / totalViews) * 100).toFixed(1)}% like rate` : '0% like rate',
+      sub: `${ttCount} TT · ${ytCount} YT · ${fbCount} FB`,
       accent: 'from-rose-500/15 to-pink-500/10 text-rose-500 dark:text-rose-400',
-      ring: 'group-hover:border-rose-500/30'
+      ring: 'group-hover:border-rose-500/35'
     },
     {
       label: 'Comments, Shares & Saves',
@@ -70,8 +77,9 @@ export default function KpiCards({ posts }) {
       format: 'compact',
       icon: MessageCircle,
       badge: 'Deep engagement',
+      sub: 'Across all tracked links',
       accent: 'from-amber-500/15 to-orange-500/10 text-amber-500 dark:text-amber-400',
-      ring: 'group-hover:border-amber-500/30'
+      ring: 'group-hover:border-amber-500/35'
     },
     {
       label: 'Avg. Engagement Rate',
@@ -80,8 +88,9 @@ export default function KpiCards({ posts }) {
       suffix: '%',
       icon: TrendingUp,
       badge: avgEngagement >= 5 ? 'High performing' : 'Steady reach',
+      sub: '(Likes + Comments + Shares) / Views',
       accent: 'from-emerald-500/15 to-teal-500/10 text-emerald-500 dark:text-emerald-400',
-      ring: 'group-hover:border-emerald-500/30'
+      ring: 'group-hover:border-emerald-500/35'
     }
   ];
 
@@ -96,11 +105,11 @@ export default function KpiCards({ posts }) {
             animate={{ opacity: 1, y: 0 }}
             transition={{
               duration: 0.42,
-              delay: idx * 0.06,
+              delay: idx * 0.05,
               ease: [0.22, 1, 0.36, 1]
             }}
             whileHover={{ y: -2 }}
-            className={`group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white/85 p-5 shadow-xs backdrop-blur-md transition-colors dark:border-white/[0.08] dark:bg-[#0e121d]/80 ${card.ring}`}
+            className={`glass-card group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white/85 p-5 shadow-xs backdrop-blur-md transition-colors dark:border-white/[0.08] dark:bg-[#0d111c]/85 ${card.ring}`}
           >
             <div className="flex items-start justify-between">
               <div>
@@ -122,10 +131,13 @@ export default function KpiCards({ posts }) {
               </div>
             </div>
 
-            <div className="mt-4 flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <div className="mt-4 flex items-center justify-between gap-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">
               <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-emerald-600 dark:text-emerald-400">
                 <ArrowUpRight className="h-3 w-3" />
                 {card.badge}
+              </span>
+              <span className="truncate text-[10px] text-slate-400 dark:text-slate-500">
+                {card.sub}
               </span>
             </div>
           </motion.div>
