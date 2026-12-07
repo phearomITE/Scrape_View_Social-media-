@@ -64,9 +64,25 @@ export function getPlatformMeta(platform) {
 }
 
 export const SOURCE_META = {
+  live_html: {
+    label: 'Live',
+    className: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 border-emerald-500/20'
+  },
+  youtube_api_v3: {
+    label: 'YT API',
+    className: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 border-emerald-500/20'
+  },
   live: {
     label: 'Live',
     className: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 border-emerald-500/20'
+  },
+  oembed_partial: {
+    label: 'Partial',
+    className: 'bg-amber-500/10 text-amber-600 dark:text-amber-300 border-amber-500/20'
+  },
+  opengraph_partial: {
+    label: 'Partial',
+    className: 'bg-amber-500/10 text-amber-600 dark:text-amber-300 border-amber-500/20'
   },
   partial: {
     label: 'Partial',
@@ -75,16 +91,18 @@ export const SOURCE_META = {
   manual: {
     label: 'Manual',
     className: 'bg-violet-500/10 text-violet-600 dark:text-violet-300 border-violet-500/20'
-  },
-  demo: {
-    label: 'Demo',
-    className: 'bg-sky-500/10 text-sky-600 dark:text-sky-300 border-sky-500/20'
-  },
-  seed: {
-    label: 'Seed',
-    className: 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20'
   }
 };
+
+export function detectPlatform(url) {
+  const lower = String(url || '').toLowerCase();
+  if (lower.includes('tiktok.com')) return 'tiktok';
+  if (lower.includes('youtube.com') || lower.includes('youtu.be')) return 'youtube';
+  if (lower.includes('facebook.com') || lower.includes('fb.watch') || lower.includes('fb.com')) {
+    return 'facebook';
+  }
+  return 'unknown';
+}
 
 export function parseUrlsFromInput(text) {
   return text

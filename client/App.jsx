@@ -17,6 +17,7 @@ import {
   refreshSinglePost,
   updatePostMetrics,
   deleteTrackedPost,
+  clearAllPosts,
   getCsvExportUrl
 } from './lib/api.js';
 
@@ -108,7 +109,7 @@ export default function App() {
           'success'
         );
       } else {
-        pushToast('No URLs could be scraped. Check the URL format or try Demo mode.', 'error');
+        pushToast('No URLs could be scraped. Verify that the links are valid public TikTok, YouTube, or Facebook URLs.', 'error');
       }
       await loadPosts();
       return processed > 0;
@@ -123,7 +124,7 @@ export default function App() {
   const handleRefreshAll = async () => {
     setIsRefreshingAll(true);
     try {
-      const res = await refreshAllPosts(scrapeMode === 'demo' ? 'demo' : 'live');
+      const res = await refreshAllPosts();
       pushToast(`Refreshed ${res.refreshed || 0} tracked posts.`, 'success');
       await loadPosts();
     } catch (err) {
@@ -136,7 +137,7 @@ export default function App() {
   const handleRefreshSingle = async (post) => {
     setRefreshingId(post.id);
     try {
-      await refreshSinglePost(post.id, scrapeMode === 'demo' ? 'demo' : 'live');
+      await refreshSinglePost(post.id);
       pushToast(`Updated metrics for ${post.creator}.`, 'success');
       await loadPosts();
     } catch (err) {
@@ -165,6 +166,17 @@ export default function App() {
       await loadPosts();
     } catch (err) {
       pushToast(err.message || 'Failed to delete post', 'error');
+    }
+  };
+
+  const handleClearAll = async () => {
+    if (!window.confirm('Clear all tracked posts and scrape history from Cloudflare D1?')) return;
+    try {
+      const res = await clearAllPosts();
+      pushToast(`Cleared ${res.deletedCount || 0} tracked posts.`, 'info');
+      await loadPosts();
+    } catch (err) {
+      pushToast(err.message || 'Failed to clear posts', 'error');
     }
   };
 
@@ -233,6 +245,7 @@ export default function App() {
                   onEditPost={setEditingPost}
                   onViewHistory={setHistoryPost}
                   onDeletePost={handleDeletePost}
+                  onClearAll={handleClearAll}
                 />
               </motion.div>
             )}
@@ -262,6 +275,7 @@ export default function App() {
                   onEditPost={setEditingPost}
                   onViewHistory={setHistoryPost}
                   onDeletePost={handleDeletePost}
+                  onClearAll={handleClearAll}
                 />
               </motion.div>
             )}
@@ -298,6 +312,7 @@ export default function App() {
                   onEditPost={setEditingPost}
                   onViewHistory={setHistoryPost}
                   onDeletePost={handleDeletePost}
+                  onClearAll={handleClearAll}
                 />
               </motion.div>
             )}

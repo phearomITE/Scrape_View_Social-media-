@@ -3,13 +3,14 @@
  * Full-stack API + Dashboard UI backed by Cloudflare D1
  */
 
-import { scrapeUrl, generateSimulatedScrapeData, classifyUrl } from './scraper.js';
+import { scrapeUrl } from './scraper.js';
 import {
   listPosts,
   getPostById,
   upsertPost,
   updatePostManual,
   deletePost,
+  deleteAllPosts,
   getPostHistory,
   buildCsvExport
 } from './db.js';
@@ -73,7 +74,7 @@ export default {
         return jsonResponse({ error: 'D1 database binding (DB) is not configured.' }, 500);
       }
 
-      // 3. List Tracked Posts
+      // 3. List or Clear Tracked Posts
       if (pathname === '/api/posts' && method === 'GET') {
         const posts = await listPosts(env.DB, {
           platform: searchParams.get('platform') || 'all',
@@ -81,6 +82,11 @@ export default {
           sort: searchParams.get('sort') || 'newest'
         });
         return jsonResponse({ results: posts, count: posts.length });
+      }
+
+      if (pathname === '/api/posts' && method === 'DELETE') {
+        const deletedCount = await deleteAllPosts(env.DB);
+        return jsonResponse({ cleared: true, deletedCount });
       }
 
       // 4. Export CSV directly from D1
@@ -102,11 +108,10 @@ export default {
         });
       }
 
-      // 5. Batch Scrape URLs & Persist to D1
+      // 5. Batch Scrape URLs & Persist to D1 (Live Production Engine)
       if (pathname === '/api/scrape' && method === 'POST') {
         const body = await request.json().catch(() => null);
         const urls = Array.isArray(body?.urls) ? body.urls : [];
-        const mode = body?.mode === 'demo' ? 'demo' : 'live';
 
         if (urls.length === 0) {
           return jsonResponse({ error: 'Provide a non-empty "urls" array.' }, 400);
@@ -118,7 +123,7 @@ export default {
         const errors = [];
 
         for (const rawUrl of batch) {
-          const scraped = await scrapeUrl(rawUrl, { mode, env });
+          const scraped = await scrapeUrl(rawUrl, { env });
           if (scraped.error) {
             errors.push(scraped);
             continue;
@@ -128,7 +133,7 @@ export default {
         }
 
         return jsonResponse({
-          mode,
+          mode: 'live',
           processed: results.length,
           failed: errors.length,
           results,
@@ -138,14 +143,12 @@ export default {
 
       // 6. Refresh All Tracked Posts
       if (pathname === '/api/posts/refresh-all' && method === 'POST') {
-        const body = await request.json().catch(() => ({}));
-        const mode = body?.mode === 'demo' ? 'demo' : 'live';
         const posts = await listPosts(env.DB, { sort: 'newest' });
         const targets = posts.slice(0, 10);
         const updated = [];
 
         for (const post of targets) {
-          const refreshed = await refreshOnePost(env.DB, post, mode, env);
+          const refreshed = await refreshOnePost(env.DB, post, env);
           if (refreshed) updated.push(refreshed);
         }
 
@@ -161,9 +164,7 @@ export default {
         if (subAction === 'refresh' && method === 'POST') {
           const post = await getPostById(env.DB, postId);
           if (!post) return jsonResponse({ error: 'Post not found.' }, 404);
-          const body = await request.json().catch(() => ({}));
-          const mode = body?.mode === 'demo' ? 'demo' : 'live';
-          const saved = await refreshOnePost(env.DB, post, mode, env);
+          const saved = await refreshOnePost(env.DB, post, env);
           return jsonResponse({ result: saved });
         }
 
@@ -206,32 +207,9 @@ export default {
   }
 };
 
-async function refreshOnePost(db, post, mode, env) {
-  if (mode === 'demo' || post.scrapeSource === 'seed' || post.scrapeSource === 'demo') {
-    const viewBump = Math.floor(post.views * (0.015 + Math.random() * 0.04)) + 120;
-    const likeBump = Math.floor(viewBump * 0.065);
-    const commentBump = Math.floor(viewBump * 0.004);
-    const shareBump = post.platform === 'youtube' ? 0 : Math.floor(viewBump * 0.009);
-    const saveBump = post.platform === 'youtube' ? 0 : Math.floor(likeBump * 0.12);
-
-    return upsertPost(db, {
-      ...post,
-      views: post.views + viewBump,
-      likes: post.likes + likeBump,
-      comments: post.comments + commentBump,
-      shares: post.shares + shareBump,
-      saves: post.saves + saveBump,
-      scrapeSource: post.scrapeSource === 'seed' ? 'seed' : 'demo',
-      scrapedAt: new Date().toISOString()
-    });
-  }
-
-  const scraped = await scrapeUrl(post.url, { mode: 'live', env });
+async function refreshOnePost(db, post, env) {
+  const scraped = await scrapeUrl(post.url, { env });
   if (scraped.error) {
-    const classified = classifyUrl(post.url);
-    if (classified?.valid) {
-      return upsertPost(db, generateSimulatedScrapeData(classified));
-    }
     return post;
   }
 

@@ -616,120 +616,7 @@ async function scrapeFacebook(classified) {
   };
 }
 
-// ============================================================================
-// SIMULATED DEMO GENERATOR (When user explicitly chooses Demo Mode)
-// ============================================================================
-export function generateSimulatedScrapeData(classified) {
-  const { platform, url, parsed } = classified;
-  const pathParts = parsed.pathname.split('/').filter(Boolean);
-  const seed = deterministicHash(url);
-
-  if (platform === 'tiktok') {
-    const handlePart = pathParts.find((p) => p.startsWith('@'));
-    const creator = handlePart || `@creator_${(seed % 899) + 100}`;
-    const views = ((seed % 750) + 45) * 1000 + (seed % 999);
-    const erTarget = 0.032 + (seed % 65) / 1000;
-    const totalEng = Math.floor(views * erTarget);
-    const likes = Math.floor(totalEng * 0.84);
-    const comments = Math.floor(totalEng * 0.06);
-    const shares = Math.max(12, totalEng - likes - comments);
-    const saves = Math.floor(likes * 0.14);
-    const captions = [
-      'Behind the scenes of our latest product shoot! Let us know what you think #FYP #Trending',
-      'Full breakdown of how this viral workflow saves 6 hours every week.',
-      'Day in the life creating content in Southeast Asia — gear list in bio!',
-      'Wait until the end for the final before & after comparison!'
-    ];
-    return {
-      id: makeStableId('tiktok', url),
-      platform: 'tiktok',
-      contentType: url.includes('/photo/') ? 'Photo Carousel' : 'Video',
-      creator,
-      url,
-      caption: captions[seed % captions.length],
-      views,
-      likes,
-      comments,
-      shares,
-      saves,
-      engagementRate: calculateEngagementRate({ views, likes, comments, shares }),
-      scrapeSource: 'demo',
-      scrapeNote: 'Simulated demo telemetry',
-      scrapedAt: new Date().toISOString()
-    };
-  }
-
-  if (platform === 'facebook') {
-    const pagePart =
-      pathParts[0] && !['reel', 'watch', 'share', 'photo'].includes(pathParts[0].toLowerCase())
-        ? pathParts[0].replace(/[.-]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
-        : `Page Insights #${(seed % 89) + 10}`;
-    const isReel = url.toLowerCase().includes('reel') || url.toLowerCase().includes('fb.watch');
-    const views = ((seed % 420) + 28) * 1000 + (seed % 850);
-    const erTarget = 0.018 + (seed % 48) / 1000;
-    const totalEng = Math.floor(views * erTarget);
-    const likes = Math.floor(totalEng * 0.72);
-    const comments = Math.floor(totalEng * 0.11);
-    const shares = Math.max(8, totalEng - likes - comments);
-    const saves = Math.floor(shares * 0.45);
-    const captions = [
-      'Watch the full story on how local brands are doubling video retention this quarter.',
-      'Highlights from yesterday’s live community Q&A session. Drop your questions below!',
-      'Quick step-by-step guide you can save and share with your team.',
-      'New episode out now! Thanks to everyone who tuned in and shared feedback.'
-    ];
-    return {
-      id: makeStableId('facebook', url),
-      platform: 'facebook',
-      contentType: isReel ? 'Reel' : 'Video Post',
-      creator: pagePart.slice(0, 28),
-      url,
-      caption: captions[seed % captions.length],
-      views,
-      likes,
-      comments,
-      shares,
-      saves,
-      engagementRate: calculateEngagementRate({ views, likes, comments, shares }),
-      scrapeSource: 'demo',
-      scrapeNote: 'Simulated demo telemetry',
-      scrapedAt: new Date().toISOString()
-    };
-  }
-
-  const isShort = url.toLowerCase().includes('/shorts/');
-  const channelPart = pathParts.find((p) => p.startsWith('@')) || `Channel Studio #${(seed % 89) + 10}`;
-  const views = ((seed % 890) + 35) * 1000 + (seed % 920);
-  const erTarget = 0.025 + (seed % 52) / 1000;
-  const totalEng = Math.floor(views * erTarget);
-  const likes = Math.floor(totalEng * 0.91);
-  const comments = Math.max(5, totalEng - likes);
-  const titles = [
-    'Complete Deep-Dive Review & Benchmark Comparison (2026 Edition)',
-    'How We Scaled From 0 to 100K Subscribers Using Automated Workflows',
-    '60-Second Studio Setup Tour — Lighting, Mic & Camera Gear!',
-    'Why Everyone Is Switching to This New Developer Stack'
-  ];
-  return {
-    id: makeStableId('youtube', url),
-    platform: 'youtube',
-    contentType: isShort ? 'Short' : 'Video',
-    creator: channelPart.slice(0, 28),
-    url,
-    caption: titles[seed % titles.length],
-    views,
-    likes,
-    comments,
-    shares: 0,
-    saves: 0,
-    engagementRate: calculateEngagementRate({ views, likes, comments, shares: 0 }),
-    scrapeSource: 'demo',
-    scrapeNote: 'Simulated demo telemetry',
-    scrapedAt: new Date().toISOString()
-  };
-}
-
-export async function scrapeUrl(rawUrl, { mode = 'live', env = {} } = {}) {
+export async function scrapeUrl(rawUrl, { env = {} } = {}) {
   const classified = classifyUrl(rawUrl);
   if (!classified || !classified.valid) {
     return {
@@ -737,10 +624,6 @@ export async function scrapeUrl(rawUrl, { mode = 'live', env = {} } = {}) {
       url: rawUrl,
       message: 'Unsupported URL. Only TikTok, Facebook, and YouTube links are supported.'
     };
-  }
-
-  if (mode === 'demo') {
-    return generateSimulatedScrapeData(classified);
   }
 
   if (classified.platform === 'youtube') {

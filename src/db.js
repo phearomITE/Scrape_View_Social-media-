@@ -190,6 +190,12 @@ export async function deletePost(db, id) {
   return (res.meta?.changes || 0) > 0;
 }
 
+export async function deleteAllPosts(db) {
+  await db.prepare('DELETE FROM scrape_history').run();
+  const res = await db.prepare('DELETE FROM tracked_posts').run();
+  return Number(res.meta?.changes || 0);
+}
+
 export async function getPostHistory(db, postId) {
   const { results } = await db
     .prepare(

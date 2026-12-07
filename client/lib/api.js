@@ -35,21 +35,19 @@ export async function scrapeUrls({ urls, mode = 'live', customApiUrl = '' }) {
   }
   return requestJson('/api/scrape', {
     method: 'POST',
-    body: JSON.stringify({ urls, mode })
+    body: JSON.stringify({ urls })
   });
 }
 
-export async function refreshAllPosts(mode = 'live') {
+export async function refreshAllPosts() {
   return requestJson('/api/posts/refresh-all', {
-    method: 'POST',
-    body: JSON.stringify({ mode })
+    method: 'POST'
   });
 }
 
-export async function refreshSinglePost(id, mode = 'live') {
+export async function refreshSinglePost(id) {
   return requestJson(`/api/posts/${encodeURIComponent(id)}/refresh`, {
-    method: 'POST',
-    body: JSON.stringify({ mode })
+    method: 'POST'
   });
 }
 
@@ -62,6 +60,12 @@ export async function updatePostMetrics(id, patch) {
 
 export async function deleteTrackedPost(id) {
   return requestJson(`/api/posts/${encodeURIComponent(id)}`, {
+    method: 'DELETE'
+  });
+}
+
+export async function clearAllPosts() {
+  return requestJson('/api/posts', {
     method: 'DELETE'
   });
 }

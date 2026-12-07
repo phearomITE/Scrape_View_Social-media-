@@ -6,8 +6,7 @@ import {
   parseCompactNumber,
   parseYouTubeHtml,
   parseTikTokHtml,
-  parseFacebookHtml,
-  generateSimulatedScrapeData
+  parseFacebookHtml
 } from '../src/scraper.js';
 import { buildCsvExport } from '../src/db.js';
 
@@ -102,9 +101,19 @@ test('parseFacebookHtml extracts OpenGraph metrics and page name', () => {
 });
 
 test('buildCsvExport outputs exact 12 columns with UTF-8 BOM', () => {
-  const item = generateSimulatedScrapeData(
-    classifyUrl('https://www.tiktok.com/@techpulse.kh/video/7441892301928374')
-  );
+  const item = {
+    platform: 'tiktok',
+    contentType: 'Video',
+    creator: '@techpulse.kh',
+    url: 'https://www.tiktok.com/@techpulse.kh/video/7441892301928374',
+    caption: 'Night market test #Cambodia',
+    views: 482900,
+    likes: 34200,
+    comments: 1180,
+    shares: 2940,
+    saves: 4120,
+    scrapedAt: '2026-12-07T10:24:17.037Z'
+  };
   const csv = buildCsvExport([item]);
   assert.ok(csv.startsWith('\uFEFF'));
   const lines = csv.slice(1).split('\r\n');

@@ -51,7 +51,8 @@ export default function PostsView({
   onRefreshPost,
   onEditPost,
   onViewHistory,
-  onDeletePost
+  onDeletePost,
+  onClearAll
 }) {
   const [viewMode, setViewMode] = useState('table');
 
@@ -143,6 +144,17 @@ export default function PostsView({
               <LayoutGrid className="h-3.5 w-3.5" />
             </button>
           </div>
+
+          {posts.length > 0 && onClearAll && (
+            <button
+              onClick={onClearAll}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/20 bg-rose-500/5 px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-500/15 dark:text-rose-400"
+              title="Clear all tracked links from Cloudflare D1"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Clear All
+            </button>
+          )}
         </div>
       </div>
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Sparkles,
@@ -6,22 +6,15 @@ import {
   Loader2,
   Zap,
   Globe,
-  FlaskConical,
-  Plug
+  Plug,
+  Eraser
 } from 'lucide-react';
-import { parseUrlsFromInput } from '../lib/format.js';
+import { detectPlatform, parseUrlsFromInput } from '../lib/format.js';
 
 const MODES = [
-  { id: 'live', label: 'Live Edge', icon: Globe },
-  { id: 'demo', label: 'Simulated Demo', icon: FlaskConical },
+  { id: 'live', label: 'Live Edge Scraper', icon: Globe },
   { id: 'custom', label: 'Custom API', icon: Plug }
 ];
-
-const SAMPLE_URLS = [
-  'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-  'https://www.tiktok.com/@techpulse.kh/video/7441892301928374',
-  'https://www.facebook.com/reel/1092837465192837'
-].join('\n');
 
 export default function ScrapeBar({
   mode,
@@ -33,7 +26,15 @@ export default function ScrapeBar({
   expanded = false
 }) {
   const [rawInput, setRawInput] = useState('');
-  const detectedUrls = parseUrlsFromInput(rawInput);
+  const detectedUrls = useMemo(() => parseUrlsFromInput(rawInput), [rawInput]);
+
+  const counts = useMemo(() => {
+    const c = { tiktok: 0, youtube: 0, facebook: 0, unknown: 0 };
+    for (const u of detectedUrls) {
+      c[detectPlatform(u)] += 1;
+    }
+    return c;
+  }, [detectedUrls]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -58,15 +59,15 @@ export default function ScrapeBar({
           </div>
           <div>
             <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
-              Quick Batch Scraper
+              Extract Metrics from Links
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Paste one or more TikTok, YouTube, or Facebook URLs (up to 15 per batch)
+              Paste public TikTok, YouTube, or Facebook URLs (one per line). Saved directly to Cloudflare D1.
             </p>
           </div>
         </div>
 
-        {/* Mode Switcher */}
+        {/* Engine Switcher */}
         <div className="inline-flex rounded-xl border border-slate-200/80 bg-slate-100/80 p-1 dark:border-white/[0.08] dark:bg-white/[0.04]">
           {MODES.map((m) => {
             const Icon = m.icon;
@@ -125,28 +126,42 @@ export default function ScrapeBar({
             rows={expanded ? 5 : 2}
             value={rawInput}
             onChange={(e) => setRawInput(e.target.value)}
-            placeholder="https://www.tiktok.com/@creator/video/...&#10;https://www.youtube.com/watch?v=..."
+            placeholder="Paste public TikTok, YouTube, or Facebook URLs (one per line)..."
             className="w-full resize-y rounded-xl border border-slate-200/90 bg-slate-50/60 py-3 pl-10 pr-4 font-mono text-xs leading-relaxed text-slate-800 placeholder:text-slate-400 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/15 dark:border-white/10 dark:bg-[#080b12]/80 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:bg-[#0a0d16]"
           />
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setRawInput(SAMPLE_URLS)}
-              className="rounded-lg border border-slate-200/80 bg-slate-50 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]"
-            >
-              Load Sample URLs
-            </button>
-            {detectedUrls.length > 0 && (
-              <motion.span
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className="rounded-full bg-indigo-500/10 px-2.5 py-1 font-mono-num text-[11px] font-semibold text-indigo-600 dark:text-indigo-300"
+          <div className="flex flex-wrap items-center gap-2">
+            {rawInput.trim() ? (
+              <button
+                type="button"
+                onClick={() => setRawInput('')}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]"
               >
-                {detectedUrls.length} URL{detectedUrls.length > 1 ? 's' : ''} ready
-              </motion.span>
+                <Eraser className="h-3 w-3" />
+                Clear input
+              </button>
+            ) : (
+              <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                Supports tiktok.com, facebook.com, fb.watch, youtube.com, youtu.be
+              </span>
+            )}
+
+            {counts.tiktok > 0 && (
+              <span className="rounded-full bg-teal-500/10 px-2.5 py-0.5 font-mono-num text-[11px] font-semibold text-teal-600 dark:text-teal-300">
+                {counts.tiktok} TikTok
+              </span>
+            )}
+            {counts.youtube > 0 && (
+              <span className="rounded-full bg-rose-500/10 px-2.5 py-0.5 font-mono-num text-[11px] font-semibold text-rose-600 dark:text-rose-300">
+                {counts.youtube} YouTube
+              </span>
+            )}
+            {counts.facebook > 0 && (
+              <span className="rounded-full bg-blue-500/10 px-2.5 py-0.5 font-mono-num text-[11px] font-semibold text-blue-600 dark:text-blue-300">
+                {counts.facebook} Facebook
+              </span>
             )}
           </div>
 
@@ -164,7 +179,7 @@ export default function ScrapeBar({
             ) : (
               <>
                 <Sparkles className="h-3.5 w-3.5" />
-                Scrape &amp; Track
+                Scrape Views &amp; Engagement
               </>
             )}
           </motion.button>
