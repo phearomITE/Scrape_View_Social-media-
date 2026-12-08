@@ -72,7 +72,7 @@ export async function fetchPosts({ platform = 'all', q = '', sort = 'newest' } =
 
 export async function scrapeUrls({
   urls,
-  mode = 'brightdata',
+  mode = 'all',
   customApiUrl = '',
   brightData = {}
 }) {
@@ -82,12 +82,14 @@ export async function scrapeUrls({
       body: JSON.stringify({ urls })
     });
   }
+  const provider =
+    mode === 'live' ? 'live' : mode === 'brightdata' ? 'brightdata' : 'smart';
   return requestJson('/api/scrape', {
     method: 'POST',
     body: JSON.stringify({
       urls,
-      provider: mode === 'brightdata' ? 'brightdata' : 'live',
-      brightData: mode === 'brightdata' ? brightData : undefined
+      provider,
+      brightData: provider !== 'live' ? brightData : undefined
     })
   });
 }

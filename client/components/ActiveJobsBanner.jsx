@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Loader2, Radio } from 'lucide-react';
+import { Loader2, Radio, X } from 'lucide-react';
 import { getPlatformMeta } from '../lib/format.js';
 
-export default function ActiveJobsBanner({ jobs }) {
+export default function ActiveJobsBanner({ jobs, onCancelJob }) {
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
@@ -29,7 +29,7 @@ export default function ActiveJobsBanner({ jobs }) {
               <div>
                 <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
                   <Radio className="h-3.5 w-3.5 text-cyan-500 animate-pulse" />
-                  Bright Data Live Collection in Progress
+                  Live Collection in Progress
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300">
                   Polling automatically every 4s — rows will appear in your table as soon as ready.
@@ -48,6 +48,16 @@ export default function ActiveJobsBanner({ jobs }) {
                   >
                     <span className={`h-1.5 w-1.5 rounded-full animate-pulse ${meta.dotClass}`} />
                     {meta.label} ({job.count}) · {elapsed}s
+                    {onCancelJob && (
+                      <button
+                        type="button"
+                        onClick={() => onCancelJob(job.snapshotId)}
+                        title="Cancel polling this job"
+                        className="ml-1 rounded-full p-0.5 opacity-70 transition hover:bg-black/10 hover:opacity-100 dark:hover:bg-white/10"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    )}
                   </span>
                 );
               })}

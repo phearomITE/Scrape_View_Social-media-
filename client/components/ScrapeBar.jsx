@@ -1,29 +1,40 @@
 import React, { useMemo, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   Sparkles,
   Link2,
   Loader2,
   Zap,
   Globe,
-  Plug,
   Eraser,
-  ShieldCheck,
   SlidersHorizontal
 } from 'lucide-react';
 import { detectPlatform, parseUrlsFromInput } from '../lib/format.js';
 
-const MODES = [
-  { id: 'brightdata', label: 'Bright Data API', icon: ShieldCheck },
-  { id: 'live', label: 'Live Edge', icon: Globe },
-  { id: 'custom', label: 'Custom API', icon: Plug }
+const PLATFORM_MODES = [
+  { id: 'all', label: 'All Platforms', dot: null },
+  { id: 'tiktok', label: 'TikTok', dot: 'bg-teal-500' },
+  { id: 'youtube', label: 'YouTube', dot: 'bg-[#c8102e]' },
+  { id: 'facebook', label: 'Facebook', dot: 'bg-blue-500' }
 ];
+
+const PLACEHOLDERS = {
+  all: 'https://vt.tiktok.com/...  •  https://www.facebook.com/share/v/...  •  https://youtu.be/...',
+  tiktok: 'Paste TikTok video or photo links (1–2s Fast Scrape) — https://vt.tiktok.com/...',
+  youtube: 'Paste YouTube video or Shorts links — https://youtu.be/...  •  https://www.youtube.com/watch?v=...',
+  facebook: 'Paste Facebook Reel, Video, or Photo Post links — https://www.facebook.com/share/...'
+};
+
+const HINTS = {
+  all: 'Smart Fast Mode: TikTok scrapes in 1–2s (0 credits) · YouTube & Facebook via Bright Data',
+  tiktok: 'Fast TikTok Mode: 1–2s direct extraction (auto-fallback to Bright Data if restricted)',
+  youtube: 'YouTube Mode: extracts Views, Reactions, Comments & Channel Name for Videos and Shorts',
+  facebook: 'Facebook Mode: extracts full Reactions (Like+Love+Care+Haha+Wow+Sad+Angry), Views, Comments & Shares'
+};
 
 export default function ScrapeBar({
   mode,
   onModeChange,
-  customApiUrl,
-  onCustomApiUrlChange,
   brightDataConfig,
   serverHasBrightData,
   onOpenCustomize,
@@ -34,6 +45,8 @@ export default function ScrapeBar({
   const [rawInput, setRawInput] = useState('');
   const detectedUrls = useMemo(() => parseUrlsFromInput(rawInput), [rawInput]);
 
+  const activeMode = PLATFORM_MODES.some((m) => m.id === mode) ? mode : 'all';
+
   const counts = useMemo(() => {
     const c = { tiktok: 0, youtube: 0, facebook: 0, unknown: 0 };
     for (const u of detectedUrls) {
@@ -42,12 +55,18 @@ export default function ScrapeBar({
     return c;
   }, [detectedUrls]);
 
+  const targetUrls = useMemo(() => {
+    if (activeMode === 'all') return detectedUrls;
+    return detectedUrls.filter((u) => detectPlatform(u) === activeMode);
+  }, [detectedUrls, activeMode]);
+
+  const skippedCount = detectedUrls.length - targetUrls.length;
   const hasBrightDataKey = Boolean(brightDataConfig?.apiKey?.trim()) || serverHasBrightData;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (detectedUrls.length === 0 || isScraping) return;
-    const ok = await onScrape(detectedUrls);
+    if (targetUrls.length === 0 || isScraping) return;
+    const ok = await onScrape(targetUrls);
     if (ok) {
       setRawInput('');
     }
@@ -70,37 +89,34 @@ export default function ScrapeBar({
               <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
                 Extract Campaign Metrics
               </h2>
-              {mode === 'brightdata' && (
-                <button
-                  type="button"
-                  onClick={onOpenCustomize}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition ${
-                    hasBrightDataKey
-                      ? 'border-emerald-600/25 bg-emerald-600/10 text-[#008037] hover:bg-emerald-600/15 dark:text-emerald-400'
-                      : 'border-amber-500/25 bg-amber-500/10 text-amber-700 hover:bg-amber-500/15 dark:text-amber-300'
+              <button
+                type="button"
+                onClick={onOpenCustomize}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition ${
+                  hasBrightDataKey
+                    ? 'border-emerald-600/25 bg-emerald-600/10 text-[#008037] hover:bg-emerald-600/15 dark:text-emerald-400'
+                    : 'border-amber-500/25 bg-amber-500/10 text-amber-700 hover:bg-amber-500/15 dark:text-amber-300'
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    hasBrightDataKey ? 'bg-emerald-500' : 'bg-amber-400'
                   }`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      hasBrightDataKey ? 'bg-emerald-500' : 'bg-amber-400'
-                    }`}
-                  />
-                  {hasBrightDataKey ? 'Bright Data Active' : 'Configure Key'}
-                  <SlidersHorizontal className="h-2.5 w-2.5 opacity-75" />
-                </button>
-              )}
+                />
+                {hasBrightDataKey ? 'Smart Fast Active' : 'Live Edge Active'}
+                <SlidersHorizontal className="h-2.5 w-2.5 opacity-75" />
+              </button>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Paste any TikTok, Facebook, or YouTube link — short URLs &amp; mobile share text auto-detected.
+              {HINTS[activeMode]}
             </p>
           </div>
         </div>
 
-        {/* Engine Switcher */}
+        {/* Platform Selector */}
         <div className="inline-flex flex-wrap rounded-xl border border-slate-200/90 bg-slate-100/80 p-1 dark:border-white/[0.08] dark:bg-white/[0.04]">
-          {MODES.map((m) => {
-            const Icon = m.icon;
-            const active = mode === m.id;
+          {PLATFORM_MODES.map((m) => {
+            const active = activeMode === m.id;
             return (
               <button
                 key={m.id}
@@ -119,34 +135,17 @@ export default function ScrapeBar({
                     className="absolute inset-0 rounded-lg bg-white shadow-xs dark:bg-white/10"
                   />
                 )}
-                <Icon className={`relative z-10 h-3 w-3 ${active ? 'accent-text' : ''}`} />
+                {m.dot ? (
+                  <span className={`relative z-10 h-2 w-2 rounded-full ${m.dot}`} />
+                ) : (
+                  <Globe className={`relative z-10 h-3 w-3 ${active ? 'accent-text' : ''}`} />
+                )}
                 <span className="relative z-10">{m.label}</span>
               </button>
             );
           })}
         </div>
       </div>
-
-      <AnimatePresence initial={false}>
-        {mode === 'custom' && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className="overflow-hidden"
-          >
-            <div className="mt-3">
-              <input
-                type="url"
-                value={customApiUrl}
-                onChange={(e) => onCustomApiUrlChange(e.target.value)}
-                placeholder="https://your-scraper-endpoint.example.com/scrape"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#008037] focus:outline-none dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-100"
-              />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       <form onSubmit={handleSubmit} className="mt-4 space-y-3">
         <div className="relative">
@@ -155,7 +154,7 @@ export default function ScrapeBar({
             rows={expanded ? 5 : 2}
             value={rawInput}
             onChange={(e) => setRawInput(e.target.value)}
-            placeholder="https://vt.tiktok.com/...  •  https://www.facebook.com/share/v/...  •  https://youtu.be/..."
+            placeholder={PLACEHOLDERS[activeMode]}
             className="w-full resize-y rounded-xl border border-slate-200/90 bg-slate-50/70 py-3 pl-10 pr-4 font-mono text-xs leading-relaxed text-slate-800 placeholder:text-slate-400 transition focus:border-[#008037] focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/15 dark:border-white/10 dark:bg-[#070c0a]/90 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-emerald-500/50 dark:focus:bg-[#09110d]"
           />
         </div>
@@ -192,12 +191,22 @@ export default function ScrapeBar({
                 {counts.facebook} Facebook
               </span>
             )}
+
+            {skippedCount > 0 && (
+              <button
+                type="button"
+                onClick={() => onModeChange('all')}
+                className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 transition hover:bg-amber-500/20 dark:text-amber-300"
+              >
+                {skippedCount} other platform link{skippedCount > 1 ? 's' : ''} — Switch to All Platforms
+              </button>
+            )}
           </div>
 
           <motion.button
             whileTap={{ scale: 0.97 }}
             type="submit"
-            disabled={detectedUrls.length === 0 || isScraping}
+            disabled={targetUrls.length === 0 || isScraping}
             className="accent-btn inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isScraping ? (
@@ -208,7 +217,9 @@ export default function ScrapeBar({
             ) : (
               <>
                 <Sparkles className="h-3.5 w-3.5" />
-                Scrape Views &amp; Engagement
+                {activeMode === 'all'
+                  ? 'Scrape Views & Engagement'
+                  : `Scrape ${PLATFORM_MODES.find((m) => m.id === activeMode)?.label || ''}`}
               </>
             )}
           </motion.button>

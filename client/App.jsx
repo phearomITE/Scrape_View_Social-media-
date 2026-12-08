@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Sidebar from './components/Sidebar.jsx';
 import Header from './components/Header.jsx';
@@ -78,9 +78,11 @@ export default function App() {
   const [sort, setSort] = useState('newest');
 
   const [scrapeMode, setScrapeMode] = useState(() => {
-    if (typeof window === 'undefined') return 'brightdata';
-    return localStorage.getItem('socialpulse-engine') || 'brightdata';
+    if (typeof window === 'undefined') return 'all';
+    const saved = localStorage.getItem('socialpulse-engine');
+    return ['all', 'tiktok', 'youtube', 'facebook'].includes(saved) ? saved : 'all';
   });
+  const cancelledJobsRef = useRef(new Set());
   const [customApiUrl, setCustomApiUrl] = useState('');
   const [brightDataConfig, setBrightDataConfig] = useState(() => {
     if (typeof window === 'undefined') return { apiKey: '', datasets: {} };
@@ -189,6 +191,15 @@ export default function App() {
     return () => clearInterval(id);
   }, [prefs.autoRefreshSec, loadPosts]);
 
+  const handleCancelJob = useCallback(
+    (snapshotId) => {
+      cancelledJobsRef.current.add(snapshotId);
+      setActiveJobs((prev) => prev.filter((j) => j.snapshotId !== snapshotId));
+      pushToast('Cancelled background polling for this job.', 'info');
+    },
+    [pushToast]
+  );
+
   const pollBrightDataJobs = useCallback(
     (jobs) => {
       const tagged = jobs.map((j) => ({ ...j, startedAt: Date.now() }));
@@ -199,6 +210,7 @@ export default function App() {
           try {
             for (let attempt = 0; attempt < 45; attempt++) {
               await new Promise((r) => setTimeout(r, 4000));
+              if (cancelledJobsRef.current.has(job.snapshotId)) return;
               const polled = await pollBrightDataJob({
                 snapshotId: job.snapshotId,
                 platform: job.platform,
@@ -206,11 +218,12 @@ export default function App() {
                 startedAt: job.startedAt,
                 brightData: brightDataConfig
               });
+              if (cancelledJobsRef.current.has(job.snapshotId)) return;
               if (polled.status === 'running') continue;
               if (polled.status === 'ready') {
                 if (polled.processed > 0) {
                   pushToast(
-                    `Bright Data saved ${polled.processed} ${job.platform} post${
+                    `Saved ${polled.processed} ${job.platform} post${
                       polled.processed > 1 ? 's' : ''
                     } to Cloudflare D1.`,
                     'success'
@@ -219,20 +232,23 @@ export default function App() {
                   const firstErr = polled.errors?.[0]?.message;
                   pushToast(
                     firstErr ||
-                      `Bright Data finished (${job.platform}) with 0 extractable posts. Ensure the post is public.`,
+                      `Collection finished (${job.platform}) with 0 extractable posts. Ensure the post is public.`,
                     'error'
                   );
                 }
                 await loadPosts();
                 return;
               }
-              pushToast(polled.message || 'Bright Data job failed.', 'error');
+              pushToast(polled.message || 'Collection job failed.', 'error');
               return;
             }
-            pushToast('Bright Data job is still running — refresh shortly.', 'info');
+            pushToast('Collection is still running — refresh shortly.', 'info');
           } catch (err) {
-            pushToast(err.message || 'Bright Data polling error', 'error');
+            if (!cancelledJobsRef.current.has(job.snapshotId)) {
+              pushToast(err.message || 'Polling error', 'error');
+            }
           } finally {
+            cancelledJobsRef.current.delete(job.snapshotId);
             setActiveJobs((prev) => prev.filter((j) => j.snapshotId !== job.snapshotId));
           }
         };
@@ -252,26 +268,31 @@ export default function App() {
         brightData: brightDataConfig
       });
 
-      if (res.status === 'pending' && Array.isArray(res.jobs) && res.jobs.length > 0) {
-        const totalLinks = res.jobs.reduce((acc, j) => acc + (j.count || 1), 0);
-        pushToast(
-          `Bright Data started collecting ${totalLinks} link${totalLinks > 1 ? 's' : ''}.`,
-          'info'
-        );
-        pollBrightDataJobs(res.jobs);
-        return true;
-      }
-
       const processed = res.processed ?? res.results?.length ?? 0;
       const failed = res.failed ?? res.errors?.length ?? 0;
+      const pendingJobs = Array.isArray(res.jobs) ? res.jobs : [];
+
       if (processed > 0) {
         pushToast(
-          `Scraped and saved ${processed} post${processed > 1 ? 's' : ''}${
+          `Scraped and saved ${processed} post${processed > 1 ? 's' : ''} instantly${
             failed > 0 ? ` (${failed} failed)` : ''
           }.`,
           'success'
         );
-      } else {
+        await loadPosts();
+      }
+
+      if (pendingJobs.length > 0) {
+        const totalLinks = pendingJobs.reduce((acc, j) => acc + (j.count || 1), 0);
+        pushToast(
+          `Collecting ${totalLinks} link${totalLinks > 1 ? 's' : ''} in background...`,
+          'info'
+        );
+        pollBrightDataJobs(pendingJobs);
+        return true;
+      }
+
+      if (processed === 0) {
         const firstErr = res.errors?.[0]?.message;
         pushToast(
           firstErr ||
@@ -279,7 +300,6 @@ export default function App() {
           'error'
         );
       }
-      await loadPosts();
       return processed > 0;
     } catch (err) {
       pushToast(err.message || 'Scrape failed', 'error');
@@ -296,17 +316,8 @@ export default function App() {
     }
     setIsRefreshingAll(true);
     try {
-      if (scrapeMode === 'brightdata') {
-        const urls = posts.slice(0, 15).map((p) => p.url).filter(Boolean);
-        await handleScrape(urls);
-        return;
-      }
-      const res = await refreshAllPosts({
-        mode: scrapeMode,
-        brightData: brightDataConfig
-      });
-      pushToast(`Refreshed ${res.refreshed || 0} tracked posts.`, 'success');
-      await loadPosts();
+      const urls = posts.slice(0, 15).map((p) => p.url).filter(Boolean);
+      await handleScrape(urls);
     } catch (err) {
       pushToast(err.message || 'Refresh failed', 'error');
     } finally {
@@ -317,16 +328,7 @@ export default function App() {
   const handleRefreshSingle = async (post) => {
     setRefreshingId(post.id);
     try {
-      if (scrapeMode === 'brightdata') {
-        await handleScrape([post.url]);
-        return;
-      }
-      await refreshSinglePost(post.id, {
-        mode: scrapeMode,
-        brightData: brightDataConfig
-      });
-      pushToast(`Updated metrics for ${post.creator}.`, 'success');
-      await loadPosts();
+      await handleScrape([post.url]);
     } catch (err) {
       pushToast(err.message || 'Failed to refresh post', 'error');
     } finally {
@@ -338,30 +340,8 @@ export default function App() {
     if (!selectedPosts?.length) return;
     setIsBulkRefreshing(true);
     try {
-      if (scrapeMode === 'brightdata') {
-        const urls = selectedPosts.map((p) => p.url).filter(Boolean);
-        await handleScrape(urls);
-      } else {
-        let updatedCount = 0;
-        for (const post of selectedPosts) {
-          try {
-            await refreshSinglePost(post.id, {
-              mode: scrapeMode,
-              brightData: brightDataConfig
-            });
-            updatedCount += 1;
-          } catch {
-            // continue refreshing remaining selected posts
-          }
-        }
-        pushToast(
-          `Refreshed ${updatedCount} of ${selectedPosts.length} selected post${
-            selectedPosts.length > 1 ? 's' : ''
-          }.`,
-          updatedCount > 0 ? 'success' : 'error'
-        );
-        await loadPosts();
-      }
+      const urls = selectedPosts.map((p) => p.url).filter(Boolean);
+      await handleScrape(urls);
     } finally {
       setIsBulkRefreshing(false);
     }
@@ -564,7 +544,7 @@ export default function App() {
                   onScrape={handleScrape}
                   isScraping={isScraping}
                 />
-                <ActiveJobsBanner jobs={activeJobs} />
+                <ActiveJobsBanner jobs={activeJobs} onCancelJob={handleCancelJob} />
                 {sharedPostsView}
               </motion.div>
             )}
@@ -631,7 +611,7 @@ export default function App() {
                   isScraping={isScraping}
                   expanded
                 />
-                <ActiveJobsBanner jobs={activeJobs} />
+                <ActiveJobsBanner jobs={activeJobs} onCancelJob={handleCancelJob} />
                 {sharedPostsView}
               </motion.div>
             )}

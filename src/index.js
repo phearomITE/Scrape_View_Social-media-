@@ -4,6 +4,7 @@
  */
 
 import {
+  classifyUrl,
   scrapeUrl,
   triggerBrightDataBatch,
   pollBrightDataSnapshot,
@@ -223,11 +224,17 @@ export default {
         });
       }
 
-      // 5. Batch Scrape URLs & Persist to D1 (Live Edge or Bright Data Async Trigger)
+      // 5. Batch Scrape URLs & Persist to D1 (Smart Fast Hybrid, Bright Data, or Live Edge)
       if (pathname === '/api/scrape' && method === 'POST') {
         const body = await request.json().catch(() => null);
         const urls = Array.isArray(body?.urls) ? body.urls : [];
-        const provider = body?.provider === 'brightdata' ? 'brightdata' : 'live';
+        const rawProvider = String(body?.provider || 'smart').toLowerCase();
+        const provider =
+          rawProvider === 'brightdata'
+            ? 'brightdata'
+            : rawProvider === 'live'
+              ? 'live'
+              : 'smart';
         const brightData = body?.brightData || {};
 
         if (urls.length === 0) {
@@ -244,14 +251,86 @@ export default {
           });
         }
 
-        // Cap per-request batch to stay well within Workers subrequest limits
         const batch = urls.slice(0, 15);
+
+        if (provider === 'smart') {
+          const hasBdKey = Boolean((brightData?.apiKey || env.BRIGHTDATA_API_KEY || '').trim());
+          const fastCandidates = [];
+          const bdQueue = [];
+          const errors = [];
+
+          for (const rawUrl of batch) {
+            const info = classifyUrl(rawUrl);
+            if (!info || !info.valid) {
+              errors.push({
+                error: true,
+                url: rawUrl,
+                message: 'Unsupported URL. Only TikTok, Facebook, and YouTube links are supported.'
+              });
+              continue;
+            }
+            // TikTok scrapes in ~1-2s on Live Edge with full stats & 0 credits; YouTube uses 0.3s API if key set
+            if (info.platform === 'tiktok' || (info.platform === 'youtube' && env.YOUTUBE_API_KEY) || !hasBdKey) {
+              fastCandidates.push({ rawUrl, platform: info.platform });
+            } else {
+              bdQueue.push(rawUrl);
+            }
+          }
+
+          const results = [];
+          if (fastCandidates.length > 0) {
+            const settled = await Promise.all(
+              fastCandidates.map(async ({ rawUrl, platform }) => {
+                const t0 = Date.now();
+                const scraped = await scrapeUrl(rawUrl, { env, provider: 'live', brightData });
+                const durationMs = Date.now() - t0;
+                return { rawUrl, platform, scraped, durationMs };
+              })
+            );
+
+            for (const item of settled) {
+              const { rawUrl, scraped, durationMs } = item;
+              const hasMetrics = !scraped.error && (Number(scraped.views || 0) > 0 || Number(scraped.likes || 0) > 0);
+              if (hasMetrics || !hasBdKey) {
+                if (scraped.error) {
+                  errors.push(scraped);
+                } else {
+                  scraped.scrapeDurationMs = durationMs;
+                  const saved = await upsertPost(env.DB, scraped, ownerEmail);
+                  results.push(saved);
+                }
+              } else {
+                // Restricted/0-view TikTok or YouTube fallback -> Bright Data
+                bdQueue.push(rawUrl);
+              }
+            }
+          }
+
+          let jobs = [];
+          if (bdQueue.length > 0 && hasBdKey) {
+            const triggered = await triggerBrightDataBatch(bdQueue, { env, brightData });
+            jobs = triggered.jobs || [];
+            if (triggered.errors?.length) errors.push(...triggered.errors);
+          }
+
+          return jsonResponse({
+            mode: 'smart',
+            status: jobs.length > 0 ? 'pending' : 'done',
+            processed: results.length,
+            failed: errors.length,
+            results,
+            jobs,
+            errors
+          });
+        }
+
+        // Pure Live Edge mode
         const results = [];
         const errors = [];
 
         for (const rawUrl of batch) {
           const t0 = Date.now();
-          const scraped = await scrapeUrl(rawUrl, { env, provider, brightData });
+          const scraped = await scrapeUrl(rawUrl, { env, provider: 'live', brightData });
           if (scraped.error) {
             errors.push(scraped);
             continue;
@@ -262,7 +341,7 @@ export default {
         }
 
         return jsonResponse({
-          mode: provider,
+          mode: 'live',
           processed: results.length,
           failed: errors.length,
           results,
