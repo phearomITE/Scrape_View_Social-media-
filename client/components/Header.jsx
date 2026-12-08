@@ -37,6 +37,10 @@ const TAB_TITLES = {
     title: 'Monthly Daily Tracker',
     subtitle: 'MTD + Days 1–31 performance matrix by Page Name across FB, TikTok & YouTube'
   },
+  schedules: {
+    title: 'Auto-Refresh Schedules',
+    subtitle: 'Configure multiple automatic refresh times & intervals backed by Cloudflare D1 + Cron'
+  },
   reports: {
     title: 'Executive Reports & Briefs',
     subtitle: 'Board-ready PDF reports, share-of-voice tables, and strategic recommendations'

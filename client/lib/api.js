@@ -150,6 +150,37 @@ export async function fetchPostHistory(id) {
   return requestJson(`/api/posts/${encodeURIComponent(id)}/history`);
 }
 
+export async function fetchSchedules() {
+  return requestJson('/api/schedules');
+}
+
+export async function createRefreshSchedule(payload) {
+  return requestJson('/api/schedules', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function updateRefreshSchedule(id, patch) {
+  return requestJson(`/api/schedules/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch)
+  });
+}
+
+export async function deleteRefreshSchedule(id) {
+  return requestJson(`/api/schedules/${encodeURIComponent(id)}`, {
+    method: 'DELETE'
+  });
+}
+
+export async function runRefreshScheduleNow(id, { brightData = {} } = {}) {
+  return requestJson(`/api/schedules/${encodeURIComponent(id)}/run`, {
+    method: 'POST',
+    body: JSON.stringify({ brightData })
+  });
+}
+
 export function getCsvExportUrl({ platform = 'all', q = '', sort = 'newest' } = {}) {
   const params = new URLSearchParams();
   if (platform && platform !== 'all') params.set('platform', platform);

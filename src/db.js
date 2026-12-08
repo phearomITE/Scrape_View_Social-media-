@@ -324,3 +324,224 @@ export function buildCsvExport(posts) {
   // UTF-8 BOM ensures Excel opens Khmer & Unicode captions cleanly
   return '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
 }
+
+// ============================================================================
+// MULTIPLE AUTO-REFRESH SCHEDULES (Cloudflare D1)
+// ============================================================================
+export function computeNextRunIso({
+  scheduleType = 'daily',
+  timeOfDay = '08:00',
+  intervalMinutes = 360,
+  tzOffsetMinutes = 420,
+  fromMs = Date.now()
+} = {}) {
+  if (scheduleType === 'interval') {
+    const mins = Math.max(15, Math.min(10080, Number(intervalMinutes) || 360));
+    return new Date(fromMs + mins * 60000).toISOString();
+  }
+  const match = String(timeOfDay || '08:00').match(/^(\d{1,2}):(\d{2})$/);
+  const hh = match ? Math.min(23, Math.max(0, Number(match[1]))) : 8;
+  const mm = match ? Math.min(59, Math.max(0, Number(match[2]))) : 0;
+  const tz = Number.isFinite(Number(tzOffsetMinutes)) ? Number(tzOffsetMinutes) : 420;
+  const localNow = new Date(fromMs + tz * 60000);
+  let targetUtcMs =
+    Date.UTC(localNow.getUTCFullYear(), localNow.getUTCMonth(), localNow.getUTCDate(), hh, mm, 0) -
+    tz * 60000;
+  if (targetUtcMs <= fromMs + 5000) {
+    targetUtcMs += 86400000;
+  }
+  return new Date(targetUtcMs).toISOString();
+}
+
+function mapScheduleRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    ownerEmail: row.owner_email || '',
+    name: row.name || 'Auto Refresh',
+    platform: row.platform || 'all',
+    scheduleType: row.schedule_type || 'daily',
+    timeOfDay: row.time_of_day || '08:00',
+    intervalMinutes: Number(row.interval_minutes || 360),
+    tzOffsetMinutes: Number(row.tz_offset_minutes ?? 420),
+    enabled: Boolean(row.enabled),
+    lastRunAt: row.last_run_at || '',
+    nextRunAt: row.next_run_at || '',
+    lastStatus: row.last_status || '',
+    createdAt: row.created_at || ''
+  };
+}
+
+export async function listSchedules(db, ownerEmail = '') {
+  const owner = String(ownerEmail || '').trim().toLowerCase();
+  const { results } = await db
+    .prepare('SELECT * FROM refresh_schedules WHERE owner_email = ? ORDER BY created_at DESC LIMIT 50')
+    .bind(owner)
+    .all();
+  return (results || []).map(mapScheduleRow);
+}
+
+export async function getScheduleById(db, id, ownerEmail = '') {
+  const owner = String(ownerEmail || '').trim().toLowerCase();
+  const row = await db
+    .prepare('SELECT * FROM refresh_schedules WHERE id = ? AND owner_email = ?')
+    .bind(id, owner)
+    .first();
+  return mapScheduleRow(row);
+}
+
+export async function createSchedule(db, ownerEmail, payload = {}) {
+  const owner = String(ownerEmail || '').trim().toLowerCase();
+  const id = `sch_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  const name = String(payload.name || 'Auto Refresh').trim().slice(0, 80) || 'Auto Refresh';
+  const rawPlat = String(payload.platform || 'all').toLowerCase();
+  const platform = ['all', 'tiktok', 'youtube', 'facebook'].includes(rawPlat) ? rawPlat : 'all';
+  const scheduleType = payload.scheduleType === 'interval' ? 'interval' : 'daily';
+  const timeOfDay = /^\d{1,2}:\d{2}$/.test(String(payload.timeOfDay || ''))
+    ? String(payload.timeOfDay).padStart(5, '0')
+    : '08:00';
+  const intervalMinutes = Math.max(15, Math.min(10080, Number(payload.intervalMinutes) || 360));
+  const tzOffsetMinutes = Number.isFinite(Number(payload.tzOffsetMinutes))
+    ? Number(payload.tzOffsetMinutes)
+    : 420;
+  const enabled = payload.enabled === false ? 0 : 1;
+  const nextRunAt = computeNextRunIso({
+    scheduleType,
+    timeOfDay,
+    intervalMinutes,
+    tzOffsetMinutes
+  });
+  const nowIso = new Date().toISOString();
+
+  await db
+    .prepare(
+      `INSERT INTO refresh_schedules (
+        id, owner_email, name, platform, schedule_type, time_of_day,
+        interval_minutes, tz_offset_minutes, enabled, next_run_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      id,
+      owner,
+      name,
+      platform,
+      scheduleType,
+      timeOfDay,
+      intervalMinutes,
+      tzOffsetMinutes,
+      enabled,
+      nextRunAt,
+      nowIso,
+      nowIso
+    )
+    .run();
+
+  return getScheduleById(db, id, owner);
+}
+
+export async function updateSchedule(db, id, ownerEmail, patch = {}) {
+  const owner = String(ownerEmail || '').trim().toLowerCase();
+  const cur = await getScheduleById(db, id, owner);
+  if (!cur) return null;
+
+  const name =
+    patch.name !== undefined ? String(patch.name).trim().slice(0, 80) || cur.name : cur.name;
+  const platform =
+    patch.platform !== undefined &&
+    ['all', 'tiktok', 'youtube', 'facebook'].includes(String(patch.platform).toLowerCase())
+      ? String(patch.platform).toLowerCase()
+      : cur.platform;
+  const scheduleType =
+    patch.scheduleType !== undefined
+      ? patch.scheduleType === 'interval'
+        ? 'interval'
+        : 'daily'
+      : cur.scheduleType;
+  const timeOfDay =
+    patch.timeOfDay !== undefined && /^\d{1,2}:\d{2}$/.test(String(patch.timeOfDay))
+      ? String(patch.timeOfDay).padStart(5, '0')
+      : cur.timeOfDay;
+  const intervalMinutes =
+    patch.intervalMinutes !== undefined
+      ? Math.max(15, Math.min(10080, Number(patch.intervalMinutes) || 360))
+      : cur.intervalMinutes;
+  const tzOffsetMinutes =
+    patch.tzOffsetMinutes !== undefined && Number.isFinite(Number(patch.tzOffsetMinutes))
+      ? Number(patch.tzOffsetMinutes)
+      : cur.tzOffsetMinutes;
+  const enabled = patch.enabled !== undefined ? (patch.enabled ? 1 : 0) : cur.enabled ? 1 : 0;
+  const nextRunAt = computeNextRunIso({
+    scheduleType,
+    timeOfDay,
+    intervalMinutes,
+    tzOffsetMinutes
+  });
+  const nowIso = new Date().toISOString();
+
+  await db
+    .prepare(
+      `UPDATE refresh_schedules
+       SET name = ?, platform = ?, schedule_type = ?, time_of_day = ?,
+           interval_minutes = ?, tz_offset_minutes = ?, enabled = ?,
+           next_run_at = ?, updated_at = ?
+       WHERE id = ? AND owner_email = ?`
+    )
+    .bind(
+      name,
+      platform,
+      scheduleType,
+      timeOfDay,
+      intervalMinutes,
+      tzOffsetMinutes,
+      enabled,
+      nextRunAt,
+      nowIso,
+      id,
+      owner
+    )
+    .run();
+
+  return getScheduleById(db, id, owner);
+}
+
+export async function markScheduleRan(db, schedule, statusText = 'Completed') {
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const nextRunAt = computeNextRunIso({
+    scheduleType: schedule.scheduleType,
+    timeOfDay: schedule.timeOfDay,
+    intervalMinutes: schedule.intervalMinutes,
+    tzOffsetMinutes: schedule.tzOffsetMinutes,
+    fromMs: nowMs
+  });
+  await db
+    .prepare(
+      `UPDATE refresh_schedules
+       SET last_run_at = ?, next_run_at = ?, last_status = ?, updated_at = ?
+       WHERE id = ? AND owner_email = ?`
+    )
+    .bind(nowIso, nextRunAt, String(statusText || 'Completed').slice(0, 140), nowIso, schedule.id, schedule.ownerEmail)
+    .run();
+  return getScheduleById(db, schedule.id, schedule.ownerEmail);
+}
+
+export async function deleteSchedule(db, id, ownerEmail = '') {
+  const owner = String(ownerEmail || '').trim().toLowerCase();
+  const res = await db
+    .prepare('DELETE FROM refresh_schedules WHERE id = ? AND owner_email = ?')
+    .bind(id, owner)
+    .run();
+  return (res.meta?.changes || 0) > 0;
+}
+
+export async function listDueSchedules(db, nowIso = new Date().toISOString()) {
+  const { results } = await db
+    .prepare(
+      `SELECT * FROM refresh_schedules
+       WHERE enabled = 1 AND next_run_at != '' AND next_run_at <= ?
+       ORDER BY next_run_at ASC LIMIT 20`
+    )
+    .bind(nowIso)
+    .all();
+  return (results || []).map(mapScheduleRow);
+}

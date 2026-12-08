@@ -19,7 +19,14 @@ import {
   deletePost,
   deleteAllPosts,
   getPostHistory,
-  buildCsvExport
+  buildCsvExport,
+  listSchedules,
+  getScheduleById,
+  createSchedule,
+  updateSchedule,
+  markScheduleRan,
+  deleteSchedule,
+  listDueSchedules
 } from './db.js';
 import {
   requestEmailCode,
@@ -476,6 +483,74 @@ export default {
         }
       }
 
+      // 8. Multiple Auto-Refresh Schedules: /api/schedules & /api/schedules/:id[/run]
+      if (pathname === '/api/schedules' && method === 'GET') {
+        const schedules = await listSchedules(env.DB, ownerEmail);
+        return jsonResponse({ results: schedules, count: schedules.length });
+      }
+
+      if (pathname === '/api/schedules' && method === 'POST') {
+        const body = await request.json().catch(() => null);
+        if (!body) return jsonResponse({ error: 'Invalid JSON body.' }, 400);
+        const created = await createSchedule(env.DB, ownerEmail, body);
+        return jsonResponse({ result: created }, 201);
+      }
+
+      const schMatch = pathname.match(/^\/api\/schedules\/([^/]+?)(?:\/(run))?$/);
+      if (schMatch) {
+        const scheduleId = decodeURIComponent(schMatch[1]);
+        const subAction = schMatch[2];
+
+        if (subAction === 'run' && method === 'POST') {
+          const schedule = await getScheduleById(env.DB, scheduleId, ownerEmail);
+          if (!schedule) return jsonResponse({ error: 'Schedule not found.' }, 404);
+          const body = await request.json().catch(() => ({}));
+          const brightData = body?.brightData || {};
+
+          const targetPosts = await listPosts(env.DB, {
+            ownerEmail,
+            platform: schedule.platform || 'all',
+            sort: 'newest'
+          });
+          const urls = targetPosts.slice(0, 15).map((p) => p.url).filter(Boolean);
+          if (urls.length === 0) {
+            const updatedSch = await markScheduleRan(env.DB, schedule, 'No matching posts to refresh');
+            return jsonResponse({ schedule: updatedSch, processed: 0, jobs: [], results: [] });
+          }
+
+          const runRes = await runSmartScrapeBatch(env, ownerEmail, urls, brightData);
+          const statusMsg =
+            runRes.jobs.length > 0
+              ? `Refreshed ${runRes.results.length} instant · ${runRes.jobs.length} background job(s)`
+              : `Refreshed ${runRes.results.length} post${runRes.results.length === 1 ? '' : 's'}`;
+          const updatedSch = await markScheduleRan(env.DB, schedule, statusMsg);
+          return jsonResponse({
+            schedule: updatedSch,
+            mode: 'smart',
+            status: runRes.jobs.length > 0 ? 'pending' : 'done',
+            processed: runRes.results.length,
+            failed: runRes.errors.length,
+            results: runRes.results,
+            jobs: runRes.jobs,
+            errors: runRes.errors
+          });
+        }
+
+        if (!subAction && method === 'PATCH') {
+          const body = await request.json().catch(() => null);
+          if (!body) return jsonResponse({ error: 'Invalid JSON body.' }, 400);
+          const updated = await updateSchedule(env.DB, scheduleId, ownerEmail, body);
+          if (!updated) return jsonResponse({ error: 'Schedule not found.' }, 404);
+          return jsonResponse({ result: updated });
+        }
+
+        if (!subAction && method === 'DELETE') {
+          const deleted = await deleteSchedule(env.DB, scheduleId, ownerEmail);
+          if (!deleted) return jsonResponse({ error: 'Schedule not found.' }, 404);
+          return jsonResponse({ deleted: true, id: scheduleId });
+        }
+      }
+
       return jsonResponse({ error: 'Not Found' }, 404);
     } catch (err) {
       return jsonResponse(
@@ -486,8 +561,95 @@ export default {
         500
       );
     }
+  },
+
+  async scheduled(event, env) {
+    if (!env.DB) return;
+    const due = await listDueSchedules(env.DB, new Date().toISOString());
+    for (const sch of due) {
+      try {
+        const posts = await listPosts(env.DB, {
+          ownerEmail: sch.ownerEmail,
+          platform: sch.platform || 'all',
+          sort: 'newest'
+        });
+        const urls = posts.slice(0, 12).map((p) => p.url).filter(Boolean);
+        if (urls.length === 0) {
+          await markScheduleRan(env.DB, sch, 'Auto-cron: 0 matching posts');
+          continue;
+        }
+        const res = await runSmartScrapeBatch(env, sch.ownerEmail, urls, {});
+        await markScheduleRan(
+          env.DB,
+          sch,
+          `Auto-cron: ${res.results.length} updated${res.jobs.length ? ` · ${res.jobs.length} queued` : ''}`
+        );
+      } catch (err) {
+        await markScheduleRan(env.DB, sch, `Auto-cron error: ${String(err?.message || err).slice(0, 80)}`);
+      }
+    }
   }
 };
+
+async function runSmartScrapeBatch(env, ownerEmail, urls, brightData = {}) {
+  const batch = urls.slice(0, 15);
+  const hasBdKey = Boolean((brightData?.apiKey || env.BRIGHTDATA_API_KEY || '').trim());
+  const fastCandidates = [];
+  const bdQueue = [];
+  const errors = [];
+
+  for (const rawUrl of batch) {
+    const info = classifyUrl(rawUrl);
+    if (!info || !info.valid) {
+      errors.push({
+        error: true,
+        url: rawUrl,
+        message: 'Unsupported URL. Only TikTok, Facebook, and YouTube links are supported.'
+      });
+      continue;
+    }
+    if (info.platform === 'tiktok' || (info.platform === 'youtube' && env.YOUTUBE_API_KEY) || !hasBdKey) {
+      fastCandidates.push({ rawUrl, platform: info.platform });
+    } else {
+      bdQueue.push(rawUrl);
+    }
+  }
+
+  const results = [];
+  if (fastCandidates.length > 0) {
+    const settled = await Promise.all(
+      fastCandidates.map(async ({ rawUrl, platform }) => {
+        const t0 = Date.now();
+        const scraped = await scrapeUrl(rawUrl, { env, provider: 'live', brightData });
+        return { rawUrl, platform, scraped, durationMs: Date.now() - t0 };
+      })
+    );
+    for (const item of settled) {
+      const { rawUrl, scraped, durationMs } = item;
+      const hasMetrics =
+        !scraped.error && (Number(scraped.views || 0) > 0 || Number(scraped.likes || 0) > 0);
+      if (hasMetrics || !hasBdKey) {
+        if (scraped.error) {
+          errors.push(scraped);
+        } else {
+          scraped.scrapeDurationMs = durationMs;
+          results.push(await upsertPost(env.DB, scraped, ownerEmail));
+        }
+      } else {
+        bdQueue.push(rawUrl);
+      }
+    }
+  }
+
+  let jobs = [];
+  if (bdQueue.length > 0 && hasBdKey) {
+    const triggered = await triggerBrightDataBatch(bdQueue, { env, brightData });
+    jobs = triggered.jobs || [];
+    if (triggered.errors?.length) errors.push(...triggered.errors);
+  }
+
+  return { results, jobs, errors };
+}
 
 async function refreshOnePost(
   db,
