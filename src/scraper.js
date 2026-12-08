@@ -1176,7 +1176,22 @@ export async function enrichCreatorDisplayName(record) {
     (!record.creator || String(record.creator).trim().startsWith('@'));
   if (!needsEnrich || !record.url) return record;
 
-  const cleanUrl = String(record.url).split('?')[0];
+  let cleanUrl = String(record.url).trim();
+  if (record.platform === 'tiktok') {
+    cleanUrl = cleanUrl.split('?')[0];
+  } else if (record.platform === 'youtube') {
+    try {
+      const parsedYt = new URL(cleanUrl);
+      const vid = extractYouTubeId(parsedYt);
+      if (vid) {
+        cleanUrl = cleanUrl.toLowerCase().includes('/shorts/')
+          ? `https://www.youtube.com/shorts/${vid}`
+          : `https://www.youtube.com/watch?v=${vid}`;
+      }
+    } catch {
+      // keep raw URL
+    }
+  }
 
   // 1. Try official oEmbed (default Worker headers — matches scrapeYouTube)
   try {
