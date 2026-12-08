@@ -352,8 +352,9 @@ export function parseTikTokHtml(html, url) {
         json?.__DEFAULT_SCOPE__?.['webapp.video-detail']?.itemInfo?.itemStruct ||
         json?.__DEFAULT_SCOPE__?.['webapp.reflow.video.detail']?.itemInfo?.itemStruct;
       if (itemStruct) {
-        const handle = itemStruct.author?.uniqueId || itemStruct.author?.nickname || '';
-        creator = handle ? (handle.startsWith('@') ? handle : `@${handle}`) : '';
+        const nick = itemStruct.author?.nickname ? String(itemStruct.author.nickname).trim() : '';
+        const handle = itemStruct.author?.uniqueId ? String(itemStruct.author.uniqueId).trim() : '';
+        creator = nick || (handle ? (handle.startsWith('@') ? handle : `@${handle}`) : '');
         caption = itemStruct.desc || '';
         const stats = itemStruct.stats || itemStruct.statsV2 || {};
         views = parseCompactNumber(stats.playCount);
@@ -374,6 +375,7 @@ export function parseTikTokHtml(html, url) {
   const commentMatch = html.match(/"commentCount"\s*:\s*"?(\d+)"?/);
   const shareMatch = html.match(/"shareCount"\s*:\s*"?(\d+)"?/);
   const collectMatch = html.match(/"collectCount"\s*:\s*"?(\d+)"?/);
+  const nickMatch = html.match(/"nickname"\s*:\s*"((?:[^"\\]|\\.)+)"/);
   const uniqueIdMatch = html.match(/"uniqueId"\s*:\s*"([^"]+)"/);
 
   if (playMatch) views = Number(playMatch[1]) || 0;
@@ -381,7 +383,15 @@ export function parseTikTokHtml(html, url) {
   if (commentMatch) comments = Number(commentMatch[1]) || 0;
   if (shareMatch) shares = Number(shareMatch[1]) || 0;
   if (collectMatch) saves = Number(collectMatch[1]) || 0;
-  if (uniqueIdMatch) creator = `@${uniqueIdMatch[1]}`;
+  if (nickMatch) {
+    try {
+      creator = JSON.parse(`"${nickMatch[1]}"`);
+    } catch {
+      creator = decodeHtmlEntities(nickMatch[1]);
+    }
+  } else if (uniqueIdMatch) {
+    creator = `@${uniqueIdMatch[1]}`;
+  }
 
   if (!caption) {
     caption = extractMetaContent(html, 'og:description') || extractMetaContent(html, 'description');
@@ -1160,14 +1170,16 @@ export async function triggerBrightDataBatch(rawUrls, { env = {}, brightData = {
 
 export async function enrichCreatorDisplayName(record) {
   if (!record || record.error) return record;
-  // If Bright Data only returned a @handle for YouTube or TikTok, fetch official display name via oEmbed
+  // If Bright Data only returned a @handle for YouTube or TikTok, fetch official display name
   const needsEnrich =
     (record.platform === 'youtube' || record.platform === 'tiktok') &&
     (!record.creator || String(record.creator).trim().startsWith('@'));
   if (!needsEnrich || !record.url) return record;
 
+  const cleanUrl = String(record.url).split('?')[0];
+
+  // 1. Try official oEmbed (default Worker headers — matches scrapeYouTube)
   try {
-    const cleanUrl = String(record.url).split('?')[0];
     const targetUrl =
       record.platform === 'tiktok' && cleanUrl.includes('/photo/')
         ? cleanUrl.replace('/photo/', '/video/')
@@ -1176,20 +1188,44 @@ export async function enrichCreatorDisplayName(record) {
       record.platform === 'youtube'
         ? `https://www.youtube.com/oembed?url=${encodeURIComponent(targetUrl)}&format=json`
         : `https://www.tiktok.com/oembed?url=${encodeURIComponent(targetUrl)}`;
-    const res = await safeFetch(
-      endpoint,
-      { headers: { 'User-Agent': BROWSER_UA, Accept: 'application/json' } },
-      5000
-    );
+    const res = await safeFetch(endpoint, {}, 5000);
     if (res.ok) {
       const data = await res.json().catch(() => null);
       if (data?.author_name && String(data.author_name).trim()) {
         record.creator = String(data.author_name).trim();
+        return record;
       }
     }
   } catch {
-    // keep existing handle if oEmbed is unreachable
+    // fall through to HTML fallback
   }
+
+  // 2. For TikTok, fall back to public page HTML nickname extraction
+  if (record.platform === 'tiktok') {
+    try {
+      const res = await safeFetch(
+        cleanUrl,
+        {
+          headers: {
+            'User-Agent': BROWSER_UA,
+            'Accept-Language': 'en-US,en;q=0.9',
+            Accept: 'text/html,application/xhtml+xml'
+          }
+        },
+        6000
+      );
+      if (res.ok) {
+        const html = await res.text();
+        const parsed = parseTikTokHtml(html, cleanUrl);
+        if (parsed.creator && !parsed.creator.startsWith('@')) {
+          record.creator = parsed.creator;
+        }
+      }
+    } catch {
+      // keep existing handle
+    }
+  }
+
   return record;
 }
 
