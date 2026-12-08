@@ -69,7 +69,7 @@ export default function AuthGate({ theme, onToggleTheme, onAuthenticated }) {
       if (res.token) {
         setStoredAuthToken(res.token);
       }
-      onAuthenticated(res.user);
+      onAuthenticated(res.user, { signInAlertSent: Boolean(res.signInAlertSent) });
     } catch (err) {
       setError(err.message || 'Invalid verification code.');
     } finally {

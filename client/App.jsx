@@ -452,9 +452,14 @@ export default function App() {
       <AuthGate
         theme={theme}
         onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-        onAuthenticated={(signedInUser) => {
+        onAuthenticated={(signedInUser, meta = {}) => {
           setUser(signedInUser);
-          pushToast(`Welcome, ${signedInUser?.displayName || signedInUser?.email}!`, 'success');
+          pushToast(
+            meta.signInAlertSent
+              ? `Verified! Sign-in alert emailed to ${signedInUser?.email}.`
+              : `Signed in & verified as ${signedInUser?.email}.`,
+            'success'
+          );
         }}
       />
     );

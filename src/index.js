@@ -134,7 +134,7 @@ export default {
 
       if (pathname === '/api/auth/verify-code' && method === 'POST') {
         const body = await request.json().catch(() => null);
-        const result = await verifyEmailCode(env.DB, body?.email, body?.code);
+        const result = await verifyEmailCode(env.DB, body?.email, body?.code, env);
         if (result.error) {
           return jsonResponse({ error: result.error }, result.status || 400);
         }

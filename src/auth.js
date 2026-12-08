@@ -103,11 +103,9 @@ function buildOtpEmailHtml(code, email) {
   </div>`;
 }
 
-async function sendVerificationEmail(email, code, env) {
+async function sendEmailHtml({ to, subject, html, env }) {
   const fromEmail = String(env?.EMAIL_FROM || 'noreply@chipmong-foodbev.com').trim();
   const fromName = 'Chip Mong FoodBev Intelligence';
-  const subject = `${code} — Your Chip Mong FoodBev Sign-In Code`;
-  const html = buildOtpEmailHtml(code, email);
 
   // 1. Brevo (Sendinblue) — free 300 emails/day to any recipient
   if (env?.BREVO_API_KEY) {
@@ -120,7 +118,7 @@ async function sendVerificationEmail(email, code, env) {
       },
       body: JSON.stringify({
         sender: { name: fromName, email: fromEmail },
-        to: [{ email }],
+        to: [{ email: to }],
         subject,
         htmlContent: html
       })
@@ -142,7 +140,7 @@ async function sendVerificationEmail(email, code, env) {
       },
       body: JSON.stringify({
         from: `${fromName} <${fromEmail}>`,
-        to: [email],
+        to: [to],
         subject,
         html
       })
@@ -154,8 +152,39 @@ async function sendVerificationEmail(email, code, env) {
     return { delivered: true, provider: 'resend' };
   }
 
-  // 3. No email provider secret configured yet — return instant delivery mode
   return { delivered: false, provider: 'instant' };
+}
+
+async function sendVerificationEmail(email, code, env) {
+  return sendEmailHtml({
+    to: email,
+    subject: `${code} — Your Chip Mong FoodBev Sign-In Code`,
+    html: buildOtpEmailHtml(code, email),
+    env
+  });
+}
+
+function buildSignInAlertHtml(email, signedInAtIso) {
+  return `
+  <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 480px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden;">
+    <div style="height: 6px; background: linear-gradient(90deg, #008037 0%, #00a84a 60%, #c8102e 100%);"></div>
+    <div style="padding: 28px 28px 24px;">
+      <div style="font-size: 13px; font-weight: 800; color: #008037; letter-spacing: 0.04em;">CHIP MONG <span style="color: #c8102e;">FoodBev</span></div>
+      <div style="font-size: 11px; color: #64748b; margin-top: 2px;">Security Sign-In Alert</div>
+      <h2 style="font-size: 19px; color: #0f172a; margin: 18px 0 8px;">New Sign-In Verified</h2>
+      <p style="font-size: 13px; color: #475569; line-height: 1.6; margin: 0 0 16px;">
+        Your account <strong>${email}</strong> successfully verified a 6-digit code and signed in to the <strong>Chip Mong FoodBev Social Intelligence Dashboard</strong>.
+      </p>
+      <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; font-size: 12px; color: #334155; margin-bottom: 16px;">
+        <div><strong>Account:</strong> ${email}</div>
+        <div style="margin-top: 4px;"><strong>Time (UTC):</strong> ${signedInAtIso}</div>
+        <div style="margin-top: 4px;"><strong>Portal:</strong> dashboard.chipmong-foodbev.workers.dev</div>
+      </div>
+      <p style="font-size: 11px; color: #94a3b8; margin: 0;">
+        If this was not you, sign out immediately or contact your workspace administrator.
+      </p>
+    </div>
+  </div>`;
 }
 
 export async function requestEmailCode(db, rawEmail, env) {
@@ -194,7 +223,7 @@ export async function requestEmailCode(db, rawEmail, env) {
   };
 }
 
-export async function verifyEmailCode(db, rawEmail, rawCode) {
+export async function verifyEmailCode(db, rawEmail, rawCode, env = {}) {
   const email = normalizeEmail(rawEmail);
   const code = String(rawCode || '').replace(/\s+/g, '').trim();
 
@@ -288,7 +317,21 @@ export async function verifyEmailCode(db, rawEmail, rawCode) {
         lastLoginAt: nowIso
       };
 
-  return { ok: true, token, expiresAt: sessionExpiresAt, user };
+  // Send sign-in security alert email (non-blocking if email provider is configured)
+  let signInAlertSent = false;
+  try {
+    const alertRes = await sendEmailHtml({
+      to: email,
+      subject: 'Sign-In Alert — Chip Mong FoodBev Social Intelligence',
+      html: buildSignInAlertHtml(email, nowIso),
+      env
+    });
+    signInAlertSent = Boolean(alertRes?.delivered);
+  } catch {
+    signInAlertSent = false;
+  }
+
+  return { ok: true, token, expiresAt: sessionExpiresAt, user, signInAlertSent };
 }
 
 export async function getSessionUser(db, request) {

@@ -1,13 +1,6 @@
 import React, { useMemo } from 'react';
 import { motion } from 'framer-motion';
-import {
-  Heart,
-  MessageSquare,
-  Share2,
-  Bookmark,
-  Hash,
-  Layers
-} from 'lucide-react';
+import { Hash, Layers } from 'lucide-react';
 import {
   ResponsiveContainer,
   BarChart,
@@ -23,29 +16,6 @@ import { formatCompact } from '../lib/format.js';
 const FORMAT_COLORS = ['#008037', '#3b82f6', '#c8102e', '#f59e0b', '#8b5cf6', '#14b8a6'];
 
 export default function ContentIntelligencePage({ posts, isDark }) {
-  const funnel = useMemo(() => {
-    const totals = posts.reduce(
-      (acc, p) => {
-        acc.views += Number(p.views) || 0;
-        acc.likes += Number(p.likes) || 0;
-        acc.comments += Number(p.comments) || 0;
-        acc.shares += Number(p.shares) || 0;
-        acc.saves += Number(p.saves) || 0;
-        return acc;
-      },
-      { views: 0, likes: 0, comments: 0, shares: 0, saves: 0 }
-    );
-    return {
-      likeToView: totals.views > 0 ? ((totals.likes / totals.views) * 100).toFixed(2) : '0.00',
-      commentPer100Likes:
-        totals.likes > 0 ? ((totals.comments / totals.likes) * 100).toFixed(1) : '0.0',
-      sharesPer1kViews:
-        totals.views > 0 ? ((totals.shares / totals.views) * 1000).toFixed(2) : '0.00',
-      savesPer1kViews:
-        totals.views > 0 ? ((totals.saves / totals.views) * 1000).toFixed(2) : '0.00'
-    };
-  }, [posts]);
-
   const formats = useMemo(() => {
     const map = new Map();
     for (const p of posts) {
@@ -117,65 +87,8 @@ export default function ContentIntelligencePage({ posts, isDark }) {
   const gridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.07)';
   const tickColor = isDark ? '#94a3b8' : '#64748b';
 
-  const diagnosticCards = [
-    {
-      title: 'Like-to-View Ratio',
-      value: `${funnel.likeToView}%`,
-      note: 'Benchmark: >3.5% indicates strong creative hook',
-      icon: Heart,
-      color: 'text-[#c8102e] bg-rose-500/10'
-    },
-    {
-      title: 'Conversation Depth',
-      value: `${funnel.commentPer100Likes}`,
-      note: 'Comments per 100 Likes (community resonance)',
-      icon: MessageSquare,
-      color: 'text-blue-600 bg-blue-500/10 dark:text-blue-400'
-    },
-    {
-      title: 'Virality Amplification',
-      value: `${funnel.sharesPer1kViews}`,
-      note: 'Shares per 1,000 Views (organic word-of-mouth)',
-      icon: Share2,
-      color: 'text-[#008037] bg-emerald-500/10 dark:text-emerald-400'
-    },
-    {
-      title: 'Revisit / Save Intent',
-      value: `${funnel.savesPer1kViews}`,
-      note: 'Saves per 1,000 Views (high-intent utility)',
-      icon: Bookmark,
-      color: 'text-amber-600 bg-amber-500/10 dark:text-amber-400'
-    }
-  ];
-
   return (
     <div className="space-y-5">
-      {/* Engagement Quality Diagnostics */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {diagnosticCards.map((c) => {
-          const Icon = c.icon;
-          return (
-            <div
-              key={c.title}
-              className="rounded-2xl border border-slate-200/85 bg-white p-4 shadow-xs dark:border-white/[0.08] dark:bg-[#0d1411]/90"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  {c.title}
-                </span>
-                <span className={`flex h-8 w-8 items-center justify-center rounded-xl ${c.color}`}>
-                  <Icon className="h-4 w-4" />
-                </span>
-              </div>
-              <div className="mt-2 font-mono-num text-2xl font-extrabold text-slate-900 dark:text-white">
-                {c.value}
-              </div>
-              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{c.note}</p>
-            </div>
-          );
-        })}
-      </div>
-
       {/* Format Benchmark Chart + Table */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
         <motion.div
