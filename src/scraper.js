@@ -694,19 +694,28 @@ export function normalizeBrightDataRecord(raw, classified) {
   if (platform === 'tiktok') {
     const handleFromUrl =
       (rec.profile_url || finalUrl || '').match(/\/(@[^/?]+)/)?.[1] || '';
-    const rawCreator =
+    const displayName =
+      rec.profile_nickname ||
+      rec.author_nickname ||
+      rec.nickname ||
+      rec.author?.nickname ||
+      rec.author_name ||
+      rec.profile_name ||
+      '';
+    const rawHandle =
       rec.author_unique_id ||
       handleFromUrl ||
       rec.profile_username ||
       rec.account_id ||
       rec.author?.uniqueId ||
-      rec.author_name ||
       '';
-    const creator = rawCreator
-      ? rawCreator.startsWith('@') || rawCreator.includes(' ')
-        ? rawCreator
-        : `@${rawCreator}`
-      : '@tiktok_creator';
+    const creator = displayName
+      ? String(displayName).trim()
+      : rawHandle
+        ? rawHandle.startsWith('@') || rawHandle.includes(' ')
+          ? rawHandle
+          : `@${rawHandle}`
+        : '@tiktok_creator';
     const views = parseCompactNumber(rec.play_count ?? rec.views ?? rec.video_play_count ?? 0);
     const likes = parseCompactNumber(rec.digg_count ?? rec.likes ?? rec.like_count ?? 0);
     const comments = parseCompactNumber(rec.comment_count ?? rec.comments ?? rec.num_comments ?? 0);
@@ -736,7 +745,13 @@ export function normalizeBrightDataRecord(raw, classified) {
   if (platform === 'youtube') {
     const isShort = finalUrl.toLowerCase().includes('/shorts/');
     const creator =
-      rec.youtuber || rec.channel_name || rec.channel_title || rec.author || 'YouTube Creator';
+      rec.channel_name ||
+      rec.channel_title ||
+      rec.youtuber_name ||
+      rec.author_name ||
+      rec.author ||
+      rec.youtuber ||
+      'YouTube Creator';
     const caption = rec.title || rec.video_title || rec.description || 'YouTube Video';
     const views = parseCompactNumber(rec.views ?? rec.view_count ?? 0);
     const likes = parseCompactNumber(rec.likes ?? rec.like_count ?? 0);
@@ -1143,6 +1158,32 @@ export async function triggerBrightDataBatch(rawUrls, { env = {}, brightData = {
   return { jobs, errors };
 }
 
+async function enrichCreatorDisplayName(record) {
+  if (!record || record.error) return record;
+  // If Bright Data only returned a @handle for YouTube or TikTok, fetch official display name via oEmbed
+  const needsEnrich =
+    (record.platform === 'youtube' || record.platform === 'tiktok') &&
+    (!record.creator || String(record.creator).trim().startsWith('@'));
+  if (!needsEnrich || !record.url) return record;
+
+  try {
+    const endpoint =
+      record.platform === 'youtube'
+        ? `https://www.youtube.com/oembed?url=${encodeURIComponent(record.url)}&format=json`
+        : `https://www.tiktok.com/oembed?url=${encodeURIComponent(record.url)}`;
+    const res = await safeFetch(endpoint, {}, 4000);
+    if (res.ok) {
+      const data = await res.json().catch(() => null);
+      if (data?.author_name && String(data.author_name).trim()) {
+        record.creator = String(data.author_name).trim();
+      }
+    }
+  } catch {
+    // keep existing handle if oEmbed is unreachable
+  }
+  return record;
+}
+
 export async function pollBrightDataSnapshot(
   snapshotId,
   { env = {}, brightData = {}, platform = 'tiktok' } = {}
@@ -1198,7 +1239,7 @@ export async function pollBrightDataSnapshot(
       if (normalized.error) {
         errors.push(normalized);
       } else {
-        records.push(normalized);
+        records.push(await enrichCreatorDisplayName(normalized));
       }
     }
 

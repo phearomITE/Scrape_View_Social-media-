@@ -245,22 +245,40 @@ test('normalizeBrightDataRecord normalizes TikTok, Facebook Reel, and YouTube pa
   assert.equal(fbTextPost.contentType, 'Post');
   assert.equal(fbTextPost.likes, 153);
 
-  // Verify YouTube Shorts & standard video
+  // Verify YouTube Shorts & standard video prefer real Channel Display Name over @handle
   const ytShort = normalizeBrightDataRecord(
     {
-      youtuber: '@chipmong',
-      title: 'Refreshment Short',
+      youtuber: '@noobiegmk',
+      channel_name: 'Noobie GMK',
+      title: 'Jensen Huang video',
       views: 25000,
       likes: 1200,
       num_comments: 50
     },
     classifyUrl('https://www.youtube.com/shorts/abcDEF12345')
   );
+  assert.equal(ytShort.creator, 'Noobie GMK');
   assert.equal(ytShort.contentType, 'Short');
   assert.equal(ytShort.views, 25000);
   assert.equal(ytShort.likes, 1200);
   assert.equal(ytShort.comments, 50);
   assert.equal(ytShort.engagementRate, 5);
+
+  // Verify TikTok prefers display nickname over @handle
+  const ttDisplay = normalizeBrightDataRecord(
+    {
+      author_unique_id: 'onlylivevibes',
+      profile_nickname: 'ONLY LIVE VIBES BR',
+      description: 'French Montana, Swae Lee',
+      play_count: 319000,
+      digg_count: 38900,
+      comment_count: 97,
+      share_count: 836,
+      collect_count: 3200
+    },
+    classifyUrl('https://www.tiktok.com/@onlylivevibes/video/7441892301928374')
+  );
+  assert.equal(ttDisplay.creator, 'ONLY LIVE VIBES BR');
 });
 
 test('auth helpers validate all email domains and generate 6-digit OTPs', () => {
