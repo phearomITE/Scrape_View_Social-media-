@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search,
@@ -17,7 +17,9 @@ import {
   ArrowUpDown,
   Copy,
   CheckSquare,
-  X
+  X,
+  Filter,
+  User
 } from 'lucide-react';
 import {
   formatCompact,
@@ -32,6 +34,15 @@ const PLATFORMS = [
   { id: 'tiktok', label: 'TikTok' },
   { id: 'youtube', label: 'YouTube' },
   { id: 'facebook', label: 'Facebook' }
+];
+
+const CONTENT_TYPES = [
+  'Reel',
+  'Video',
+  'Photo Post',
+  'Post',
+  'Photo Carousel',
+  'Short'
 ];
 
 const SORTS = [
@@ -72,24 +83,63 @@ export default function PostsView({
 }) {
   const [viewMode, setViewMode] = useState('table');
   const [selectedIds, setSelectedIds] = useState([]);
+  const [contentTypeFilter, setContentTypeFilter] = useState('all');
+  const [pageFilter, setPageFilter] = useState('all');
   const searchRef = useRef(null);
   const cellPad = density === 'compact' ? 'py-2' : 'py-3.5';
 
-  // Keep selection synced when posts list changes (filter/delete)
-  useEffect(() => {
-    const valid = new Set(posts.map((p) => p.id));
-    setSelectedIds((prev) => prev.filter((id) => valid.has(id)));
+  // Dynamic list of content types (standard types + any extra types in data)
+  const contentTypeOptions = useMemo(() => {
+    const set = new Set(CONTENT_TYPES);
+    for (const p of posts) {
+      if (p.contentType) set.add(p.contentType);
+    }
+    return Array.from(set);
   }, [posts]);
 
-  const allSelected = posts.length > 0 && selectedIds.length === posts.length;
-  const someSelected = selectedIds.length > 0 && selectedIds.length < posts.length;
-  const selectedPosts = posts.filter((p) => selectedIds.includes(p.id));
+  // Dynamic list of unique Name Pages / Creators with counts
+  const pageOptions = useMemo(() => {
+    const counts = new Map();
+    for (const p of posts) {
+      const name = (p.creator || 'Unknown').trim();
+      counts.set(name, (counts.get(name) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([name, count]) => ({ name, count }));
+  }, [posts]);
+
+  // Apply Content Type & Name Page filters
+  const filteredPosts = useMemo(() => {
+    return posts.filter((p) => {
+      if (
+        contentTypeFilter !== 'all' &&
+        (p.contentType || '').toLowerCase() !== contentTypeFilter.toLowerCase()
+      ) {
+        return false;
+      }
+      if (pageFilter !== 'all' && (p.creator || 'Unknown').trim() !== pageFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [posts, contentTypeFilter, pageFilter]);
+
+  // Keep selection synced when filtered posts change
+  useEffect(() => {
+    const valid = new Set(filteredPosts.map((p) => p.id));
+    setSelectedIds((prev) => prev.filter((id) => valid.has(id)));
+  }, [filteredPosts]);
+
+  const allSelected = filteredPosts.length > 0 && selectedIds.length === filteredPosts.length;
+  const someSelected = selectedIds.length > 0 && selectedIds.length < filteredPosts.length;
+  const selectedPosts = filteredPosts.filter((p) => selectedIds.includes(p.id));
 
   const toggleSelectAll = () => {
     if (allSelected) {
       setSelectedIds([]);
     } else {
-      setSelectedIds(posts.map((p) => p.id));
+      setSelectedIds(filteredPosts.map((p) => p.id));
     }
   };
 
@@ -174,6 +224,42 @@ export default function PostsView({
               placeholder="Search creator, caption... (/)"
               className="w-full rounded-xl border border-slate-200/90 bg-slate-50/70 py-1.5 pl-8.5 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-100 dark:placeholder:text-slate-500"
             />
+          </div>
+
+          {/* Content Type Filter */}
+          <div className="relative flex items-center">
+            <Filter className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
+            <select
+              value={contentTypeFilter}
+              onChange={(e) => setContentTypeFilter(e.target.value)}
+              aria-label="Filter by Content Type"
+              className="rounded-xl border border-slate-200/90 bg-slate-50/70 py-1.5 pl-8 pr-6 text-xs font-medium text-slate-700 focus:border-[#008037] focus:outline-none dark:border-white/10 dark:bg-[#131826] dark:text-slate-200"
+            >
+              <option value="all">All Types</option>
+              {contentTypeOptions.map((ct) => (
+                <option key={ct} value={ct}>
+                  {ct}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Name Page Filter */}
+          <div className="relative flex items-center">
+            <User className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
+            <select
+              value={pageFilter}
+              onChange={(e) => setPageFilter(e.target.value)}
+              aria-label="Filter by Name Page"
+              className="max-w-[180px] rounded-xl border border-slate-200/90 bg-slate-50/70 py-1.5 pl-8 pr-6 text-xs font-medium text-slate-700 focus:border-[#008037] focus:outline-none dark:border-white/10 dark:bg-[#131826] dark:text-slate-200"
+            >
+              <option value="all">All Name Pages</option>
+              {pageOptions.map((pg) => (
+                <option key={pg.name} value={pg.name}>
+                  {pg.name} ({pg.count})
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="relative flex items-center">
@@ -296,7 +382,7 @@ export default function PostsView({
             />
           ))}
         </div>
-      ) : posts.length === 0 ? (
+      ) : filteredPosts.length === 0 ? (
         <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-white/[0.05]">
             <Search className="h-5 w-5" />
@@ -305,12 +391,24 @@ export default function PostsView({
             No tracked posts found
           </h3>
           <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
-            Try clearing your search filter or paste a TikTok, YouTube, or Facebook URL above to start tracking.
+            Try clearing your filters or paste a TikTok, YouTube, or Facebook URL above to start tracking.
           </p>
+          {(contentTypeFilter !== 'all' || pageFilter !== 'all') && (
+            <button
+              type="button"
+              onClick={() => {
+                setContentTypeFilter('all');
+                setPageFilter('all');
+              }}
+              className="mt-3 rounded-xl border border-emerald-600/25 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-[#008037] hover:bg-emerald-500/20 dark:text-emerald-300"
+            >
+              Reset Type &amp; Name Page Filters
+            </button>
+          )}
         </div>
       ) : viewMode === 'table' ? (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[960px] border-collapse text-left text-xs">
+          <table className="w-full min-w-[1080px] border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200/80 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:border-white/[0.06] dark:text-slate-500">
                 <th className="w-10 py-3 pl-4 pr-1">
@@ -326,6 +424,7 @@ export default function PostsView({
                   />
                 </th>
                 <th className="px-3 py-3">Content</th>
+                <th className="px-3 py-3">Name Page</th>
                 <th className="px-3 py-3 text-right">Views</th>
                 <th className="px-3 py-3 text-right">Reactions</th>
                 {visibleColumns.comments && <th className="px-3 py-3 text-right">Comments</th>}
@@ -339,7 +438,7 @@ export default function PostsView({
             </thead>
             <tbody className="divide-y divide-slate-200/60 dark:divide-white/[0.05]">
               <AnimatePresence initial={false}>
-                {posts.map((post) => {
+                {filteredPosts.map((post) => {
                   const pMeta = getPlatformMeta(post.platform);
                   const sMeta = SOURCE_META[post.scrapeSource] || SOURCE_META.live;
                   const isRefreshing = refreshingId === post.id;
@@ -367,8 +466,8 @@ export default function PostsView({
                           className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-[#008037]"
                         />
                       </td>
-                      <td className={`max-w-[320px] px-3 ${cellPad}`}>
-                        <div className="flex items-start gap-2.5">
+                      <td className={`max-w-[300px] px-3 ${cellPad}`}>
+                        <div className="flex items-start gap-2">
                           <span
                             className={`mt-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[10px] font-semibold ${pMeta.badgeClass}`}
                           >
@@ -376,19 +475,31 @@ export default function PostsView({
                             {pMeta.label}
                           </span>
                           <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="truncate font-semibold text-slate-900 dark:text-white">
-                                {post.creator}
-                              </span>
-                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-white/[0.06] dark:text-slate-400">
-                                {post.contentType}
-                              </span>
-                            </div>
-                            <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500 dark:text-slate-400">
+                            <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-white/[0.07] dark:text-slate-300">
+                              {post.contentType}
+                            </span>
+                            <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-600 dark:text-slate-300">
                               {post.caption || post.url}
                             </p>
                           </div>
                         </div>
+                      </td>
+
+                      <td className={`max-w-[160px] px-3 ${cellPad}`}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPageFilter((prev) =>
+                              prev === (post.creator || 'Unknown').trim()
+                                ? 'all'
+                                : (post.creator || 'Unknown').trim()
+                            )
+                          }
+                          title="Click to filter by this Name Page"
+                          className="block max-w-full truncate text-left font-display font-bold text-slate-900 transition hover:text-[#008037] dark:text-white dark:hover:text-emerald-400"
+                        >
+                          {post.creator}
+                        </button>
                       </td>
 
                       <td className={`px-3 ${cellPad} text-right font-mono-num`}>
@@ -527,7 +638,7 @@ export default function PostsView({
       ) : (
         <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 xl:grid-cols-3">
           <AnimatePresence>
-            {posts.map((post) => {
+            {filteredPosts.map((post) => {
               const pMeta = getPlatformMeta(post.platform);
               const sMeta = SOURCE_META[post.scrapeSource] || SOURCE_META.live;
               const isRefreshing = refreshingId === post.id;

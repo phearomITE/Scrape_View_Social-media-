@@ -41,10 +41,6 @@ export default function ExecutiveReportPage({ posts, user, onExportCsv, onNotify
       };
     });
 
-    const topAssets = [...posts]
-      .sort((a, b) => (b.views || 0) - (a.views || 0))
-      .slice(0, 5);
-
     return {
       totalViews,
       totalLikes,
@@ -53,8 +49,7 @@ export default function ExecutiveReportPage({ posts, user, onExportCsv, onNotify
       totalSaves,
       totalEngagements,
       weightedEr,
-      platforms,
-      topAssets
+      platforms
     };
   }, [posts]);
 
@@ -241,48 +236,6 @@ export default function ExecutiveReportPage({ posts, user, onExportCsv, onNotify
                   ))}
                 </tbody>
               </table>
-            </div>
-          </div>
-
-          {/* Top 5 Performing Assets */}
-          <div>
-            <h4 className="mb-3 font-display text-sm font-bold text-slate-900 dark:text-white">
-              2. Top 5 Performing Campaign Assets
-            </h4>
-            <div className="space-y-2">
-              {report.topAssets.map((item, idx) => (
-                <div
-                  key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 px-4 py-2.5 text-xs dark:border-white/[0.08]"
-                >
-                  <div className="min-w-0 flex-1">
-                    <span className="mr-2 font-mono-num font-bold text-slate-400">#{idx + 1}</span>
-                    <span className="font-display font-bold text-slate-900 dark:text-white">
-                      {item.creator}
-                    </span>
-                    <span className="ml-2 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
-                      {getPlatformMeta(item.platform).label} · {item.contentType || 'Video'}
-                    </span>
-                    <div className="mt-0.5 truncate text-[11px] text-slate-500">
-                      {item.caption || item.url}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-4 font-mono-num">
-                    <div className="text-right">
-                      <div className="font-bold text-slate-900 dark:text-white">
-                        {formatCompact(item.views)}
-                      </div>
-                      <div className="text-[10px] text-slate-400">views</div>
-                    </div>
-                    <div className="text-right">
-                      <div className="font-bold text-[#008037] dark:text-emerald-400">
-                        {Number(item.engagementRate || 0).toFixed(2)}%
-                      </div>
-                      <div className="text-[10px] text-slate-400">ER</div>
-                    </div>
-                  </div>
-                </div>
-              ))}
             </div>
           </div>
         </div>
