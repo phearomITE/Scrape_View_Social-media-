@@ -88,6 +88,26 @@ function decodeHtmlEntities(str) {
     .trim();
 }
 
+function normalizePostedAt(raw) {
+  if (raw === null || raw === undefined || raw === '') return '';
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    const ms = raw > 1e12 ? raw : raw > 1e9 ? raw * 1000 : 0;
+    if (!ms) return '';
+    const d = new Date(ms);
+    return Number.isNaN(d.getTime()) ? '' : d.toISOString();
+  }
+  const str = String(raw).trim();
+  if (!str) return '';
+  if (/^\d{9,13}$/.test(str)) {
+    const n = Number(str);
+    const ms = n > 1e12 ? n : n * 1000;
+    const d = new Date(ms);
+    return Number.isNaN(d.getTime()) ? '' : d.toISOString();
+  }
+  const parsed = new Date(str);
+  return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString();
+}
+
 function extractMetaContent(html, propertyOrName) {
   const escaped = propertyOrName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const re1 = new RegExp(
@@ -198,6 +218,13 @@ export function parseYouTubeHtml(html, url) {
     comments = parseCompactNumber(commentMatch[1]);
   }
 
+  const dateMatch =
+    html.match(/"publishDate"\s*:\s*"([^"]+)"/i) ||
+    html.match(/"uploadDate"\s*:\s*"([^"]+)"/i) ||
+    html.match(/<meta\s+itemprop="datePublished"\s+content="([^"]+)"/i) ||
+    html.match(/<meta\s+itemprop="uploadDate"\s+content="([^"]+)"/i);
+  const postedAt = dateMatch ? normalizePostedAt(dateMatch[1]) : '';
+
   return {
     contentType: isShort ? 'Short' : 'Video',
     creator,
@@ -206,7 +233,8 @@ export function parseYouTubeHtml(html, url) {
     likes,
     comments,
     shares: 0,
-    saves: 0
+    saves: 0,
+    postedAt
   };
 }
 
@@ -247,6 +275,7 @@ async function scrapeYouTube(classified, env = {}) {
             shares: 0,
             saves: 0,
             engagementRate: calculateEngagementRate({ views, likes, comments, shares: 0 }),
+            postedAt: normalizePostedAt(item.snippet?.publishedAt),
             scrapeSource: 'youtube_api_v3',
             scrapeNote: 'Extracted via official YouTube Data API v3',
             scrapedAt: new Date().toISOString()
@@ -322,6 +351,7 @@ async function scrapeYouTube(classified, env = {}) {
     shares: 0,
     saves: 0,
     engagementRate: calculateEngagementRate(parsedData),
+    postedAt: parsedData.postedAt || '',
     scrapeSource: source,
     scrapeNote: note,
     scrapedAt: new Date().toISOString()
@@ -362,7 +392,8 @@ export function parseTikTokHtml(html, url) {
         comments = parseCompactNumber(stats.commentCount);
         shares = parseCompactNumber(stats.shareCount);
         saves = parseCompactNumber(stats.collectCount);
-        return { contentType, creator, caption, views, likes, comments, shares, saves, parsed: true };
+        const postedAt = normalizePostedAt(itemStruct.createTime);
+        return { contentType, creator, caption, views, likes, comments, shares, saves, postedAt, parsed: true };
       }
     } catch {
       // Fallback to regex below
@@ -377,6 +408,8 @@ export function parseTikTokHtml(html, url) {
   const collectMatch = html.match(/"collectCount"\s*:\s*"?(\d+)"?/);
   const nickMatch = html.match(/"nickname"\s*:\s*"((?:[^"\\]|\\.)+)"/);
   const uniqueIdMatch = html.match(/"uniqueId"\s*:\s*"([^"]+)"/);
+  const createTimeMatch = html.match(/"createTime"\s*:\s*"?(\d{9,13})"?/);
+  const postedAt = createTimeMatch ? normalizePostedAt(createTimeMatch[1]) : '';
 
   if (playMatch) views = Number(playMatch[1]) || 0;
   if (diggMatch) likes = Number(diggMatch[1]) || 0;
@@ -406,6 +439,7 @@ export function parseTikTokHtml(html, url) {
     comments,
     shares,
     saves,
+    postedAt,
     parsed: views > 0 || likes > 0
   };
 }
@@ -489,6 +523,7 @@ async function scrapeTikTok(classified) {
     shares: parsedData.shares,
     saves: parsedData.saves,
     engagementRate: calculateEngagementRate(parsedData),
+    postedAt: parsedData.postedAt || '',
     scrapeSource: source,
     scrapeNote: note,
     scrapedAt: new Date().toISOString()
@@ -559,6 +594,14 @@ export function parseFacebookHtml(html, url) {
     if (!caption && parts.length >= 2) caption = parts[parts.length - 2];
   }
 
+  const fbDateMatch =
+    html.match(/"creation_time"\s*:\s*(\d{9,13})/) ||
+    html.match(/"publish_time"\s*:\s*(\d{9,13})/) ||
+    html.match(/"datePublished"\s*:\s*"([^"]+)"/i);
+  const postedAt = fbDateMatch
+    ? normalizePostedAt(fbDateMatch[1])
+    : normalizePostedAt(extractMetaContent(html, 'article:published_time'));
+
   return {
     contentType,
     creator,
@@ -568,6 +611,7 @@ export function parseFacebookHtml(html, url) {
     comments,
     shares,
     saves,
+    postedAt,
     parsed: views > 0 || likes > 0 || comments > 0 || shares > 0
   };
 }
@@ -638,6 +682,7 @@ async function scrapeFacebook(classified) {
     shares: parsedData.shares,
     saves: parsedData.saves,
     engagementRate: calculateEngagementRate(parsedData),
+    postedAt: parsedData.postedAt || '',
     scrapeSource: source,
     scrapeNote: note,
     scrapedAt: new Date().toISOString()
@@ -746,6 +791,15 @@ export function normalizeBrightDataRecord(raw, classified) {
       shares,
       saves,
       engagementRate: calculateEngagementRate({ views, likes, comments, shares }),
+      postedAt: normalizePostedAt(
+        rec.create_time ??
+          rec.createTime ??
+          rec.timestamp ??
+          rec.date_posted ??
+          rec.posted_at ??
+          rec.published_at ??
+          ''
+      ),
       scrapeSource: 'brightdata',
       scrapeNote: 'Extracted via Bright Data Web Scraper API',
       scrapedAt: new Date().toISOString()
@@ -780,6 +834,14 @@ export function normalizeBrightDataRecord(raw, classified) {
       shares: 0,
       saves: 0,
       engagementRate: calculateEngagementRate({ views, likes, comments, shares: 0 }),
+      postedAt: normalizePostedAt(
+        rec.date_posted ??
+          rec.publish_date ??
+          rec.upload_date ??
+          rec.published_at ??
+          rec.timestamp ??
+          ''
+      ),
       scrapeSource: 'brightdata',
       scrapeNote: 'Extracted via Bright Data Web Scraper API',
       scrapedAt: new Date().toISOString()
@@ -888,6 +950,15 @@ export function normalizeBrightDataRecord(raw, classified) {
     shares,
     saves,
     engagementRate: calculateEngagementRate({ views, likes, comments, shares }),
+    postedAt: normalizePostedAt(
+      rec.date_posted ??
+        rec.timestamp ??
+        rec.created_time ??
+        rec.creation_time ??
+        rec.time ??
+        rec.posted_at ??
+        ''
+    ),
     scrapeSource: 'brightdata',
     scrapeNote: 'Extracted via Bright Data Web Scraper API',
     scrapedAt: new Date().toISOString()

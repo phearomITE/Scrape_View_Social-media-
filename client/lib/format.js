@@ -58,6 +58,17 @@ export const PLATFORM_META = {
   }
 };
 
+export function formatPostDate(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
+  });
+}
+
 export function getPlatformMeta(platform) {
   return (
     PLATFORM_META[(platform || '').toLowerCase()] || {

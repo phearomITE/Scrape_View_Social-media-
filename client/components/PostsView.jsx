@@ -25,6 +25,7 @@ import {
   formatCompact,
   formatRelativeTime,
   formatDurationSec,
+  formatPostDate,
   getPlatformMeta,
   SOURCE_META
 } from '../lib/format.js';
@@ -47,6 +48,7 @@ const CONTENT_TYPES = [
 
 const SORTS = [
   { id: 'newest', label: 'Newest Scraped' },
+  { id: 'posted_desc', label: 'Newest Posted' },
   { id: 'views_desc', label: 'Most Views' },
   { id: 'likes_desc', label: 'Most Reactions' },
   { id: 'comments_desc', label: 'Most Comments' },
@@ -186,14 +188,14 @@ export default function PostsView({
       {/* Controls Bar */}
       <div className="flex flex-col gap-3 border-b border-slate-200/80 p-4 dark:border-white/[0.07] lg:flex-row lg:items-center lg:justify-between">
         {/* Platform Tabs */}
-        <div className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-200/80 bg-slate-100/70 p-1 dark:border-white/[0.07] dark:bg-white/[0.03]">
+        <div className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-slate-200/80 bg-slate-100/70 p-1 dark:border-white/[0.07] dark:bg-white/[0.03]">
           {PLATFORMS.map((p) => {
             const active = platform === p.id;
             return (
               <button
                 key={p.id}
                 onClick={() => onPlatformChange(p.id)}
-                className={`relative rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`relative whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                   active
                     ? 'text-slate-900 dark:text-white'
                     : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
@@ -425,6 +427,7 @@ export default function PostsView({
                 </th>
                 <th className="px-3 py-3">Content</th>
                 <th className="px-3 py-3">Name Page</th>
+                <th className="px-3 py-3 whitespace-nowrap">Date Post</th>
                 <th className="px-3 py-3 text-right">Views</th>
                 <th className="px-3 py-3 text-right">Reactions</th>
                 {visibleColumns.comments && <th className="px-3 py-3 text-right">Comments</th>}
@@ -500,6 +503,13 @@ export default function PostsView({
                         >
                           {post.creator}
                         </button>
+                      </td>
+
+                      <td
+                        className={`px-3 ${cellPad} whitespace-nowrap font-mono-num text-[11px] text-slate-600 dark:text-slate-300`}
+                        title={post.postedAt ? new Date(post.postedAt).toLocaleString() : 'Post date unavailable'}
+                      >
+                        {formatPostDate(post.postedAt)}
                       </td>
 
                       <td className={`px-3 ${cellPad} text-right font-mono-num`}>

@@ -77,7 +77,7 @@ export default function ScrapeBar({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-      className="glass-card relative overflow-hidden rounded-2xl border border-slate-200/85 bg-white p-5 shadow-xs dark:border-white/[0.08] dark:bg-[#0d1411]/90"
+      className="glass-card relative overflow-hidden rounded-2xl border border-slate-200/85 bg-white p-4 shadow-xs dark:border-white/[0.08] dark:bg-[#0d1411]/90"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
@@ -147,11 +147,11 @@ export default function ScrapeBar({
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-4 space-y-3">
+      <form onSubmit={handleSubmit} className="mt-3 space-y-2.5">
         <div className="relative">
-          <Link2 className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+          <Link2 className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
           <textarea
-            rows={expanded ? 5 : 2}
+            rows={expanded ? 3 : 2}
             value={rawInput}
             onChange={(e) => setRawInput(e.target.value)}
             placeholder={PLACEHOLDERS[activeMode]}
