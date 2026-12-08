@@ -15,7 +15,9 @@ import {
   Heart,
   Eye,
   ArrowUpDown,
-  Copy
+  Copy,
+  CheckSquare,
+  X
 } from 'lucide-react';
 import {
   formatCompact,
@@ -49,7 +51,10 @@ export default function PostsView({
   sort,
   onSortChange,
   refreshingId,
+  isBulkRefreshing = false,
   onRefreshPost,
+  onBulkRefreshPosts,
+  onBulkDeletePosts,
   onEditPost,
   onViewHistory,
   onDeletePost,
@@ -65,8 +70,45 @@ export default function PostsView({
   }
 }) {
   const [viewMode, setViewMode] = useState('table');
+  const [selectedIds, setSelectedIds] = useState([]);
   const searchRef = useRef(null);
   const cellPad = density === 'compact' ? 'py-2' : 'py-3.5';
+
+  // Keep selection synced when posts list changes (filter/delete)
+  useEffect(() => {
+    const valid = new Set(posts.map((p) => p.id));
+    setSelectedIds((prev) => prev.filter((id) => valid.has(id)));
+  }, [posts]);
+
+  const allSelected = posts.length > 0 && selectedIds.length === posts.length;
+  const someSelected = selectedIds.length > 0 && selectedIds.length < posts.length;
+  const selectedPosts = posts.filter((p) => selectedIds.includes(p.id));
+
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(posts.map((p) => p.id));
+    }
+  };
+
+  const toggleSelectOne = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkRefreshClick = async () => {
+    if (!selectedPosts.length || !onBulkRefreshPosts) return;
+    await onBulkRefreshPosts(selectedPosts);
+    setSelectedIds([]);
+  };
+
+  const handleBulkDeleteClick = async () => {
+    if (!selectedPosts.length || !onBulkDeletePosts) return;
+    const deleted = await onBulkDeletePosts(selectedPosts);
+    if (deleted) setSelectedIds([]);
+  };
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -186,6 +228,63 @@ export default function PostsView({
         </div>
       </div>
 
+      {/* Bulk Multi-Select Action Bar */}
+      <AnimatePresence>
+        {selectedIds.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            className="overflow-hidden border-b border-emerald-500/20 bg-emerald-50/80 dark:border-emerald-400/20 dark:bg-emerald-500/10"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#008037] dark:text-emerald-300">
+                <CheckSquare className="h-4 w-4" />
+                <span>
+                  {selectedIds.length} post{selectedIds.length > 1 ? 's' : ''} selected
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {onBulkRefreshPosts && (
+                  <button
+                    type="button"
+                    disabled={isBulkRefreshing}
+                    onClick={handleBulkRefreshClick}
+                    className="accent-btn inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-white transition disabled:opacity-60"
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${isBulkRefreshing ? 'animate-spin' : ''}`}
+                    />
+                    {isBulkRefreshing
+                      ? `Refreshing ${selectedIds.length}…`
+                      : `Refresh Selected (${selectedIds.length})`}
+                  </button>
+                )}
+                {onBulkDeletePosts && (
+                  <button
+                    type="button"
+                    disabled={isBulkRefreshing}
+                    onClick={handleBulkDeleteClick}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 py-1.5 text-xs font-bold text-rose-600 transition hover:bg-rose-500/20 dark:text-rose-300"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete Selected
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds([])}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-300"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Clear
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Content */}
       {loading ? (
         <div className="space-y-3 p-6">
@@ -210,10 +309,22 @@ export default function PostsView({
         </div>
       ) : viewMode === 'table' ? (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[920px] border-collapse text-left text-xs">
+          <table className="w-full min-w-[960px] border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200/80 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:border-white/[0.06] dark:text-slate-500">
-                <th className="px-4 py-3">Content</th>
+                <th className="w-10 py-3 pl-4 pr-1">
+                  <input
+                    type="checkbox"
+                    checked={allSelected}
+                    ref={(el) => {
+                      if (el) el.indeterminate = someSelected;
+                    }}
+                    onChange={toggleSelectAll}
+                    aria-label="Select all posts"
+                    className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-[#008037]"
+                  />
+                </th>
+                <th className="px-3 py-3">Content</th>
                 <th className="px-3 py-3 text-right">Views</th>
                 <th className="px-3 py-3 text-right">Likes</th>
                 {visibleColumns.comments && <th className="px-3 py-3 text-right">Comments</th>}
@@ -230,6 +341,7 @@ export default function PostsView({
                   const pMeta = getPlatformMeta(post.platform);
                   const sMeta = SOURCE_META[post.scrapeSource] || SOURCE_META.live;
                   const isRefreshing = refreshingId === post.id;
+                  const isSelected = selectedIds.includes(post.id);
 
                   return (
                     <motion.tr
@@ -238,9 +350,22 @@ export default function PostsView({
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
                       exit={{ opacity: 0 }}
-                      className="group transition-colors hover:bg-slate-50/90 dark:hover:bg-white/[0.025]"
+                      className={`group transition-colors ${
+                        isSelected
+                          ? 'bg-emerald-50/60 dark:bg-emerald-500/[0.08]'
+                          : 'hover:bg-slate-50/90 dark:hover:bg-white/[0.025]'
+                      }`}
                     >
-                      <td className={`max-w-[320px] px-4 ${cellPad}`}>
+                      <td className={`py-3 pl-4 pr-1 align-middle`}>
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleSelectOne(post.id)}
+                          aria-label={`Select ${post.creator}`}
+                          className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-[#008037]"
+                        />
+                      </td>
+                      <td className={`max-w-[320px] px-3 ${cellPad}`}>
                         <div className="flex items-start gap-2.5">
                           <span
                             className={`mt-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[10px] font-semibold ${pMeta.badgeClass}`}
@@ -398,6 +523,7 @@ export default function PostsView({
               const pMeta = getPlatformMeta(post.platform);
               const sMeta = SOURCE_META[post.scrapeSource] || SOURCE_META.live;
               const isRefreshing = refreshingId === post.id;
+              const isSelected = selectedIds.includes(post.id);
 
               return (
                 <motion.div
@@ -407,16 +533,29 @@ export default function PostsView({
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.96 }}
                   whileHover={{ y: -2 }}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4 transition hover:border-indigo-400/40 dark:border-white/[0.07] dark:bg-white/[0.025]"
+                  className={`flex flex-col justify-between rounded-2xl border p-4 transition ${
+                    isSelected
+                      ? 'border-[#008037]/50 bg-emerald-50/50 dark:border-emerald-400/40 dark:bg-emerald-500/10'
+                      : 'border-slate-200/80 bg-slate-50/50 hover:border-indigo-400/40 dark:border-white/[0.07] dark:bg-white/[0.025]'
+                  }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[10px] font-semibold ${pMeta.badgeClass}`}
-                      >
-                        <span className={`h-1.5 w-1.5 rounded-full ${pMeta.dotClass}`} />
-                        {pMeta.label} · {post.contentType}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleSelectOne(post.id)}
+                          aria-label={`Select ${post.creator}`}
+                          className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-[#008037]"
+                        />
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[10px] font-semibold ${pMeta.badgeClass}`}
+                        >
+                          <span className={`h-1.5 w-1.5 rounded-full ${pMeta.dotClass}`} />
+                          {pMeta.label} · {post.contentType}
+                        </span>
+                      </div>
                       <span
                         className={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${sMeta.className}`}
                       >

@@ -96,6 +96,7 @@ export default function App() {
   const [activeJobs, setActiveJobs] = useState([]);
   const [isScraping, setIsScraping] = useState(false);
   const [isRefreshingAll, setIsRefreshingAll] = useState(false);
+  const [isBulkRefreshing, setIsBulkRefreshing] = useState(false);
   const [refreshingId, setRefreshingId] = useState(null);
 
   const [editingPost, setEditingPost] = useState(null);
@@ -314,6 +315,62 @@ export default function App() {
     }
   };
 
+  const handleBulkRefreshPosts = async (selectedPosts) => {
+    if (!selectedPosts?.length) return;
+    setIsBulkRefreshing(true);
+    try {
+      if (scrapeMode === 'brightdata') {
+        const urls = selectedPosts.map((p) => p.url).filter(Boolean);
+        await handleScrape(urls);
+      } else {
+        let updatedCount = 0;
+        for (const post of selectedPosts) {
+          try {
+            await refreshSinglePost(post.id, {
+              mode: scrapeMode,
+              brightData: brightDataConfig
+            });
+            updatedCount += 1;
+          } catch {
+            // continue refreshing remaining selected posts
+          }
+        }
+        pushToast(
+          `Refreshed ${updatedCount} of ${selectedPosts.length} selected post${
+            selectedPosts.length > 1 ? 's' : ''
+          }.`,
+          updatedCount > 0 ? 'success' : 'error'
+        );
+        await loadPosts();
+      }
+    } finally {
+      setIsBulkRefreshing(false);
+    }
+  };
+
+  const handleBulkDeletePosts = async (selectedPosts) => {
+    if (!selectedPosts?.length) return false;
+    if (
+      !window.confirm(
+        `Delete ${selectedPosts.length} selected post${selectedPosts.length > 1 ? 's' : ''} from Cloudflare D1?`
+      )
+    ) {
+      return false;
+    }
+    let deletedCount = 0;
+    for (const post of selectedPosts) {
+      try {
+        await deleteTrackedPost(post.id);
+        deletedCount += 1;
+      } catch {
+        // continue
+      }
+    }
+    pushToast(`Deleted ${deletedCount} selected post${deletedCount > 1 ? 's' : ''}.`, 'info');
+    await loadPosts();
+    return true;
+  };
+
   const handleSaveManual = async (id, patch) => {
     try {
       await updatePostMetrics(id, patch);
@@ -414,7 +471,10 @@ export default function App() {
       sort={sort}
       onSortChange={setSort}
       refreshingId={refreshingId}
+      isBulkRefreshing={isBulkRefreshing}
       onRefreshPost={handleRefreshSingle}
+      onBulkRefreshPosts={handleBulkRefreshPosts}
+      onBulkDeletePosts={handleBulkDeletePosts}
       onEditPost={setEditingPost}
       onViewHistory={setHistoryPost}
       onDeletePost={handleDeletePost}
@@ -430,11 +490,9 @@ export default function App() {
       <Sidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        health={health}
         posts={posts}
         user={user}
         onLogout={handleLogout}
-        onExportCsv={handleExportCsv}
         onOpenCustomize={() => setCustomizeOpen(true)}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
