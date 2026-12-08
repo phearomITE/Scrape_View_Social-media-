@@ -11,6 +11,7 @@ import AnalyticsCharts from './components/AnalyticsCharts.jsx';
 import CreatorLeaderboardPage from './components/CreatorLeaderboardPage.jsx';
 import ContentIntelligencePage from './components/ContentIntelligencePage.jsx';
 import ExecutiveReportPage from './components/ExecutiveReportPage.jsx';
+import MonthlyTrackerPage from './components/MonthlyTrackerPage.jsx';
 import PostsView from './components/PostsView.jsx';
 import EditMetricsModal from './components/EditMetricsModal.jsx';
 import HistoryDrawer from './components/HistoryDrawer.jsx';
@@ -613,6 +614,19 @@ export default function App() {
                 />
                 <ActiveJobsBanner jobs={activeJobs} onCancelJob={handleCancelJob} />
                 {sharedPostsView}
+              </motion.div>
+            )}
+
+            {activeTab === 'monthly' && (
+              <motion.div
+                key="monthly"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.25 }}
+                className="space-y-5"
+              >
+                <MonthlyTrackerPage posts={posts} />
               </motion.div>
             )}
 

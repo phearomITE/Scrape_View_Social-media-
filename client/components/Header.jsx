@@ -33,6 +33,10 @@ const TAB_TITLES = {
     title: 'Social Link Extractor',
     subtitle: 'Batch-extract public metrics from any link and store snapshots in Cloudflare D1'
   },
+  monthly: {
+    title: 'Monthly Daily Tracker',
+    subtitle: 'MTD + Days 1–31 performance matrix by Page Name across FB, TikTok & YouTube'
+  },
   reports: {
     title: 'Executive Reports & Briefs',
     subtitle: 'Board-ready PDF reports, share-of-voice tables, and strategic recommendations'

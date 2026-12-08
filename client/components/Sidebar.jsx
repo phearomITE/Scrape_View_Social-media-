@@ -2,6 +2,7 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Radar,
+  CalendarDays,
   FileText,
   X,
   LogOut
@@ -13,6 +14,7 @@ const NAV_GROUPS = [
     label: 'Workspace',
     items: [
       { id: 'scraper', label: 'Link Extractor', icon: Radar },
+      { id: 'monthly', label: 'Monthly Tracker', icon: CalendarDays },
       { id: 'reports', label: 'Executive Reports', icon: FileText }
     ]
   }
