@@ -1158,7 +1158,7 @@ export async function triggerBrightDataBatch(rawUrls, { env = {}, brightData = {
   return { jobs, errors };
 }
 
-async function enrichCreatorDisplayName(record) {
+export async function enrichCreatorDisplayName(record) {
   if (!record || record.error) return record;
   // If Bright Data only returned a @handle for YouTube or TikTok, fetch official display name via oEmbed
   const needsEnrich =
@@ -1167,11 +1167,20 @@ async function enrichCreatorDisplayName(record) {
   if (!needsEnrich || !record.url) return record;
 
   try {
+    const cleanUrl = String(record.url).split('?')[0];
+    const targetUrl =
+      record.platform === 'tiktok' && cleanUrl.includes('/photo/')
+        ? cleanUrl.replace('/photo/', '/video/')
+        : cleanUrl;
     const endpoint =
       record.platform === 'youtube'
-        ? `https://www.youtube.com/oembed?url=${encodeURIComponent(record.url)}&format=json`
-        : `https://www.tiktok.com/oembed?url=${encodeURIComponent(record.url)}`;
-    const res = await safeFetch(endpoint, {}, 4000);
+        ? `https://www.youtube.com/oembed?url=${encodeURIComponent(targetUrl)}&format=json`
+        : `https://www.tiktok.com/oembed?url=${encodeURIComponent(targetUrl)}`;
+    const res = await safeFetch(
+      endpoint,
+      { headers: { 'User-Agent': BROWSER_UA, Accept: 'application/json' } },
+      5000
+    );
     if (res.ok) {
       const data = await res.json().catch(() => null);
       if (data?.author_name && String(data.author_name).trim()) {

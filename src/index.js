@@ -6,7 +6,8 @@
 import {
   scrapeUrl,
   triggerBrightDataBatch,
-  pollBrightDataSnapshot
+  pollBrightDataSnapshot,
+  enrichCreatorDisplayName
 } from './scraper.js';
 import {
   listPosts,
@@ -169,6 +170,31 @@ export default {
           q: searchParams.get('q') || '',
           sort: searchParams.get('sort') || 'newest'
         });
+
+        // Auto-heal any legacy YouTube/TikTok @handle rows via free edge oEmbed (0 Bright Data credits)
+        const toHeal = posts
+          .filter(
+            (p) =>
+              (p.platform === 'youtube' || p.platform === 'tiktok') &&
+              String(p.creator || '').trim().startsWith('@')
+          )
+          .slice(0, 12);
+        if (toHeal.length > 0) {
+          await Promise.all(
+            toHeal.map(async (p) => {
+              const before = p.creator;
+              await enrichCreatorDisplayName(p);
+              if (p.creator && p.creator !== before) {
+                await env.DB.prepare(
+                  'UPDATE tracked_posts SET creator = ? WHERE id = ? AND owner_email = ?'
+                )
+                  .bind(p.creator, p.id, ownerEmail)
+                  .run();
+              }
+            })
+          );
+        }
+
         return jsonResponse({ results: posts, count: posts.length, ownerEmail });
       }
 
