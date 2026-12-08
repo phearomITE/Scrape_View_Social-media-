@@ -18,6 +18,12 @@ import {
   getPostHistory,
   buildCsvExport
 } from './db.js';
+import {
+  requestEmailCode,
+  verifyEmailCode,
+  getSessionUser,
+  revokeSession
+} from './auth.js';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -106,6 +112,7 @@ export default {
           database: dbOk ? 'd1_connected' : 'missing_binding',
           totalPosts,
           brightDataConfigured: Boolean(env.BRIGHTDATA_API_KEY),
+          emailProvider: env.BREVO_API_KEY ? 'brevo' : env.RESEND_API_KEY ? 'resend' : 'instant',
           timestamp: new Date().toISOString()
         });
       }
@@ -113,6 +120,38 @@ export default {
       // Guard D1 binding for API routes
       if (pathname.startsWith('/api/') && !env.DB) {
         return jsonResponse({ error: 'D1 database binding (DB) is not configured.' }, 500);
+      }
+
+      // 2b. Email OTP Authentication Routes (Allow All Emails)
+      if (pathname === '/api/auth/request-code' && method === 'POST') {
+        const body = await request.json().catch(() => null);
+        const result = await requestEmailCode(env.DB, body?.email, env);
+        if (result.error) {
+          return jsonResponse({ error: result.error }, result.status || 400);
+        }
+        return jsonResponse(result);
+      }
+
+      if (pathname === '/api/auth/verify-code' && method === 'POST') {
+        const body = await request.json().catch(() => null);
+        const result = await verifyEmailCode(env.DB, body?.email, body?.code);
+        if (result.error) {
+          return jsonResponse({ error: result.error }, result.status || 400);
+        }
+        return jsonResponse(result);
+      }
+
+      if (pathname === '/api/auth/me' && method === 'GET') {
+        const user = await getSessionUser(env.DB, request);
+        if (!user) {
+          return jsonResponse({ authenticated: false, user: null }, 401);
+        }
+        return jsonResponse({ authenticated: true, user });
+      }
+
+      if (pathname === '/api/auth/logout' && method === 'POST') {
+        await revokeSession(env.DB, request);
+        return jsonResponse({ ok: true });
       }
 
       // 3. List or Clear Tracked Posts

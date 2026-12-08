@@ -2,10 +2,15 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Sidebar from './components/Sidebar.jsx';
 import Header from './components/Header.jsx';
+import AuthGate from './components/AuthGate.jsx';
 import KpiCards from './components/KpiCards.jsx';
+import ExecutiveBrief from './components/ExecutiveBrief.jsx';
 import ScrapeBar from './components/ScrapeBar.jsx';
 import ActiveJobsBanner from './components/ActiveJobsBanner.jsx';
 import AnalyticsCharts from './components/AnalyticsCharts.jsx';
+import CreatorLeaderboardPage from './components/CreatorLeaderboardPage.jsx';
+import ContentIntelligencePage from './components/ContentIntelligencePage.jsx';
+import ExecutiveReportPage from './components/ExecutiveReportPage.jsx';
 import PostsView from './components/PostsView.jsx';
 import EditMetricsModal from './components/EditMetricsModal.jsx';
 import HistoryDrawer from './components/HistoryDrawer.jsx';
@@ -14,6 +19,9 @@ import ToastStack from './components/ToastStack.jsx';
 import {
   fetchHealth,
   fetchPosts,
+  fetchCurrentUser,
+  getStoredAuthToken,
+  logoutSession,
   scrapeUrls,
   pollBrightDataJob,
   refreshAllPosts,
@@ -57,6 +65,9 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
+
+  const [authChecking, setAuthChecking] = useState(true);
+  const [user, setUser] = useState(null);
 
   const [health, setHealth] = useState(null);
   const [posts, setPosts] = useState([]);
@@ -136,6 +147,22 @@ export default function App() {
       setLoading(false);
     }
   }, [platform, search, sort, pushToast]);
+
+  useEffect(() => {
+    const token = getStoredAuthToken();
+    if (!token) {
+      setAuthChecking(false);
+      return;
+    }
+    fetchCurrentUser()
+      .then((res) => {
+        if (res?.authenticated && res?.user) {
+          setUser(res.user);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setAuthChecking(false));
+  }, []);
 
   useEffect(() => {
     fetchHealth().then(setHealth).catch(() => {});
@@ -344,7 +371,37 @@ export default function App() {
     }
   };
 
+  const handleLogout = async () => {
+    await logoutSession();
+    setUser(null);
+    pushToast('Signed out securely.', 'info');
+  };
+
   const isDark = theme === 'dark';
+
+  if (authChecking) {
+    return (
+      <div className="ambient-bg flex min-h-screen items-center justify-center bg-[#f4f7f5] text-slate-600 dark:bg-[#070c0a] dark:text-slate-300">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#008037] border-t-transparent" />
+          <div className="text-xs font-semibold">Verifying Chip Mong FoodBev session…</div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <AuthGate
+        theme={theme}
+        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+        onAuthenticated={(signedInUser) => {
+          setUser(signedInUser);
+          pushToast(`Welcome, ${signedInUser?.displayName || signedInUser?.email}!`, 'success');
+        }}
+      />
+    );
+  }
 
   const sharedPostsView = (
     <PostsView
@@ -375,6 +432,8 @@ export default function App() {
         onSelectTab={setActiveTab}
         health={health}
         posts={posts}
+        user={user}
+        onLogout={handleLogout}
         onExportCsv={handleExportCsv}
         onOpenCustomize={() => setCustomizeOpen(true)}
         mobileOpen={mobileMenuOpen}
@@ -407,6 +466,7 @@ export default function App() {
                 className="space-y-5"
               >
                 <KpiCards posts={posts} />
+                <ExecutiveBrief posts={posts} onNavigate={setActiveTab} />
                 <ScrapeBar
                   mode={scrapeMode}
                   onModeChange={setScrapeMode}
@@ -438,6 +498,32 @@ export default function App() {
               </motion.div>
             )}
 
+            {activeTab === 'creators' && (
+              <motion.div
+                key="creators"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.25 }}
+                className="space-y-5"
+              >
+                <CreatorLeaderboardPage posts={posts} isDark={isDark} />
+              </motion.div>
+            )}
+
+            {activeTab === 'intelligence' && (
+              <motion.div
+                key="intelligence"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.25 }}
+                className="space-y-5"
+              >
+                <ContentIntelligencePage posts={posts} isDark={isDark} />
+              </motion.div>
+            )}
+
             {activeTab === 'scraper' && (
               <motion.div
                 key="scraper"
@@ -461,6 +547,24 @@ export default function App() {
                 />
                 <ActiveJobsBanner jobs={activeJobs} />
                 {sharedPostsView}
+              </motion.div>
+            )}
+
+            {activeTab === 'reports' && (
+              <motion.div
+                key="reports"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.25 }}
+                className="space-y-5"
+              >
+                <ExecutiveReportPage
+                  posts={posts}
+                  user={user}
+                  onExportCsv={handleExportCsv}
+                  onNotify={pushToast}
+                />
               </motion.div>
             )}
           </AnimatePresence>

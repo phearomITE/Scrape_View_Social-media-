@@ -1,7 +1,23 @@
+export function getStoredAuthToken() {
+  if (typeof window === 'undefined') return '';
+  return localStorage.getItem('cmfb-auth-token') || '';
+}
+
+export function setStoredAuthToken(token) {
+  if (typeof window === 'undefined') return;
+  if (token) {
+    localStorage.setItem('cmfb-auth-token', token);
+  } else {
+    localStorage.removeItem('cmfb-auth-token');
+  }
+}
+
 async function requestJson(url, options = {}) {
+  const token = getStoredAuthToken();
   const res = await fetch(url, {
     headers: {
       'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.headers || {})
     },
     ...options
@@ -11,6 +27,34 @@ async function requestJson(url, options = {}) {
     throw new Error(data.message || data.error || `Request failed (${res.status})`);
   }
   return data;
+}
+
+export async function requestAuthCode(email) {
+  return requestJson('/api/auth/request-code', {
+    method: 'POST',
+    body: JSON.stringify({ email })
+  });
+}
+
+export async function verifyAuthCode(email, code) {
+  return requestJson('/api/auth/verify-code', {
+    method: 'POST',
+    body: JSON.stringify({ email, code })
+  });
+}
+
+export async function fetchCurrentUser() {
+  return requestJson('/api/auth/me');
+}
+
+export async function logoutSession() {
+  try {
+    await requestJson('/api/auth/logout', { method: 'POST' });
+  } catch {
+    // ignore network errors on logout
+  } finally {
+    setStoredAuthToken('');
+  }
 }
 
 export async function fetchHealth() {

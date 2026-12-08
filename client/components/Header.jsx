@@ -15,15 +15,27 @@ import brandLogo from '../assets/chipmong-foodbev-logo.jpg';
 const TAB_TITLES = {
   overview: {
     title: 'Executive Overview',
-    subtitle: 'Chip Mong FoodBev · Real-time TikTok, YouTube & Facebook campaign tracking'
+    subtitle: 'Chip Mong FoodBev · Real-time TikTok, YouTube & Facebook campaign intelligence'
   },
   analytics: {
     title: 'Brand Performance Analytics',
-    subtitle: 'Compare platform reach, engagement velocity, and top-performing creators'
+    subtitle: 'Channel reach, engagement composition, and reach-vs-efficiency quadrant matrix'
+  },
+  creators: {
+    title: 'Creator & KOL Ranking',
+    subtitle: 'Senior analyst creator scorecards, weighted ER %, and virality tiers'
+  },
+  intelligence: {
+    title: 'Content Intelligence & Benchmarks',
+    subtitle: 'Format efficiency, engagement quality ratios, and Khmer + English hashtag signals'
   },
   scraper: {
     title: 'Social Link Extractor',
     subtitle: 'Batch-extract public metrics from any link and store snapshots in Cloudflare D1'
+  },
+  reports: {
+    title: 'Executive Reports & Briefs',
+    subtitle: 'Board-ready PDF reports, share-of-voice tables, and strategic recommendations'
   }
 };
 
@@ -42,7 +54,7 @@ export default function Header({
   const meta = TAB_TITLES[activeTab] || TAB_TITLES.overview;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#070c0a]/85">
+    <header className="no-print sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#070c0a]/85">
       <div className="brand-ribbon h-[3px] w-full" />
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-3">
