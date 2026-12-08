@@ -597,10 +597,16 @@ export function parseFacebookHtml(html, url) {
   const fbDateMatch =
     html.match(/"creation_time"\s*:\s*(\d{9,13})/) ||
     html.match(/"publish_time"\s*:\s*(\d{9,13})/) ||
-    html.match(/"datePublished"\s*:\s*"([^"]+)"/i);
+    html.match(/"created_time"\s*:\s*"?([^",}]+)"?/i) ||
+    html.match(/"datePublished"\s*:\s*"([^"]+)"/i) ||
+    html.match(/"uploadDate"\s*:\s*"([^"]+)"/i) ||
+    html.match(/"dateCreated"\s*:\s*"([^"]+)"/i);
   const postedAt = fbDateMatch
     ? normalizePostedAt(fbDateMatch[1])
-    : normalizePostedAt(extractMetaContent(html, 'article:published_time'));
+    : normalizePostedAt(
+        extractMetaContent(html, 'article:published_time') ||
+          extractMetaContent(html, 'og:updated_time')
+      );
 
   return {
     contentType,
@@ -1315,6 +1321,82 @@ export async function enrichCreatorDisplayName(record) {
   return record;
 }
 
+export async function enrichPostDate(record) {
+  if (!record || record.error || record.postedAt || !record.url) return record;
+
+  const rawUrl = String(record.url).trim();
+  const headers = {
+    'User-Agent': BROWSER_UA,
+    'Accept-Language': 'en-US,en;q=0.9',
+    Accept: 'text/html,application/xhtml+xml'
+  };
+
+  if (record.platform === 'tiktok') {
+    const cleanUrl = rawUrl.split('?')[0];
+    try {
+      const res = await safeFetch(cleanUrl, { headers }, 5500);
+      if (res.ok) {
+        const html = await res.text();
+        const parsed = parseTikTokHtml(html, cleanUrl);
+        if (parsed.postedAt) {
+          record.postedAt = parsed.postedAt;
+          return record;
+        }
+      }
+    } catch {
+      // fall through to Snowflake ID decode
+    }
+    // Zero-network fallback: TikTok 64-bit Snowflake ID top 32 bits = Unix seconds
+    try {
+      const idMatch = cleanUrl.match(/\/(?:video|photo)\/(\d{17,20})/);
+      if (idMatch) {
+        const unixSec = Number(BigInt(idMatch[1]) >> 32n);
+        const iso = normalizePostedAt(unixSec);
+        if (iso) record.postedAt = iso;
+      }
+    } catch {
+      // ignore
+    }
+    return record;
+  }
+
+  if (record.platform === 'youtube') {
+    try {
+      const parsedYt = new URL(rawUrl);
+      const vid = extractYouTubeVideoId(parsedYt);
+      const fetchUrl = vid ? `https://www.youtube.com/watch?v=${vid}&hl=en` : rawUrl;
+      const res = await safeFetch(fetchUrl, { headers }, 5500);
+      if (res.ok) {
+        const html = await res.text();
+        const parsed = parseYouTubeHtml(html, rawUrl);
+        if (parsed.postedAt) {
+          record.postedAt = parsed.postedAt;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return record;
+  }
+
+  if (record.platform === 'facebook') {
+    try {
+      const res = await safeFetch(rawUrl, { headers }, 5500);
+      if (res.ok) {
+        const html = await res.text();
+        const parsed = parseFacebookHtml(html, rawUrl);
+        if (parsed.postedAt) {
+          record.postedAt = parsed.postedAt;
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return record;
+}
+
 export async function pollBrightDataSnapshot(
   snapshotId,
   { env = {}, brightData = {}, platform = 'tiktok' } = {}
@@ -1370,7 +1452,9 @@ export async function pollBrightDataSnapshot(
       if (normalized.error) {
         errors.push(normalized);
       } else {
-        records.push(await enrichCreatorDisplayName(normalized));
+        const enriched = await enrichCreatorDisplayName(normalized);
+        await enrichPostDate(enriched);
+        records.push(enriched);
       }
     }
 

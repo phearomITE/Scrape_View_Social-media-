@@ -8,7 +8,8 @@ import {
   scrapeUrl,
   triggerBrightDataBatch,
   pollBrightDataSnapshot,
-  enrichCreatorDisplayName
+  enrichCreatorDisplayName,
+  enrichPostDate
 } from './scraper.js';
 import {
   listPosts,
@@ -172,24 +173,37 @@ export default {
           sort: searchParams.get('sort') || 'newest'
         });
 
-        // Auto-heal any legacy YouTube/TikTok @handle rows via free edge oEmbed (0 Bright Data credits)
+        // Auto-heal any legacy YouTube/TikTok @handle rows or missing Date Post via free edge fetch (0 Bright Data credits)
         const toHeal = posts
           .filter(
             (p) =>
-              (p.platform === 'youtube' || p.platform === 'tiktok') &&
-              String(p.creator || '').trim().startsWith('@')
+              ((p.platform === 'youtube' || p.platform === 'tiktok') &&
+                String(p.creator || '').trim().startsWith('@')) ||
+              !String(p.postedAt || '').trim()
           )
-          .slice(0, 12);
+          .slice(0, 15);
         if (toHeal.length > 0) {
           await Promise.all(
             toHeal.map(async (p) => {
-              const before = p.creator;
-              await enrichCreatorDisplayName(p);
-              if (p.creator && p.creator !== before) {
+              const beforeCreator = p.creator;
+              const beforeDate = p.postedAt || '';
+              if (
+                (p.platform === 'youtube' || p.platform === 'tiktok') &&
+                String(p.creator || '').trim().startsWith('@')
+              ) {
+                await enrichCreatorDisplayName(p);
+              }
+              if (!String(p.postedAt || '').trim()) {
+                await enrichPostDate(p);
+              }
+              if (
+                (p.creator && p.creator !== beforeCreator) ||
+                (p.postedAt && p.postedAt !== beforeDate)
+              ) {
                 await env.DB.prepare(
-                  'UPDATE tracked_posts SET creator = ? WHERE id = ? AND owner_email = ?'
+                  'UPDATE tracked_posts SET creator = ?, posted_at = ? WHERE id = ? AND owner_email = ?'
                 )
-                  .bind(p.creator, p.id, ownerEmail)
+                  .bind(p.creator, p.postedAt || '', p.id, ownerEmail)
                   .run();
               }
             })
