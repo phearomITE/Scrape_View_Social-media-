@@ -1182,7 +1182,7 @@ export async function enrichCreatorDisplayName(record) {
   } else if (record.platform === 'youtube') {
     try {
       const parsedYt = new URL(cleanUrl);
-      const vid = extractYouTubeId(parsedYt);
+      const vid = extractYouTubeVideoId(parsedYt);
       if (vid) {
         cleanUrl = cleanUrl.toLowerCase().includes('/shorts/')
           ? `https://www.youtube.com/shorts/${vid}`
