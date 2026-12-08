@@ -336,9 +336,18 @@ export async function verifyEmailCode(db, rawEmail, rawCode, env = {}) {
 
 export async function getSessionUser(db, request) {
   const authHeader = request.headers.get('Authorization') || '';
-  const match = authHeader.match(/^Bearer\s+([a-f0-9]{32,128})$/i);
-  if (!match) return null;
-  const token = match[1];
+  const headerMatch = authHeader.match(/^Bearer\s+([a-f0-9]{32,128})$/i);
+  let token = headerMatch ? headerMatch[1] : '';
+  if (!token) {
+    try {
+      const url = new URL(request.url);
+      const qToken = url.searchParams.get('token') || '';
+      if (/^[a-f0-9]{32,128}$/i.test(qToken)) token = qToken;
+    } catch {
+      // ignore
+    }
+  }
+  if (!token) return null;
 
   await ensureAuthTables(db);
   const session = await db

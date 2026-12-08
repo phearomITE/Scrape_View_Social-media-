@@ -62,7 +62,7 @@ export default function App() {
     }
   });
 
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState('scraper');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
 
@@ -139,6 +139,11 @@ export default function App() {
   }, [brightDataConfig]);
 
   const loadPosts = useCallback(async () => {
+    if (!user?.email) {
+      setPosts([]);
+      setLoading(false);
+      return;
+    }
     try {
       const data = await fetchPosts({ platform, q: search, sort });
       setPosts(data.results || []);
@@ -147,7 +152,7 @@ export default function App() {
     } finally {
       setLoading(false);
     }
-  }, [platform, search, sort, pushToast]);
+  }, [user?.email, platform, search, sort, pushToast]);
 
   useEffect(() => {
     const token = getStoredAuthToken();
@@ -431,6 +436,8 @@ export default function App() {
   const handleLogout = async () => {
     await logoutSession();
     setUser(null);
+    setPosts([]);
+    setActiveJobs([]);
     pushToast('Signed out securely.', 'info');
   };
 
@@ -453,6 +460,9 @@ export default function App() {
         theme={theme}
         onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
         onAuthenticated={(signedInUser, meta = {}) => {
+          setPosts([]);
+          setLoading(true);
+          setActiveTab('scraper');
           setUser(signedInUser);
           pushToast(
             meta.signInAlertSent
@@ -498,7 +508,6 @@ export default function App() {
         posts={posts}
         user={user}
         onLogout={handleLogout}
-        onOpenCustomize={() => setCustomizeOpen(true)}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />

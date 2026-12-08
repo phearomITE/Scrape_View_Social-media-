@@ -154,24 +154,33 @@ export default {
         return jsonResponse({ ok: true });
       }
 
-      // 3. List or Clear Tracked Posts
+      // Require authenticated user for all data & scraper endpoints (strict per-user isolation)
+      const sessionUser = await getSessionUser(env.DB, request);
+      if (!sessionUser) {
+        return jsonResponse({ error: 'Authentication required. Please sign in with your email.' }, 401);
+      }
+      const ownerEmail = sessionUser.email;
+
+      // 3. List or Clear Tracked Posts (scoped to signed-in email)
       if (pathname === '/api/posts' && method === 'GET') {
         const posts = await listPosts(env.DB, {
+          ownerEmail,
           platform: searchParams.get('platform') || 'all',
           q: searchParams.get('q') || '',
           sort: searchParams.get('sort') || 'newest'
         });
-        return jsonResponse({ results: posts, count: posts.length });
+        return jsonResponse({ results: posts, count: posts.length, ownerEmail });
       }
 
       if (pathname === '/api/posts' && method === 'DELETE') {
-        const deletedCount = await deleteAllPosts(env.DB);
+        const deletedCount = await deleteAllPosts(env.DB, ownerEmail);
         return jsonResponse({ cleared: true, deletedCount });
       }
 
-      // 4. Export CSV directly from D1
+      // 4. Export CSV directly from D1 (scoped to signed-in email)
       if (pathname === '/api/export/csv' && method === 'GET') {
         const posts = await listPosts(env.DB, {
+          ownerEmail,
           platform: searchParams.get('platform') || 'all',
           q: searchParams.get('q') || '',
           sort: searchParams.get('sort') || 'newest'
@@ -220,7 +229,7 @@ export default {
             errors.push(scraped);
             continue;
           }
-          const saved = await upsertPost(env.DB, scraped);
+          const saved = await upsertPost(env.DB, scraped, ownerEmail);
           results.push(saved);
         }
 
@@ -251,7 +260,7 @@ export default {
 
         const saved = [];
         for (const rec of polled.records || []) {
-          saved.push(await upsertPost(env.DB, rec));
+          saved.push(await upsertPost(env.DB, rec, ownerEmail));
         }
 
         // If Bright Data returned 0 records for any URLs, fall back cleanly to Live Edge extraction
@@ -259,7 +268,7 @@ export default {
           for (const fallbackUrl of urls.slice(0, 5)) {
             const liveScraped = await scrapeUrl(fallbackUrl, { env, provider: 'live' });
             if (!liveScraped.error) {
-              saved.push(await upsertPost(env.DB, liveScraped));
+              saved.push(await upsertPost(env.DB, liveScraped, ownerEmail));
             }
           }
         }
@@ -274,17 +283,21 @@ export default {
         });
       }
 
-      // 6. Refresh All Tracked Posts
+      // 6. Refresh All Tracked Posts (scoped to signed-in email)
       if (pathname === '/api/posts/refresh-all' && method === 'POST') {
         const body = await request.json().catch(() => ({}));
         const provider = body?.provider === 'brightdata' ? 'brightdata' : 'live';
         const brightData = body?.brightData || {};
-        const posts = await listPosts(env.DB, { sort: 'newest' });
+        const posts = await listPosts(env.DB, { ownerEmail, sort: 'newest' });
         const targets = posts.slice(0, 10);
         const updated = [];
 
         for (const post of targets) {
-          const refreshed = await refreshOnePost(env.DB, post, env, { provider, brightData });
+          const refreshed = await refreshOnePost(env.DB, post, env, {
+            provider,
+            brightData,
+            ownerEmail
+          });
           if (refreshed) updated.push(refreshed);
         }
 
@@ -298,36 +311,40 @@ export default {
         const subAction = postMatch[2];
 
         if (subAction === 'refresh' && method === 'POST') {
-          const post = await getPostById(env.DB, postId);
+          const post = await getPostById(env.DB, postId, ownerEmail);
           if (!post) return jsonResponse({ error: 'Post not found.' }, 404);
           const body = await request.json().catch(() => ({}));
           const provider = body?.provider === 'brightdata' ? 'brightdata' : 'live';
           const brightData = body?.brightData || {};
-          const saved = await refreshOnePost(env.DB, post, env, { provider, brightData });
+          const saved = await refreshOnePost(env.DB, post, env, {
+            provider,
+            brightData,
+            ownerEmail
+          });
           return jsonResponse({ result: saved });
         }
 
         if (subAction === 'history' && method === 'GET') {
-          const history = await getPostHistory(env.DB, postId);
+          const history = await getPostHistory(env.DB, postId, ownerEmail);
           return jsonResponse({ postId, history });
         }
 
         if (!subAction && method === 'PATCH') {
           const body = await request.json().catch(() => null);
           if (!body) return jsonResponse({ error: 'Invalid JSON body.' }, 400);
-          const saved = await updatePostManual(env.DB, postId, body);
+          const saved = await updatePostManual(env.DB, postId, body, ownerEmail);
           if (!saved) return jsonResponse({ error: 'Post not found.' }, 404);
           return jsonResponse({ result: saved });
         }
 
         if (!subAction && method === 'DELETE') {
-          const deleted = await deletePost(env.DB, postId);
+          const deleted = await deletePost(env.DB, postId, ownerEmail);
           if (!deleted) return jsonResponse({ error: 'Post not found.' }, 404);
           return jsonResponse({ deleted: true, id: postId });
         }
 
         if (!subAction && method === 'GET') {
-          const post = await getPostById(env.DB, postId);
+          const post = await getPostById(env.DB, postId, ownerEmail);
           if (!post) return jsonResponse({ error: 'Post not found.' }, 404);
           return jsonResponse({ result: post });
         }
@@ -346,7 +363,12 @@ export default {
   }
 };
 
-async function refreshOnePost(db, post, env, { provider = 'live', brightData = {} } = {}) {
+async function refreshOnePost(
+  db,
+  post,
+  env,
+  { provider = 'live', brightData = {}, ownerEmail = '' } = {}
+) {
   const scraped = await scrapeUrl(post.url, { env, provider, brightData });
   if (scraped.error) {
     return post;
@@ -362,5 +384,5 @@ async function refreshOnePost(db, post, env, { provider = 'live', brightData = {
     shares: scraped.shares > 0 ? scraped.shares : post.shares,
     saves: scraped.saves > 0 ? scraped.saves : post.saves
   };
-  return upsertPost(db, merged);
+  return upsertPost(db, merged, ownerEmail || post.ownerEmail || '');
 }

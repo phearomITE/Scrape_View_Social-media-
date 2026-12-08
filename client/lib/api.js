@@ -147,6 +147,8 @@ export function getCsvExportUrl({ platform = 'all', q = '', sort = 'newest' } = 
   if (platform && platform !== 'all') params.set('platform', platform);
   if (q.trim()) params.set('q', q.trim());
   if (sort) params.set('sort', sort);
+  const token = getStoredAuthToken();
+  if (token) params.set('token', token);
   const qs = params.toString();
   return `/api/export/csv${qs ? `?${qs}` : ''}`;
 }

@@ -1,30 +1,16 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  LayoutDashboard,
-  BarChart3,
-  Users,
-  Sparkles,
   Radar,
   FileText,
   X,
-  SlidersHorizontal,
   LogOut
 } from 'lucide-react';
 import brandLogo from '../assets/chipmong-foodbev-logo.jpg';
 
 const NAV_GROUPS = [
   {
-    label: 'Intelligence Suite',
-    items: [
-      { id: 'overview', label: 'Executive Overview', icon: LayoutDashboard },
-      { id: 'analytics', label: 'Brand Analytics', icon: BarChart3 },
-      { id: 'creators', label: 'Creator & KOL Ranking', icon: Users },
-      { id: 'intelligence', label: 'Content Intelligence', icon: Sparkles }
-    ]
-  },
-  {
-    label: 'Operations & Reports',
+    label: 'Workspace',
     items: [
       { id: 'scraper', label: 'Link Extractor', icon: Radar },
       { id: 'reports', label: 'Executive Reports', icon: FileText }
@@ -38,7 +24,6 @@ function SidebarContent({
   posts,
   user,
   onLogout,
-  onOpenCustomize,
   onCloseMobile
 }) {
   const totalPosts = posts.length;
@@ -122,7 +107,7 @@ function SidebarContent({
                     )}
                     <Icon className={`relative z-10 h-4 w-4 ${active ? 'accent-text' : ''}`} />
                     <span className="relative z-10 truncate">{item.label}</span>
-                    {item.id === 'overview' && (
+                    {item.id === 'scraper' && (
                       <span className="relative z-10 ml-auto rounded-full bg-emerald-600/10 px-2 py-0.5 font-mono-num text-[11px] font-bold text-[#008037] dark:bg-emerald-500/20 dark:text-emerald-300">
                         {totalPosts}
                       </span>
@@ -132,28 +117,12 @@ function SidebarContent({
               })}
             </div>
           ))}
-
-          <div>
-            <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
-              Studio Settings
-            </div>
-            <button
-              onClick={() => {
-                onOpenCustomize();
-                if (onCloseMobile) onCloseMobile();
-              }}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-semibold text-slate-600 transition-colors hover:bg-white hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
-            >
-              <SlidersHorizontal className="h-4 w-4 accent-text" />
-              <span>Customize &amp; API</span>
-            </button>
-          </div>
         </div>
 
         {/* Channel Mix Mini-Card */}
         <div className="mt-4 rounded-2xl border border-slate-200/80 bg-white/80 p-3 dark:border-white/[0.08] dark:bg-white/[0.03]">
           <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 dark:text-slate-200">
-            <span>Channel Mix</span>
+            <span>My Channel Mix</span>
             <span className="font-mono-num text-slate-400">{totalPosts} total</span>
           </div>
           <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
@@ -221,7 +190,6 @@ export default function Sidebar({
   posts,
   user,
   onLogout,
-  onOpenCustomize,
   mobileOpen,
   onCloseMobile
 }) {
@@ -235,7 +203,6 @@ export default function Sidebar({
             posts={posts}
             user={user}
             onLogout={onLogout}
-            onOpenCustomize={onOpenCustomize}
           />
         </div>
       </aside>
@@ -263,7 +230,6 @@ export default function Sidebar({
                 posts={posts}
                 user={user}
                 onLogout={onLogout}
-                onOpenCustomize={onOpenCustomize}
                 onCloseMobile={onCloseMobile}
               />
             </motion.aside>
