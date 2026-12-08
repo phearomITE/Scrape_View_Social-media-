@@ -11,6 +11,7 @@ import {
   resolveBrightDataDatasetId
 } from '../src/scraper.js';
 import { buildCsvExport } from '../src/db.js';
+import { isValidEmail, deriveDisplayName, generateSixDigitCode } from '../src/auth.js';
 
 test('classifyUrl detects all TikTok, Facebook, and YouTube link formats', () => {
   // TikTok variants
@@ -205,4 +206,71 @@ test('normalizeBrightDataRecord normalizes TikTok, Facebook Reel, and YouTube pa
     classifyUrl('https://www.facebook.com/cambodiabeer/posts/123456')
   );
   assert.equal(fbReactions.likes, 922);
+
+  // Verify Facebook count_reactions_type array with reaction_count field (Cambodia Beer 967 case)
+  const fbCountReactions = normalizeBrightDataRecord(
+    {
+      user_username_raw: 'Cambodia Beer',
+      content: 'Wedding campaign #CAMBODIABEER',
+      likes: 859,
+      count_reactions_type: [
+        { type: 'Like', reaction_count: 859 },
+        { type: 'Love', reaction_count: 95 },
+        { type: 'Care', reaction_count: 10 },
+        { type: 'Haha', reaction_count: 2 },
+        { type: 'Angry', reaction_count: 1 }
+      ],
+      num_comments: 6,
+      num_shares: 40,
+      post_image: 'https://scontent.xx.fbcdn.net/photo.jpg'
+    },
+    classifyUrl('https://www.facebook.com/cambodiabeer/posts/pfbid0xyz123456')
+  );
+  assert.equal(fbCountReactions.likes, 967);
+  assert.equal(fbCountReactions.contentType, 'Photo Post');
+  assert.equal(fbCountReactions.views, 0);
+  assert.equal(fbCountReactions.engagementRate, 0);
+
+  // Verify Facebook text-only Post (no video, no photo)
+  const fbTextPost = normalizeBrightDataRecord(
+    {
+      user_username_raw: 'Cha Nun',
+      content: 'Looking for sports and IT fans',
+      likes: 153,
+      num_comments: 46,
+      num_shares: 10
+    },
+    classifyUrl('https://www.facebook.com/chanun/posts/pfbid0abc123456')
+  );
+  assert.equal(fbTextPost.contentType, 'Post');
+  assert.equal(fbTextPost.likes, 153);
+
+  // Verify YouTube Shorts & standard video
+  const ytShort = normalizeBrightDataRecord(
+    {
+      youtuber: '@chipmong',
+      title: 'Refreshment Short',
+      views: 25000,
+      likes: 1200,
+      num_comments: 50
+    },
+    classifyUrl('https://www.youtube.com/shorts/abcDEF12345')
+  );
+  assert.equal(ytShort.contentType, 'Short');
+  assert.equal(ytShort.views, 25000);
+  assert.equal(ytShort.likes, 1200);
+  assert.equal(ytShort.comments, 50);
+  assert.equal(ytShort.engagementRate, 5);
+});
+
+test('auth helpers validate all email domains and generate 6-digit OTPs', () => {
+  assert.equal(isValidEmail('analyst@gmail.com'), true);
+  assert.equal(isValidEmail('user.name@chipmong.com.kh'), true);
+  assert.equal(isValidEmail('team@outlook.com'), true);
+  assert.equal(isValidEmail('not-an-email'), false);
+  assert.equal(isValidEmail('missing@tld'), false);
+
+  assert.equal(deriveDisplayName('phearom.khra@chipmong.com'), 'Phearom Khra');
+  const code = generateSixDigitCode();
+  assert.match(code, /^\d{6}$/);
 });

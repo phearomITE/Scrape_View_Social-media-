@@ -290,8 +290,17 @@ export default function App() {
   };
 
   const handleRefreshAll = async () => {
+    if (!posts.length) {
+      pushToast('No tracked posts to refresh yet.', 'info');
+      return;
+    }
     setIsRefreshingAll(true);
     try {
+      if (scrapeMode === 'brightdata') {
+        const urls = posts.slice(0, 15).map((p) => p.url).filter(Boolean);
+        await handleScrape(urls);
+        return;
+      }
       const res = await refreshAllPosts({
         mode: scrapeMode,
         brightData: brightDataConfig
@@ -308,6 +317,10 @@ export default function App() {
   const handleRefreshSingle = async (post) => {
     setRefreshingId(post.id);
     try {
+      if (scrapeMode === 'brightdata') {
+        await handleScrape([post.url]);
+        return;
+      }
       await refreshSinglePost(post.id, {
         mode: scrapeMode,
         brightData: brightDataConfig
