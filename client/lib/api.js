@@ -92,10 +92,16 @@ export async function scrapeUrls({
   });
 }
 
-export async function pollBrightDataJob({ snapshotId, platform, urls = [], brightData = {} }) {
+export async function pollBrightDataJob({
+  snapshotId,
+  platform,
+  urls = [],
+  startedAt = 0,
+  brightData = {}
+}) {
   return requestJson('/api/brightdata/poll', {
     method: 'POST',
-    body: JSON.stringify({ snapshotId, platform, urls, brightData })
+    body: JSON.stringify({ snapshotId, platform, urls, startedAt, brightData })
   });
 }
 

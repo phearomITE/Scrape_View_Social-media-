@@ -40,6 +40,7 @@ export function mapRowToPost(row) {
         ? Number(row.engagement_rate)
         : calculateEngagementRate({ views, likes, comments, shares }),
     lastDeltaViews: Number(row.last_delta_views || 0),
+    scrapeDurationMs: Number(row.scrape_duration_ms || 0),
     scrapeSource: row.scrape_source || 'live',
     scrapeNote: row.scrape_note || '',
     scrapedAt: row.scraped_at
@@ -111,6 +112,7 @@ export async function upsertPost(db, item, ownerEmail = '') {
   const deltaViews = existing ? Math.max(0, (Number(item.views) || 0) - prevViews) : 0;
   const er = calculateEngagementRate(item);
   const nowIso = item.scrapedAt || new Date().toISOString();
+  const durationMs = Math.max(0, Math.round(Number(item.scrapeDurationMs || 0)));
 
   if (existing) {
     await db
@@ -118,8 +120,8 @@ export async function upsertPost(db, item, ownerEmail = '') {
         `UPDATE tracked_posts
          SET platform = ?, content_type = ?, creator = ?, url = ?, caption = ?,
              views = ?, likes = ?, comments = ?, shares = ?, saves = ?,
-             engagement_rate = ?, last_delta_views = ?, scrape_source = ?, scrape_note = ?,
-             scraped_at = ?, updated_at = ?
+             engagement_rate = ?, last_delta_views = ?, scrape_duration_ms = ?,
+             scrape_source = ?, scrape_note = ?, scraped_at = ?, updated_at = ?
          WHERE id = ? AND owner_email = ?`
       )
       .bind(
@@ -135,6 +137,7 @@ export async function upsertPost(db, item, ownerEmail = '') {
         Number(item.saves || 0),
         er,
         deltaViews,
+        durationMs,
         item.scrapeSource || 'live',
         item.scrapeNote || '',
         nowIso,
@@ -149,8 +152,9 @@ export async function upsertPost(db, item, ownerEmail = '') {
         `INSERT INTO tracked_posts (
           id, owner_email, platform, content_type, creator, url, caption,
           views, likes, comments, shares, saves,
-          engagement_rate, last_delta_views, scrape_source, scrape_note, scraped_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          engagement_rate, last_delta_views, scrape_duration_ms,
+          scrape_source, scrape_note, scraped_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         postId,
@@ -167,6 +171,7 @@ export async function upsertPost(db, item, ownerEmail = '') {
         Number(item.saves || 0),
         er,
         0,
+        durationMs,
         item.scrapeSource || 'live',
         item.scrapeNote || '',
         nowIso

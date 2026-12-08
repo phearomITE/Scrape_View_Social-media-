@@ -203,6 +203,7 @@ export default function App() {
                 snapshotId: job.snapshotId,
                 platform: job.platform,
                 urls: job.urls || [],
+                startedAt: job.startedAt,
                 brightData: brightDataConfig
               });
               if (polled.status === 'running') continue;

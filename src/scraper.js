@@ -776,19 +776,42 @@ export function normalizeBrightDataRecord(raw, classified) {
   const views = parseCompactNumber(
     rec.video_view_count ?? rec.play_count ?? rec.views ?? rec.video_plays ?? rec.num_views ?? 0
   );
-  // Compute total Facebook Reactions (All reactions: Like + Love + Care + Haha + Wow + Sad + Angry)
-  let reactionsFromTypes = 0;
-  if (Array.isArray(rec.num_likes_type)) {
-    for (const entry of rec.num_likes_type) {
-      if (entry && typeof entry === 'object') {
-        reactionsFromTypes += parseCompactNumber(entry.num ?? entry.count ?? entry.value ?? 0);
+  // Compute total Facebook Reactions (All reactions: Like + Love + Care + Haha + Wow + Sad + Angry + ...)
+  const sumReactionCollection = (col) => {
+    if (!col) return 0;
+    if (Array.isArray(col)) {
+      let sum = 0;
+      for (const entry of col) {
+        if (entry && typeof entry === 'object') {
+          sum += parseCompactNumber(
+            entry.reaction_count ?? entry.num ?? entry.count ?? entry.value ?? 0
+          );
+        } else {
+          sum += parseCompactNumber(entry);
+        }
       }
+      return sum;
     }
-  } else if (rec.num_likes_type && typeof rec.num_likes_type === 'object') {
-    for (const val of Object.values(rec.num_likes_type)) {
-      reactionsFromTypes += parseCompactNumber(val);
+    if (typeof col === 'object') {
+      if ('reaction_count' in col || 'num' in col || 'count' in col || 'value' in col) {
+        return parseCompactNumber(col.reaction_count ?? col.num ?? col.count ?? col.value ?? 0);
+      }
+      let sum = 0;
+      for (const val of Object.values(col)) {
+        sum += parseCompactNumber(val);
+      }
+      return sum;
     }
-  }
+    return parseCompactNumber(col);
+  };
+
+  const reactionsFromBreakdown = Math.max(
+    sumReactionCollection(rec.count_reactions_type),
+    sumReactionCollection(rec.num_likes_type),
+    sumReactionCollection(rec.reactions_by_type),
+    sumReactionCollection(rec.top_reactions),
+    sumReactionCollection(rec.reactions_breakdown)
+  );
   const directReactions = Math.max(
     parseCompactNumber(rec.reaction_count ?? 0),
     parseCompactNumber(rec.reactions_count ?? 0),
@@ -797,7 +820,7 @@ export function normalizeBrightDataRecord(raw, classified) {
     parseCompactNumber(rec.num_likes ?? 0),
     parseCompactNumber(rec.likes ?? 0)
   );
-  const likes = Math.max(reactionsFromTypes, directReactions);
+  const likes = Math.max(reactionsFromBreakdown, directReactions);
   const comments = parseCompactNumber(rec.num_comments ?? rec.comment_count ?? rec.comments ?? 0);
   const shares = parseCompactNumber(rec.num_shares ?? rec.share_count ?? rec.shares ?? 0);
   const saves = parseCompactNumber(rec.saves ?? rec.num_saves ?? 0);

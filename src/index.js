@@ -224,11 +224,13 @@ export default {
         const errors = [];
 
         for (const rawUrl of batch) {
+          const t0 = Date.now();
           const scraped = await scrapeUrl(rawUrl, { env, provider, brightData });
           if (scraped.error) {
             errors.push(scraped);
             continue;
           }
+          scraped.scrapeDurationMs = Date.now() - t0;
           const saved = await upsertPost(env.DB, scraped, ownerEmail);
           results.push(saved);
         }
@@ -248,6 +250,7 @@ export default {
         const snapshotId = String(body?.snapshotId || '').trim();
         const platform = String(body?.platform || 'tiktok');
         const urls = Array.isArray(body?.urls) ? body.urls : [];
+        const startedAt = Number(body?.startedAt || 0);
         const brightData = body?.brightData || {};
         if (!snapshotId) {
           return jsonResponse({ error: 'Missing snapshotId.' }, 400);
@@ -258,16 +261,20 @@ export default {
           return jsonResponse(polled);
         }
 
+        const elapsedMs = startedAt > 0 ? Math.max(0, Date.now() - startedAt) : 0;
         const saved = [];
         for (const rec of polled.records || []) {
+          rec.scrapeDurationMs = elapsedMs;
           saved.push(await upsertPost(env.DB, rec, ownerEmail));
         }
 
         // If Bright Data returned 0 records for any URLs, fall back cleanly to Live Edge extraction
         if (saved.length === 0 && urls.length > 0) {
           for (const fallbackUrl of urls.slice(0, 5)) {
+            const t0 = Date.now();
             const liveScraped = await scrapeUrl(fallbackUrl, { env, provider: 'live' });
             if (!liveScraped.error) {
+              liveScraped.scrapeDurationMs = startedAt > 0 ? Math.max(0, Date.now() - startedAt) : Date.now() - t0;
               saved.push(await upsertPost(env.DB, liveScraped, ownerEmail));
             }
           }
@@ -369,6 +376,7 @@ async function refreshOnePost(
   env,
   { provider = 'live', brightData = {}, ownerEmail = '' } = {}
 ) {
+  const t0 = Date.now();
   const scraped = await scrapeUrl(post.url, { env, provider, brightData });
   if (scraped.error) {
     return post;
@@ -378,6 +386,7 @@ async function refreshOnePost(
   const merged = {
     ...scraped,
     id: post.id,
+    scrapeDurationMs: Date.now() - t0,
     views: scraped.views > 0 ? scraped.views : post.views,
     likes: scraped.likes > 0 ? scraped.likes : post.likes,
     comments: scraped.comments > 0 ? scraped.comments : post.comments,

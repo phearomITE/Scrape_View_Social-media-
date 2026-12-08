@@ -22,7 +22,7 @@ import {
 import {
   formatCompact,
   formatRelativeTime,
-  formatScrapeDateTime,
+  formatDurationSec,
   getPlatformMeta,
   SOURCE_META
 } from '../lib/format.js';
@@ -459,19 +459,9 @@ export default function PostsView({
                       </td>
 
                       <td className={`px-3 ${cellPad} whitespace-nowrap font-mono-num`}>
-                        {(() => {
-                          const ts = formatScrapeDateTime(post.scrapedAt);
-                          return (
-                            <div className="flex flex-col">
-                              <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
-                                {ts.time || '—'}
-                              </span>
-                              <span className="text-[10px] text-slate-400 dark:text-slate-500">
-                                {ts.date}
-                              </span>
-                            </div>
-                          );
-                        })()}
+                        <span className="inline-flex items-center rounded-md border border-slate-200/80 bg-slate-50 px-2 py-0.5 text-[11px] font-bold text-slate-700 dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-200">
+                          {formatDurationSec(post.scrapeDurationMs)}
+                        </span>
                       </td>
 
                       <td className={`px-4 ${cellPad}`}>
@@ -627,16 +617,15 @@ export default function PostsView({
                   </div>
 
                   <div className="mt-4 flex items-center justify-between border-t border-slate-200/70 pt-3 dark:border-white/[0.06]">
-                    <div className="flex flex-col">
-                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-300">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] text-slate-400">
                         {formatRelativeTime(post.scrapedAt)}
                       </span>
-                      <span className="font-mono-num text-[10px] text-slate-400">
-                        {(() => {
-                          const ts = formatScrapeDateTime(post.scrapedAt);
-                          return ts.time ? `${ts.date} · ${ts.time}` : ts.date;
-                        })()}
-                      </span>
+                      {post.scrapeDurationMs > 0 && (
+                        <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                          {formatDurationSec(post.scrapeDurationMs)}
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center gap-1">
                       <button
