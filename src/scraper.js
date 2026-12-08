@@ -640,26 +640,39 @@ async function scrapeFacebook(classified) {
 export const BRIGHTDATA_DEFAULTS = {
   tiktok: 'gd_lu702nij2f790tmv9h',
   facebook_post: 'gd_lyclm1571iy3mv57zw',
-  facebook_reel: 'gd_lyclm3ey2q6rww027t',
+  facebook_reel: 'gd_lyclm1571iy3mv57zw',
+  facebook_profile_reels: 'gd_lyclm3ey2q6rww027t',
   youtube: 'gd_lk56epmy2i5g7lzu0k'
 };
 
 export function resolveBrightDataDatasetId(classified, overrides = {}) {
-  const { platform, url } = classified;
+  const { platform, url, parsed } = classified;
   if (platform === 'tiktok') {
     return overrides.tiktok || BRIGHTDATA_DEFAULTS.tiktok;
   }
   if (platform === 'youtube') {
     return overrides.youtube || BRIGHTDATA_DEFAULTS.youtube;
   }
+
+  // On Bright Data:
+  // - gd_lyclm1571iy3mv57zw accepts ALL individual Facebook URLs (posts, videos, reels, watch, share)
+  // - gd_lyclm3ey2q6rww027t ONLY accepts Facebook Profile/Page URLs (e.g. facebook.com/PageName)
   const lower = url.toLowerCase();
-  const isReel =
-    lower.includes('/reel/') ||
-    lower.includes('/reels/') ||
-    lower.includes('/share/r/') ||
+  const pathParts = (parsed?.pathname || '').split('/').filter(Boolean);
+  const isIndividualContent =
+    lower.includes('/reel') ||
+    lower.includes('/videos') ||
+    lower.includes('/video.php') ||
+    lower.includes('/posts') ||
+    lower.includes('/watch') ||
+    lower.includes('/share/') ||
+    lower.includes('/permalink') ||
+    lower.includes('/story.php') ||
+    lower.includes('/photo') ||
     lower.includes('fb.watch');
-  if (isReel) {
-    return overrides.facebook_reel || BRIGHTDATA_DEFAULTS.facebook_reel;
+
+  if (!isIndividualContent && pathParts.length === 1) {
+    return overrides.facebook_reel || BRIGHTDATA_DEFAULTS.facebook_profile_reels;
   }
   return overrides.facebook_post || BRIGHTDATA_DEFAULTS.facebook_post;
 }

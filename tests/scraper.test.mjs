@@ -169,7 +169,9 @@ test('normalizeBrightDataRecord normalizes TikTok, Facebook Reel, and YouTube pa
   assert.equal(tt.engagementRate, 8.6);
 
   const fbClass = classifyUrl('https://www.facebook.com/reel/1092837465192837');
-  assert.equal(resolveBrightDataDatasetId(fbClass), 'gd_lyclm3ey2q6rww027t');
+  assert.equal(resolveBrightDataDatasetId(fbClass), 'gd_lyclm1571iy3mv57zw');
+  const fbProfileClass = classifyUrl('https://www.facebook.com/ChipMongFoodBev');
+  assert.equal(resolveBrightDataDatasetId(fbProfileClass), 'gd_lyclm3ey2q6rww027t');
   const fb = normalizeBrightDataRecord(
     {
       page_name: 'Khmer Street Eats',

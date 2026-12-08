@@ -276,10 +276,10 @@ export default function CustomizeDrawer({
 
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   {[
-                    { key: 'tiktok', label: 'TikTok Dataset', placeholder: 'gd_lu702nij2f790tmv9h' },
-                    { key: 'facebook_reel', label: 'FB Reels Dataset', placeholder: 'gd_lyclm3ey2q6rww027t' },
-                    { key: 'facebook_post', label: 'FB Posts Dataset', placeholder: 'gd_lyclm1571iy3mv57zw' },
-                    { key: 'youtube', label: 'YouTube Dataset', placeholder: 'gd_lk56epmy2i5g7lzu0k' }
+                    { key: 'tiktok', label: 'TikTok Posts', placeholder: 'gd_lu702nij2f790tmv9h' },
+                    { key: 'facebook_post', label: 'FB Posts/Reels/Videos', placeholder: 'gd_lyclm1571iy3mv57zw' },
+                    { key: 'facebook_reel', label: 'FB Profile Reels', placeholder: 'gd_lyclm3ey2q6rww027t' },
+                    { key: 'youtube', label: 'YouTube Videos', placeholder: 'gd_lk56epmy2i5g7lzu0k' }
                   ].map((ds) => (
                     <label key={ds.key} className="block">
                       <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">

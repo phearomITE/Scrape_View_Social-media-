@@ -3,21 +3,22 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
-  :root {
-    --font-sans: 'Inter', 'Noto Sans Khmer', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-display: 'Plus Jakarta Sans', 'Noto Sans Khmer', 'Inter', sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+:root,
+[data-accent="chipmong"] {
+  --font-sans: 'Inter', 'Noto Sans Khmer', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Noto Sans Khmer', 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-    /* Chip Mong FoodBev Signature Brand Palette */
-    --brand-green: #008037;
-    --brand-green-dark: #00662c;
-    --brand-red: #c8102e;
+  /* Chip Mong FoodBev Signature Brand Palette */
+  --brand-green: #008037;
+  --brand-green-dark: #00662c;
+  --brand-red: #c8102e;
 
-    --accent-500: #008037;
-    --accent-400: #16a34a;
-    --accent-600: #00662c;
-    --accent-rgb: 0, 128, 55;
-  }
+  --accent-500: #008037;
+  --accent-400: #16a34a;
+  --accent-600: #00662c;
+  --accent-rgb: 0, 128, 55;
+}
 
   [data-accent="foodbev"] {
     --accent-500: #c8102e;
