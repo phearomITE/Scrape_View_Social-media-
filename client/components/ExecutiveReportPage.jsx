@@ -1,11 +1,8 @@
 import React, { useMemo } from 'react';
 import {
   Printer,
-  Download,
   Copy,
-  CheckCircle2,
-  FileSpreadsheet,
-  Sparkles
+  FileSpreadsheet
 } from 'lucide-react';
 import brandLogo from '../assets/chipmong-foodbev-logo.jpg';
 import { formatCompact, getPlatformMeta } from '../lib/format.js';
@@ -48,33 +45,6 @@ export default function ExecutiveReportPage({ posts, user, onExportCsv, onNotify
       .sort((a, b) => (b.views || 0) - (a.views || 0))
       .slice(0, 5);
 
-    const bestChannelByReach = [...platforms].sort((a, b) => b.views - a.views)[0];
-    const bestChannelByEr = [...platforms]
-      .filter((p) => p.views > 0)
-      .sort((a, b) => b.weightedEr - a.weightedEr)[0];
-
-    const recommendations = [];
-    if (bestChannelByReach && bestChannelByReach.views > 0) {
-      recommendations.push(
-        `Double down on ${bestChannelByReach.label}, which currently commands ${bestChannelByReach.sovPct}% of total campaign reach (${formatCompact(bestChannelByReach.views)} views).`
-      );
-    }
-    if (bestChannelByEr && bestChannelByEr.weightedEr > 0) {
-      recommendations.push(
-        `${bestChannelByEr.label} delivers the strongest engagement conversion (${bestChannelByEr.weightedEr}% weighted ER) — prioritize high-engagement KOL collaborations here.`
-      );
-    }
-    if (topAssets[0]) {
-      recommendations.push(
-        `Replicate creative hooks from top asset "${topAssets[0].creator}" (${formatCompact(topAssets[0].views)} views, ${Number(topAssets[0].engagementRate || 0).toFixed(2)}% ER) across secondary channels.`
-      );
-    }
-    if (posts.some((p) => (p.views || 0) === 0 && (p.likes || 0) > 0)) {
-      recommendations.push(
-        `Static/Photo posts generate strong reactions without video view counts — report these separately using Total Interactions (Likes + Comments + Shares) in leadership decks.`
-      );
-    }
-
     return {
       totalViews,
       totalLikes,
@@ -84,8 +54,7 @@ export default function ExecutiveReportPage({ posts, user, onExportCsv, onNotify
       totalEngagements,
       weightedEr,
       platforms,
-      topAssets,
-      recommendations
+      topAssets
     };
   }, [posts]);
 
@@ -101,17 +70,14 @@ export default function ExecutiveReportPage({ posts, user, onExportCsv, onNotify
       ``,
       `KEY METRICS (${posts.length} Tracked Assets):`,
       `• Combined Views: ${formatCompact(report.totalViews)}`,
-      `• Total Engagements: ${formatCompact(report.totalEngagements)} (Likes: ${formatCompact(report.totalLikes)}, Comments: ${formatCompact(report.totalComments)}, Shares: ${formatCompact(report.totalShares)}, Saves: ${formatCompact(report.totalSaves)})`,
+      `• Total Engagements: ${formatCompact(report.totalEngagements)} (Reactions: ${formatCompact(report.totalLikes)}, Comments: ${formatCompact(report.totalComments)}, Shares: ${formatCompact(report.totalShares)}, Saves: ${formatCompact(report.totalSaves)})`,
       `• Portfolio Weighted ER: ${report.weightedEr}%`,
       ``,
       `CHANNEL BREAKDOWN:`,
       ...report.platforms.map(
         (p) =>
           `• ${p.label}: ${p.count} posts | ${formatCompact(p.views)} views (${p.sovPct}% SOV) | ${p.weightedEr}% ER`
-      ),
-      ``,
-      `STRATEGIC RECOMMENDATIONS:`,
-      ...report.recommendations.map((r, i) => `${i + 1}. ${r}`)
+      )
     ];
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
@@ -318,22 +284,6 @@ export default function ExecutiveReportPage({ posts, user, onExportCsv, onNotify
                 </div>
               ))}
             </div>
-          </div>
-
-          {/* Strategic Recommendations */}
-          <div className="rounded-2xl border border-emerald-600/20 bg-emerald-50/50 p-5 dark:border-emerald-500/20 dark:bg-emerald-500/[0.07]">
-            <div className="mb-2.5 flex items-center gap-2 font-display text-sm font-bold text-[#008037] dark:text-emerald-300">
-              <Sparkles className="h-4 w-4" />
-              3. Senior Analyst Strategic Recommendations
-            </div>
-            <ul className="space-y-2 text-xs leading-relaxed text-slate-700 dark:text-slate-200">
-              {report.recommendations.map((rec, idx) => (
-                <li key={idx} className="flex items-start gap-2">
-                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#008037] dark:text-emerald-400" />
-                  <span>{rec}</span>
-                </li>
-              ))}
-            </ul>
           </div>
         </div>
       </div>
