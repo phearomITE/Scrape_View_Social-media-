@@ -58,8 +58,9 @@ export default function KpiCards({ posts }) {
       icon: Eye,
       badge: totalDeltaViews > 0 ? `+${formatCompact(totalDeltaViews)} recent` : `${posts.length} tracked`,
       sub: posts.length > 0 ? `Avg ${formatCompact(avgViews)} / post` : 'Ready to track',
-      accent: 'from-indigo-500/15 to-cyan-500/10 text-indigo-500 dark:text-indigo-400',
-      ring: 'group-hover:border-indigo-500/35'
+      topBar: 'bg-[#008037]',
+      iconBg: 'bg-emerald-600/10 text-[#008037] dark:bg-emerald-500/15 dark:text-emerald-400',
+      badgeBg: 'bg-emerald-600/10 text-[#008037] dark:bg-emerald-500/15 dark:text-emerald-400'
     },
     {
       label: 'Total Likes',
@@ -68,8 +69,9 @@ export default function KpiCards({ posts }) {
       icon: Heart,
       badge: totalViews > 0 ? `${((totalLikes / totalViews) * 100).toFixed(1)}% like rate` : '0% like rate',
       sub: `${ttCount} TT · ${ytCount} YT · ${fbCount} FB`,
-      accent: 'from-rose-500/15 to-pink-500/10 text-rose-500 dark:text-rose-400',
-      ring: 'group-hover:border-rose-500/35'
+      topBar: 'bg-[#c8102e]',
+      iconBg: 'bg-rose-600/10 text-[#c8102e] dark:bg-rose-500/15 dark:text-rose-400',
+      badgeBg: 'bg-rose-600/10 text-[#c8102e] dark:bg-rose-500/15 dark:text-rose-400'
     },
     {
       label: 'Comments, Shares & Saves',
@@ -78,8 +80,9 @@ export default function KpiCards({ posts }) {
       icon: MessageCircle,
       badge: 'Deep engagement',
       sub: 'Across all tracked links',
-      accent: 'from-amber-500/15 to-orange-500/10 text-amber-500 dark:text-amber-400',
-      ring: 'group-hover:border-amber-500/35'
+      topBar: 'bg-amber-500',
+      iconBg: 'bg-amber-500/10 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400',
+      badgeBg: 'bg-amber-500/10 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
     },
     {
       label: 'Avg. Engagement Rate',
@@ -89,8 +92,9 @@ export default function KpiCards({ posts }) {
       icon: TrendingUp,
       badge: avgEngagement >= 5 ? 'High performing' : 'Steady reach',
       sub: '(Likes + Comments + Shares) / Views',
-      accent: 'from-emerald-500/15 to-teal-500/10 text-emerald-500 dark:text-emerald-400',
-      ring: 'group-hover:border-emerald-500/35'
+      topBar: 'bg-teal-500',
+      iconBg: 'bg-teal-500/10 text-teal-600 dark:bg-teal-500/15 dark:text-teal-400',
+      badgeBg: 'bg-teal-500/10 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300'
     }
   ];
 
@@ -109,11 +113,13 @@ export default function KpiCards({ posts }) {
               ease: [0.22, 1, 0.36, 1]
             }}
             whileHover={{ y: -2 }}
-            className={`glass-card group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white/85 p-5 shadow-xs backdrop-blur-md transition-colors dark:border-white/[0.08] dark:bg-[#0d111c]/85 ${card.ring}`}
+            className="glass-card group relative overflow-hidden rounded-2xl border border-slate-200/85 bg-white p-5 shadow-xs transition-all hover:shadow-md dark:border-white/[0.08] dark:bg-[#0d1411]/90"
           >
+            <div className={`absolute inset-x-0 top-0 h-[3px] ${card.topBar} opacity-85`} />
+
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                   {card.label}
                 </p>
                 <div className="mt-2 font-mono-num text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-[28px]">
@@ -125,14 +131,14 @@ export default function KpiCards({ posts }) {
                 </div>
               </div>
               <div
-                className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${card.accent}`}
+                className={`flex h-10 w-10 items-center justify-center rounded-xl ${card.iconBg}`}
               >
                 <Icon className="h-4.5 w-4.5" />
               </div>
             </div>
 
             <div className="mt-4 flex items-center justify-between gap-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-emerald-600 dark:text-emerald-400">
+              <span className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 font-semibold ${card.badgeBg}`}>
                 <ArrowUpRight className="h-3 w-3" />
                 {card.badge}
               </span>

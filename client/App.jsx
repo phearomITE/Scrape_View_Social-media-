@@ -25,7 +25,7 @@ import {
 } from './lib/api.js';
 
 const DEFAULT_PREFS = {
-  accent: 'indigo',
+  accent: 'chipmong',
   density: 'comfortable',
   autoRefreshSec: 0,
   columns: {
@@ -39,13 +39,13 @@ const DEFAULT_PREFS = {
 
 export default function App() {
   const [theme, setTheme] = useState(() => {
-    if (typeof window === 'undefined') return 'dark';
-    return localStorage.getItem('socialpulse-theme') || 'dark';
+    if (typeof window === 'undefined') return 'light';
+    return localStorage.getItem('cmfb-theme') || 'light';
   });
   const [prefs, setPrefs] = useState(() => {
     if (typeof window === 'undefined') return DEFAULT_PREFS;
     try {
-      const saved = JSON.parse(localStorage.getItem('socialpulse-prefs') || 'null');
+      const saved = JSON.parse(localStorage.getItem('cmfb-prefs') || 'null');
       return saved
         ? { ...DEFAULT_PREFS, ...saved, columns: { ...DEFAULT_PREFS.columns, ...(saved.columns || {}) } }
         : DEFAULT_PREFS;
@@ -110,12 +110,12 @@ export default function App() {
     } else {
       root.classList.remove('dark');
     }
-    localStorage.setItem('socialpulse-theme', theme);
+    localStorage.setItem('cmfb-theme', theme);
   }, [theme]);
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-accent', prefs.accent || 'indigo');
-    localStorage.setItem('socialpulse-prefs', JSON.stringify(prefs));
+    document.documentElement.setAttribute('data-accent', prefs.accent || 'chipmong');
+    localStorage.setItem('cmfb-prefs', JSON.stringify(prefs));
   }, [prefs]);
 
   useEffect(() => {
@@ -369,12 +369,12 @@ export default function App() {
   );
 
   return (
-    <div className="ambient-bg flex min-h-screen bg-[#f8fafc] text-slate-900 dark:bg-[#06080f] dark:text-slate-100">
+    <div className="ambient-bg flex min-h-screen bg-[#f4f7f5] text-slate-900 dark:bg-[#070c0a] dark:text-slate-100">
       <Sidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         health={health}
-        totalPosts={posts.length}
+        posts={posts}
         onExportCsv={handleExportCsv}
         onOpenCustomize={() => setCustomizeOpen(true)}
         mobileOpen={mobileMenuOpen}
@@ -384,6 +384,8 @@ export default function App() {
       <div className="flex min-w-0 flex-1 flex-col">
         <Header
           activeTab={activeTab}
+          theme={theme}
+          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
           autoRefreshSec={prefs.autoRefreshSec}
           onRefreshAll={handleRefreshAll}
           isRefreshingAll={isRefreshingAll}
@@ -486,8 +488,8 @@ export default function App() {
         onPrefsChange={setPrefs}
         onResetPrefs={() => {
           setPrefs(DEFAULT_PREFS);
-          setTheme('dark');
-          pushToast('Workspace appearance reset to defaults.', 'info');
+          setTheme('light');
+          pushToast('Workspace reset to Chip Mong FoodBev defaults.', 'info');
         }}
         brightDataConfig={brightDataConfig}
         onBrightDataConfigChange={setBrightDataConfig}

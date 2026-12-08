@@ -58,7 +58,7 @@ export default function ScrapeBar({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-      className="glass-card relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white/85 p-5 shadow-xs backdrop-blur-md dark:border-white/[0.08] dark:bg-[#0d111c]/85"
+      className="glass-card relative overflow-hidden rounded-2xl border border-slate-200/85 bg-white p-5 shadow-xs dark:border-white/[0.08] dark:bg-[#0d1411]/90"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
@@ -66,38 +66,38 @@ export default function ScrapeBar({
             <Zap className="h-4 w-4" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
-                Extract Metrics from Links
+                Extract Campaign Metrics
               </h2>
               {mode === 'brightdata' && (
                 <button
                   type="button"
                   onClick={onOpenCustomize}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition ${
                     hasBrightDataKey
-                      ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/15 dark:text-emerald-400'
-                      : 'border-amber-500/25 bg-amber-500/10 text-amber-600 hover:bg-amber-500/15 dark:text-amber-300'
+                      ? 'border-emerald-600/25 bg-emerald-600/10 text-[#008037] hover:bg-emerald-600/15 dark:text-emerald-400'
+                      : 'border-amber-500/25 bg-amber-500/10 text-amber-700 hover:bg-amber-500/15 dark:text-amber-300'
                   }`}
                 >
                   <span
                     className={`h-1.5 w-1.5 rounded-full ${
-                      hasBrightDataKey ? 'bg-emerald-400' : 'bg-amber-400'
+                      hasBrightDataKey ? 'bg-emerald-500' : 'bg-amber-400'
                     }`}
                   />
-                  {hasBrightDataKey ? 'Bright Data Ready' : 'Set API Key'}
+                  {hasBrightDataKey ? 'Bright Data Active' : 'Configure Key'}
                   <SlidersHorizontal className="h-2.5 w-2.5 opacity-75" />
                 </button>
               )}
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Paste any TikTok, Facebook, or YouTube link — mobile share text &amp; short URLs auto-detected.
+              Paste any TikTok, Facebook, or YouTube link — short URLs &amp; mobile share text auto-detected.
             </p>
           </div>
         </div>
 
         {/* Engine Switcher */}
-        <div className="inline-flex flex-wrap rounded-xl border border-slate-200/80 bg-slate-100/80 p-1 dark:border-white/[0.08] dark:bg-white/[0.04]">
+        <div className="inline-flex flex-wrap rounded-xl border border-slate-200/90 bg-slate-100/80 p-1 dark:border-white/[0.08] dark:bg-white/[0.04]">
           {MODES.map((m) => {
             const Icon = m.icon;
             const active = mode === m.id;
@@ -127,7 +127,6 @@ export default function ScrapeBar({
         </div>
       </div>
 
-      {/* Custom API URL field */}
       <AnimatePresence initial={false}>
         {mode === 'custom' && (
           <motion.div
@@ -142,7 +141,7 @@ export default function ScrapeBar({
                 value={customApiUrl}
                 onChange={(e) => onCustomApiUrlChange(e.target.value)}
                 placeholder="https://your-scraper-endpoint.example.com/scrape"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-100"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#008037] focus:outline-none dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-100"
               />
             </div>
           </motion.div>
@@ -157,7 +156,7 @@ export default function ScrapeBar({
             value={rawInput}
             onChange={(e) => setRawInput(e.target.value)}
             placeholder="https://vt.tiktok.com/...  •  https://www.facebook.com/share/v/...  •  https://youtu.be/..."
-            className="w-full resize-y rounded-xl border border-slate-200/90 bg-slate-50/60 py-3 pl-10 pr-4 font-mono text-xs leading-relaxed text-slate-800 placeholder:text-slate-400 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/15 dark:border-white/10 dark:bg-[#070a12]/90 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-white/25 dark:focus:bg-[#090d17]"
+            className="w-full resize-y rounded-xl border border-slate-200/90 bg-slate-50/70 py-3 pl-10 pr-4 font-mono text-xs leading-relaxed text-slate-800 placeholder:text-slate-400 transition focus:border-[#008037] focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/15 dark:border-white/10 dark:bg-[#070c0a]/90 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-emerald-500/50 dark:focus:bg-[#09110d]"
           />
         </div>
 
@@ -179,12 +178,12 @@ export default function ScrapeBar({
             )}
 
             {counts.tiktok > 0 && (
-              <span className="rounded-full bg-teal-500/10 px-2.5 py-0.5 font-mono-num text-[11px] font-semibold text-teal-600 dark:text-teal-300">
+              <span className="rounded-full bg-teal-500/10 px-2.5 py-0.5 font-mono-num text-[11px] font-semibold text-teal-700 dark:text-teal-300">
                 {counts.tiktok} TikTok
               </span>
             )}
             {counts.youtube > 0 && (
-              <span className="rounded-full bg-rose-500/10 px-2.5 py-0.5 font-mono-num text-[11px] font-semibold text-rose-600 dark:text-rose-300">
+              <span className="rounded-full bg-rose-500/10 px-2.5 py-0.5 font-mono-num text-[11px] font-semibold text-[#c8102e] dark:text-rose-300">
                 {counts.youtube} YouTube
               </span>
             )}
@@ -204,7 +203,7 @@ export default function ScrapeBar({
             {isScraping ? (
               <>
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Dispatching...
+                Extracting...
               </>
             ) : (
               <>

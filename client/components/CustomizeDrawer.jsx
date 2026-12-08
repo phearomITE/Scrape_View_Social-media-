@@ -14,12 +14,12 @@ import {
 } from 'lucide-react';
 
 const ACCENTS = [
+  { id: 'chipmong', label: 'Chip Mong', swatch: '#008037' },
+  { id: 'foodbev', label: 'FoodBev Red', swatch: '#c8102e' },
+  { id: 'emerald', label: 'Emerald', swatch: '#10b981' },
   { id: 'indigo', label: 'Indigo', swatch: '#6366f1' },
   { id: 'cyan', label: 'Cyan', swatch: '#06b6d4' },
-  { id: 'emerald', label: 'Emerald', swatch: '#10b981' },
-  { id: 'violet', label: 'Violet', swatch: '#8b5cf6' },
-  { id: 'rose', label: 'Rose', swatch: '#f43f5e' },
-  { id: 'amber', label: 'Amber', swatch: '#f59e0b' }
+  { id: 'amber', label: 'Amber', swatch: '#d97706' }
 ];
 
 const REFRESH_OPTIONS = [

@@ -88,7 +88,7 @@ export default function PostsView({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45, delay: 0.08 }}
-      className="rounded-2xl border border-slate-200/80 bg-white/85 shadow-xs backdrop-blur-md dark:border-white/[0.08] dark:bg-[#0e121d]/80"
+      className="glass-card rounded-2xl border border-slate-200/85 bg-white shadow-xs dark:border-white/[0.08] dark:bg-[#0d1411]/90"
     >
       {/* Controls Bar */}
       <div className="flex flex-col gap-3 border-b border-slate-200/80 p-4 dark:border-white/[0.07] lg:flex-row lg:items-center lg:justify-between">
