@@ -761,9 +761,9 @@ export function normalizeBrightDataRecord(raw, classified) {
     };
   }
 
-  // Facebook (Post or Reel)
-  const isReel =
-    finalUrl.toLowerCase().includes('/reel') || finalUrl.toLowerCase().includes('fb.watch');
+  // Facebook (Reel, Video, Photo Post, or Post)
+  const lowerUrl = finalUrl.toLowerCase();
+  const isReel = lowerUrl.includes('/reel') || lowerUrl.includes('fb.watch');
   const creator =
     rec.user_username_raw ||
     rec.page_name ||
@@ -783,10 +783,35 @@ export function normalizeBrightDataRecord(raw, classified) {
   const shares = parseCompactNumber(rec.num_shares ?? rec.share_count ?? rec.shares ?? 0);
   const saves = parseCompactNumber(rec.saves ?? rec.num_saves ?? 0);
 
+  const rawPostType = String(rec.post_type || '').toLowerCase();
+  const hasVideo =
+    lowerUrl.includes('/videos') ||
+    lowerUrl.includes('/watch') ||
+    lowerUrl.includes('/video.php') ||
+    rawPostType.includes('video') ||
+    views > 0 ||
+    Boolean(rec.video_length || rec.video_url);
+  const hasPhoto =
+    lowerUrl.includes('/photo') ||
+    rawPostType.includes('photo') ||
+    rawPostType.includes('image') ||
+    Boolean(rec.post_image) ||
+    (Array.isArray(rec.images) && rec.images.length > 0) ||
+    (Array.isArray(rec.attachments) &&
+      rec.attachments.some((a) => /photo|image/i.test(String(a?.type || ''))));
+
+  const contentType = isReel
+    ? 'Reel'
+    : hasVideo
+      ? 'Video'
+      : hasPhoto
+        ? 'Photo Post'
+        : 'Post';
+
   return {
     id: makeStableId('facebook', finalUrl),
     platform: 'facebook',
-    contentType: isReel ? 'Reel' : 'Video Post',
+    contentType,
     creator,
     url: finalUrl,
     caption,
