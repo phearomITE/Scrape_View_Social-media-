@@ -762,6 +762,7 @@ export default function App() {
               >
                 <ActiveJobsBanner jobs={activeJobs} onCancelJob={handleCancelJob} />
                 <AutoSchedulesPage
+                  posts={posts}
                   schedules={schedules}
                   loading={schedulesLoading}
                   runningId={runningScheduleId}

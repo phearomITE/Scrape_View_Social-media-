@@ -507,11 +507,18 @@ export default {
           const body = await request.json().catch(() => ({}));
           const brightData = body?.brightData || {};
 
-          const targetPosts = await listPosts(env.DB, {
+          const allCandidatePosts = await listPosts(env.DB, {
             ownerEmail,
             platform: schedule.platform || 'all',
             sort: 'newest'
           });
+          const pageSet = new Set(
+            (schedule.targetPages || []).map((n) => String(n || '').trim().toLowerCase()).filter(Boolean)
+          );
+          const targetPosts =
+            pageSet.size > 0
+              ? allCandidatePosts.filter((p) => pageSet.has(String(p.creator || '').trim().toLowerCase()))
+              : allCandidatePosts;
           const urls = targetPosts.slice(0, 15).map((p) => p.url).filter(Boolean);
           if (urls.length === 0) {
             const updatedSch = await markScheduleRan(env.DB, schedule, 'No matching posts to refresh');
@@ -568,11 +575,18 @@ export default {
     const due = await listDueSchedules(env.DB, new Date().toISOString());
     for (const sch of due) {
       try {
-        const posts = await listPosts(env.DB, {
+        const allPosts = await listPosts(env.DB, {
           ownerEmail: sch.ownerEmail,
           platform: sch.platform || 'all',
           sort: 'newest'
         });
+        const pageSet = new Set(
+          (sch.targetPages || []).map((n) => String(n || '').trim().toLowerCase()).filter(Boolean)
+        );
+        const posts =
+          pageSet.size > 0
+            ? allPosts.filter((p) => pageSet.has(String(p.creator || '').trim().toLowerCase()))
+            : allPosts;
         const urls = posts.slice(0, 12).map((p) => p.url).filter(Boolean);
         if (urls.length === 0) {
           await markScheduleRan(env.DB, sch, 'Auto-cron: 0 matching posts');

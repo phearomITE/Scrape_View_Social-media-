@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Clock,
@@ -9,7 +9,10 @@ import {
   Loader2,
   CalendarClock,
   CheckCircle2,
-  Sparkles
+  Sparkles,
+  Users,
+  Search,
+  Check
 } from 'lucide-react';
 import { formatRelativeTime } from '../lib/format.js';
 
@@ -36,29 +39,43 @@ const QUICK_PRESETS = [
   { name: 'Every 6 Hours (TikTok)', scheduleType: 'interval', intervalMinutes: 360, platform: 'tiktok' }
 ];
 
+function getTodayLocalDate() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 function formatNextRun(iso) {
-  if (!iso) return 'Not scheduled';
+  if (!iso) return 'Completed / Not scheduled';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
   return d.toLocaleString('en-US', {
     month: 'short',
     day: 'numeric',
+    year: 'numeric',
     hour: '2-digit',
     minute: '2-digit'
   });
 }
 
 function describeSchedule(s) {
+  if (s.scheduleType === 'once') {
+    return `${s.runDate || 'Date'} at ${s.timeOfDay || '08:00'} (Once)`;
+  }
   if (s.scheduleType === 'interval') {
     const mins = Number(s.intervalMinutes || 360);
-    if (mins < 60) return `Every ${mins} min`;
-    const hrs = mins / 60;
-    return `Every ${hrs} hour${hrs === 1 ? '' : 's'}`;
+    const label = mins < 60 ? `Every ${mins} min` : `Every ${mins / 60}h`;
+    return s.runDate ? `${label} (from ${s.runDate})` : label;
   }
-  return `Daily at ${s.timeOfDay || '08:00'}`;
+  return s.runDate
+    ? `Daily at ${s.timeOfDay || '08:00'} (from ${s.runDate})`
+    : `Daily at ${s.timeOfDay || '08:00'}`;
 }
 
 export default function AutoSchedulesPage({
+  posts = [],
   schedules = [],
   loading = false,
   runningId = null,
@@ -70,33 +87,74 @@ export default function AutoSchedulesPage({
   const [name, setName] = useState('');
   const [platform, setPlatform] = useState('all');
   const [scheduleType, setScheduleType] = useState('daily');
+  const [runDate, setRunDate] = useState(() => getTodayLocalDate());
   const [timeOfDay, setTimeOfDay] = useState('08:00');
   const [intervalMinutes, setIntervalMinutes] = useState(360);
+  const [selectedPages, setSelectedPages] = useState([]);
+  const [pageSearch, setPageSearch] = useState('');
   const [creating, setCreating] = useState(false);
 
   const tzOffsetMinutes = -new Date().getTimezoneOffset();
+
+  // Extract unique Page Names from tracked posts (filtered by platform scope)
+  const availablePages = useMemo(() => {
+    const map = new Map();
+    for (const p of posts) {
+      if (platform !== 'all' && String(p.platform || '').toLowerCase() !== platform) continue;
+      const creator = String(p.creator || '').trim();
+      if (!creator) continue;
+      if (!map.has(creator)) {
+        map.set(creator, { name: creator, count: 0, platforms: new Set() });
+      }
+      const entry = map.get(creator);
+      entry.count += 1;
+      entry.platforms.add(String(p.platform || '').toLowerCase());
+    }
+    const q = pageSearch.trim().toLowerCase();
+    return Array.from(map.values())
+      .filter((pg) => !q || pg.name.toLowerCase().includes(q))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [posts, platform, pageSearch]);
+
+  const togglePage = (pageName) => {
+    setSelectedPages((prev) =>
+      prev.includes(pageName) ? prev.filter((x) => x !== pageName) : [...prev, pageName]
+    );
+  };
+
+  const selectAllVisiblePages = () => {
+    const visibleNames = availablePages.map((p) => p.name);
+    setSelectedPages((prev) => Array.from(new Set([...prev, ...visibleNames])));
+  };
 
   const handleAdd = async (e) => {
     e.preventDefault();
     if (creating) return;
     setCreating(true);
     try {
+      const pageSuffix =
+        selectedPages.length > 0 ? ` · ${selectedPages.length} Page${selectedPages.length > 1 ? 's' : ''}` : '';
       const label =
         name.trim() ||
-        (scheduleType === 'daily'
-          ? `Daily ${timeOfDay} (${platform === 'all' ? 'All' : platform})`
-          : `Every ${intervalMinutes >= 60 ? `${intervalMinutes / 60}h` : `${intervalMinutes}m`}`);
+        (scheduleType === 'once'
+          ? `${runDate} ${timeOfDay}${pageSuffix}`
+          : scheduleType === 'daily'
+            ? `Daily ${timeOfDay}${pageSuffix}`
+            : `Every ${intervalMinutes >= 60 ? `${intervalMinutes / 60}h` : `${intervalMinutes}m`}${pageSuffix}`);
       const ok = await onCreateSchedule({
         name: label,
         platform,
         scheduleType,
+        runDate,
         timeOfDay,
         intervalMinutes: Number(intervalMinutes),
         tzOffsetMinutes,
+        targetPages: selectedPages,
         enabled: true
       });
       if (ok) {
         setName('');
+        setSelectedPages([]);
       }
     } finally {
       setCreating(false);
@@ -109,9 +167,11 @@ export default function AutoSchedulesPage({
     try {
       await onCreateSchedule({
         ...preset,
+        runDate,
         intervalMinutes: preset.intervalMinutes || 360,
         timeOfDay: preset.timeOfDay || '08:00',
         tzOffsetMinutes,
+        targetPages: selectedPages,
         enabled: true
       });
     } finally {
@@ -144,7 +204,7 @@ export default function AutoSchedulesPage({
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Set multiple automatic refresh times (saved in Cloudflare D1 + runs automatically on schedule).
+                Choose Date, Time, Frequency, and select multiple Page Names to auto-refresh on schedule.
               </p>
             </div>
           </div>
@@ -166,86 +226,187 @@ export default function AutoSchedulesPage({
           </div>
         </div>
 
-        <form onSubmit={handleAdd} className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-12">
-          <div className="md:col-span-3">
-            <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-              Schedule Name
-            </label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Morning 08:00 Refresh"
-              className="w-full rounded-xl border border-slate-200/90 bg-slate-50/70 px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#008037] focus:bg-white focus:outline-none dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-100"
-            />
-          </div>
-
-          <div className="md:col-span-3">
-            <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-              Platform Scope
-            </label>
-            <select
-              value={platform}
-              onChange={(e) => setPlatform(e.target.value)}
-              className="w-full rounded-xl border border-slate-200/90 bg-slate-50/70 px-3 py-2 text-xs font-medium text-slate-800 focus:border-[#008037] focus:outline-none dark:border-white/10 dark:bg-[#131826] dark:text-slate-100"
-            >
-              {PLATFORM_OPTIONS.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="md:col-span-2">
-            <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-              Frequency Type
-            </label>
-            <select
-              value={scheduleType}
-              onChange={(e) => setScheduleType(e.target.value)}
-              className="w-full rounded-xl border border-slate-200/90 bg-slate-50/70 px-3 py-2 text-xs font-medium text-slate-800 focus:border-[#008037] focus:outline-none dark:border-white/10 dark:bg-[#131826] dark:text-slate-100"
-            >
-              <option value="daily">Daily at Time</option>
-              <option value="interval">Repeat Interval</option>
-            </select>
-          </div>
-
-          <div className="md:col-span-2">
-            <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-              {scheduleType === 'daily' ? 'Time (Local)' : 'Repeat Every'}
-            </label>
-            {scheduleType === 'daily' ? (
+        <form onSubmit={handleAdd} className="mt-4 space-y-4">
+          {/* Row 1: Name, Platform, Frequency, Date, Time, Interval */}
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+            <div className="md:col-span-3">
+              <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                Schedule Name
+              </label>
               <input
-                type="time"
-                value={timeOfDay}
-                onChange={(e) => setTimeOfDay(e.target.value)}
-                className="w-full rounded-xl border border-slate-200/90 bg-slate-50/70 px-3 py-2 font-mono-num text-xs font-semibold text-slate-800 focus:border-[#008037] focus:outline-none dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-100"
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Cambodia Beer 7-Day Check"
+                className="w-full rounded-xl border border-slate-200/90 bg-slate-50/70 px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#008037] focus:bg-white focus:outline-none dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-100"
               />
-            ) : (
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                Platform Scope
+              </label>
               <select
-                value={intervalMinutes}
-                onChange={(e) => setIntervalMinutes(Number(e.target.value))}
+                value={platform}
+                onChange={(e) => setPlatform(e.target.value)}
                 className="w-full rounded-xl border border-slate-200/90 bg-slate-50/70 px-3 py-2 text-xs font-medium text-slate-800 focus:border-[#008037] focus:outline-none dark:border-white/10 dark:bg-[#131826] dark:text-slate-100"
               >
-                {INTERVAL_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
+                {PLATFORM_OPTIONS.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.label}
                   </option>
                 ))}
               </select>
-            )}
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                Frequency Type
+              </label>
+              <select
+                value={scheduleType}
+                onChange={(e) => setScheduleType(e.target.value)}
+                className="w-full rounded-xl border border-slate-200/90 bg-slate-50/70 px-3 py-2 text-xs font-medium text-slate-800 focus:border-[#008037] focus:outline-none dark:border-white/10 dark:bg-[#131826] dark:text-slate-100"
+              >
+                <option value="once">Specific Date &amp; Time</option>
+                <option value="daily">Daily at Time</option>
+                <option value="interval">Repeat Interval</option>
+              </select>
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                {scheduleType === 'once' ? 'Date' : 'Start Date'}
+              </label>
+              <input
+                type="date"
+                value={runDate}
+                onChange={(e) => setRunDate(e.target.value)}
+                required={scheduleType === 'once'}
+                className="w-full rounded-xl border border-slate-200/90 bg-slate-50/70 px-3 py-2 font-mono-num text-xs font-semibold text-slate-800 focus:border-[#008037] focus:outline-none dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-100"
+              />
+            </div>
+
+            <div className="md:col-span-1.5 md:col-span-2">
+              <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                {scheduleType === 'interval' ? 'Repeat Every' : 'Time (Local)'}
+              </label>
+              {scheduleType === 'interval' ? (
+                <select
+                  value={intervalMinutes}
+                  onChange={(e) => setIntervalMinutes(Number(e.target.value))}
+                  className="w-full rounded-xl border border-slate-200/90 bg-slate-50/70 px-3 py-2 text-xs font-medium text-slate-800 focus:border-[#008037] focus:outline-none dark:border-white/10 dark:bg-[#131826] dark:text-slate-100"
+                >
+                  {INTERVAL_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="time"
+                  value={timeOfDay}
+                  onChange={(e) => setTimeOfDay(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200/90 bg-slate-50/70 px-3 py-2 font-mono-num text-xs font-semibold text-slate-800 focus:border-[#008037] focus:outline-none dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-100"
+                />
+              )}
+            </div>
+
+            <div className="flex items-end md:col-span-1">
+              <button
+                type="submit"
+                disabled={creating}
+                className="accent-btn inline-flex w-full items-center justify-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold text-white transition disabled:opacity-50"
+              >
+                {creating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+                Add
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-end md:col-span-2">
-            <button
-              type="submit"
-              disabled={creating}
-              className="accent-btn inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white transition disabled:opacity-50"
-            >
-              {creating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-              Add Schedule
-            </button>
+          {/* Row 2: Multi-Select Pages to Refresh */}
+          <div className="rounded-xl border border-slate-200/85 bg-slate-50/60 p-3.5 dark:border-white/[0.08] dark:bg-white/[0.02]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Users className="h-3.5 w-3.5 text-[#008037] dark:text-emerald-400" />
+                <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                  Select Pages to Refresh
+                </span>
+                <span className="rounded-full bg-emerald-600/10 px-2 py-0.5 font-mono-num text-[11px] font-semibold text-[#008037] dark:text-emerald-300">
+                  {selectedPages.length === 0
+                    ? `All Pages (${availablePages.length})`
+                    : `${selectedPages.length} Selected`}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={pageSearch}
+                    onChange={(e) => setPageSearch(e.target.value)}
+                    placeholder="Filter pages..."
+                    className="w-36 rounded-lg border border-slate-200 bg-white py-1 pl-7 pr-2 text-[11px] text-slate-700 placeholder:text-slate-400 focus:border-[#008037] focus:outline-none dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-200"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={selectAllVisiblePages}
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-emerald-600/30 hover:text-[#008037] dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300"
+                >
+                  Select All
+                </button>
+                {selectedPages.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPages([])}
+                    className="rounded-lg border border-rose-500/20 bg-rose-500/5 px-2.5 py-1 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-500/15 dark:text-rose-400"
+                  >
+                    Clear (All Pages)
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {availablePages.length === 0 ? (
+              <p className="mt-2.5 text-[11px] text-slate-400 dark:text-slate-500">
+                No tracked pages match this platform filter yet — leave empty to refresh all future links automatically.
+              </p>
+            ) : (
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {availablePages.map((pg) => {
+                  const isChecked = selectedPages.includes(pg.name);
+                  return (
+                    <button
+                      key={pg.name}
+                      type="button"
+                      onClick={() => togglePage(pg.name)}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                        isChecked
+                          ? 'border-[#008037] bg-emerald-600/15 text-[#008037] shadow-xs dark:border-emerald-400/50 dark:bg-emerald-500/20 dark:text-emerald-200'
+                          : 'border-slate-200/90 bg-white text-slate-700 hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300'
+                      }`}
+                    >
+                      <span
+                        className={`flex h-3.5 w-3.5 items-center justify-center rounded border ${
+                          isChecked
+                            ? 'border-[#008037] bg-[#008037] text-white'
+                            : 'border-slate-300 dark:border-white/20'
+                        }`}
+                      >
+                        {isChecked && <Check className="h-2.5 w-2.5" />}
+                      </span>
+                      <span>{pg.name}</span>
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono-num text-[10px] text-slate-500 dark:bg-white/10 dark:text-slate-400">
+                        {pg.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </form>
       </motion.section>
@@ -281,7 +442,7 @@ export default function AutoSchedulesPage({
               No auto-refresh schedules yet
             </h4>
             <p className="mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
-              Add one or more schedules above (for example: 08:00 Morning, 12:00 Midday, and 18:00 Evening) to automatically refresh your tracked posts.
+              Pick a Date, Time, and select the Page Name(s) above to schedule automatic refreshes.
             </p>
           </div>
         ) : (
@@ -291,6 +452,7 @@ export default function AutoSchedulesPage({
                 const isRunning = runningId === sch.id;
                 const platLabel =
                   PLATFORM_OPTIONS.find((p) => p.id === sch.platform)?.label || 'All Platforms';
+                const targetPages = Array.isArray(sch.targetPages) ? sch.targetPages : [];
 
                 return (
                   <motion.div
@@ -301,7 +463,7 @@ export default function AutoSchedulesPage({
                     exit={{ opacity: 0 }}
                     className="flex flex-col gap-3 px-5 py-4 transition hover:bg-slate-50/70 dark:hover:bg-white/[0.02] sm:flex-row sm:items-center sm:justify-between"
                   >
-                    <div className="min-w-0 space-y-1">
+                    <div className="min-w-0 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
                           className={`h-2 w-2 rounded-full ${
@@ -319,11 +481,32 @@ export default function AutoSchedulesPage({
                         </span>
                       </div>
 
+                      {/* Target Pages Chips */}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          Pages:
+                        </span>
+                        {targetPages.length === 0 ? (
+                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-white/[0.06] dark:text-slate-300">
+                            All Pages
+                          </span>
+                        ) : (
+                          targetPages.map((pg) => (
+                            <span
+                              key={pg}
+                              className="rounded-md border border-emerald-600/20 bg-emerald-50/80 px-2 py-0.5 text-[11px] font-semibold text-[#008037] dark:bg-emerald-500/15 dark:text-emerald-300"
+                            >
+                              {pg}
+                            </span>
+                          ))
+                        )}
+                      </div>
+
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
                         <span>
                           Next run:{' '}
                           <strong className="font-mono-num text-slate-700 dark:text-slate-200">
-                            {sch.enabled ? formatNextRun(sch.nextRunAt) : 'Paused'}
+                            {sch.enabled ? formatNextRun(sch.nextRunAt) : 'Paused / Done'}
                           </strong>
                         </span>
                         {sch.lastRunAt && (

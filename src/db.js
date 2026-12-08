@@ -330,19 +330,48 @@ export function buildCsvExport(posts) {
 // ============================================================================
 export function computeNextRunIso({
   scheduleType = 'daily',
+  runDate = '',
   timeOfDay = '08:00',
   intervalMinutes = 360,
   tzOffsetMinutes = 420,
   fromMs = Date.now()
 } = {}) {
-  if (scheduleType === 'interval') {
-    const mins = Math.max(15, Math.min(10080, Number(intervalMinutes) || 360));
-    return new Date(fromMs + mins * 60000).toISOString();
-  }
   const match = String(timeOfDay || '08:00').match(/^(\d{1,2}):(\d{2})$/);
   const hh = match ? Math.min(23, Math.max(0, Number(match[1]))) : 8;
   const mm = match ? Math.min(59, Math.max(0, Number(match[2]))) : 0;
   const tz = Number.isFinite(Number(tzOffsetMinutes)) ? Number(tzOffsetMinutes) : 420;
+
+  if (scheduleType === 'once') {
+    const dm = String(runDate || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (dm) {
+      const targetUtcMs =
+        Date.UTC(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3]), hh, mm, 0) - tz * 60000;
+      return new Date(targetUtcMs).toISOString();
+    }
+  }
+
+  if (scheduleType === 'interval') {
+    const dm = String(runDate || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (dm) {
+      const startUtcMs =
+        Date.UTC(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3]), hh, mm, 0) - tz * 60000;
+      if (startUtcMs > fromMs + 5000) {
+        return new Date(startUtcMs).toISOString();
+      }
+    }
+    const mins = Math.max(15, Math.min(10080, Number(intervalMinutes) || 360));
+    return new Date(fromMs + mins * 60000).toISOString();
+  }
+
+  // Daily at timeOfDay (respecting optional future start runDate)
+  const dm = String(runDate || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (dm) {
+    const startUtcMs =
+      Date.UTC(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3]), hh, mm, 0) - tz * 60000;
+    if (startUtcMs > fromMs + 5000) {
+      return new Date(startUtcMs).toISOString();
+    }
+  }
   const localNow = new Date(fromMs + tz * 60000);
   let targetUtcMs =
     Date.UTC(localNow.getUTCFullYear(), localNow.getUTCMonth(), localNow.getUTCDate(), hh, mm, 0) -
@@ -353,6 +382,23 @@ export function computeNextRunIso({
   return new Date(targetUtcMs).toISOString();
 }
 
+function parseTargetPages(raw) {
+  if (Array.isArray(raw)) {
+    return Array.from(new Set(raw.map((s) => String(s || '').trim()).filter(Boolean))).slice(0, 100);
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        return Array.from(new Set(arr.map((s) => String(s || '').trim()).filter(Boolean))).slice(0, 100);
+      }
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
 function mapScheduleRow(row) {
   if (!row) return null;
   return {
@@ -361,9 +407,11 @@ function mapScheduleRow(row) {
     name: row.name || 'Auto Refresh',
     platform: row.platform || 'all',
     scheduleType: row.schedule_type || 'daily',
+    runDate: row.run_date || '',
     timeOfDay: row.time_of_day || '08:00',
     intervalMinutes: Number(row.interval_minutes || 360),
     tzOffsetMinutes: Number(row.tz_offset_minutes ?? 420),
+    targetPages: parseTargetPages(row.target_pages),
     enabled: Boolean(row.enabled),
     lastRunAt: row.last_run_at || '',
     nextRunAt: row.next_run_at || '',
@@ -396,7 +444,11 @@ export async function createSchedule(db, ownerEmail, payload = {}) {
   const name = String(payload.name || 'Auto Refresh').trim().slice(0, 80) || 'Auto Refresh';
   const rawPlat = String(payload.platform || 'all').toLowerCase();
   const platform = ['all', 'tiktok', 'youtube', 'facebook'].includes(rawPlat) ? rawPlat : 'all';
-  const scheduleType = payload.scheduleType === 'interval' ? 'interval' : 'daily';
+  const rawType = String(payload.scheduleType || 'daily').toLowerCase();
+  const scheduleType = ['once', 'daily', 'interval'].includes(rawType) ? rawType : 'daily';
+  const runDate = /^\d{4}-\d{2}-\d{2}$/.test(String(payload.runDate || ''))
+    ? String(payload.runDate)
+    : '';
   const timeOfDay = /^\d{1,2}:\d{2}$/.test(String(payload.timeOfDay || ''))
     ? String(payload.timeOfDay).padStart(5, '0')
     : '08:00';
@@ -404,9 +456,11 @@ export async function createSchedule(db, ownerEmail, payload = {}) {
   const tzOffsetMinutes = Number.isFinite(Number(payload.tzOffsetMinutes))
     ? Number(payload.tzOffsetMinutes)
     : 420;
+  const targetPages = parseTargetPages(payload.targetPages);
   const enabled = payload.enabled === false ? 0 : 1;
   const nextRunAt = computeNextRunIso({
     scheduleType,
+    runDate,
     timeOfDay,
     intervalMinutes,
     tzOffsetMinutes
@@ -416,9 +470,9 @@ export async function createSchedule(db, ownerEmail, payload = {}) {
   await db
     .prepare(
       `INSERT INTO refresh_schedules (
-        id, owner_email, name, platform, schedule_type, time_of_day,
-        interval_minutes, tz_offset_minutes, enabled, next_run_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        id, owner_email, name, platform, schedule_type, run_date, time_of_day,
+        interval_minutes, tz_offset_minutes, target_pages, enabled, next_run_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
@@ -426,9 +480,11 @@ export async function createSchedule(db, ownerEmail, payload = {}) {
       name,
       platform,
       scheduleType,
+      runDate,
       timeOfDay,
       intervalMinutes,
       tzOffsetMinutes,
+      JSON.stringify(targetPages),
       enabled,
       nextRunAt,
       nowIso,
@@ -451,12 +507,14 @@ export async function updateSchedule(db, id, ownerEmail, patch = {}) {
     ['all', 'tiktok', 'youtube', 'facebook'].includes(String(patch.platform).toLowerCase())
       ? String(patch.platform).toLowerCase()
       : cur.platform;
-  const scheduleType =
-    patch.scheduleType !== undefined
-      ? patch.scheduleType === 'interval'
-        ? 'interval'
-        : 'daily'
-      : cur.scheduleType;
+  const rawType = patch.scheduleType !== undefined ? String(patch.scheduleType).toLowerCase() : cur.scheduleType;
+  const scheduleType = ['once', 'daily', 'interval'].includes(rawType) ? rawType : cur.scheduleType;
+  const runDate =
+    patch.runDate !== undefined
+      ? /^\d{4}-\d{2}-\d{2}$/.test(String(patch.runDate))
+        ? String(patch.runDate)
+        : ''
+      : cur.runDate;
   const timeOfDay =
     patch.timeOfDay !== undefined && /^\d{1,2}:\d{2}$/.test(String(patch.timeOfDay))
       ? String(patch.timeOfDay).padStart(5, '0')
@@ -469,9 +527,12 @@ export async function updateSchedule(db, id, ownerEmail, patch = {}) {
     patch.tzOffsetMinutes !== undefined && Number.isFinite(Number(patch.tzOffsetMinutes))
       ? Number(patch.tzOffsetMinutes)
       : cur.tzOffsetMinutes;
+  const targetPages =
+    patch.targetPages !== undefined ? parseTargetPages(patch.targetPages) : cur.targetPages;
   const enabled = patch.enabled !== undefined ? (patch.enabled ? 1 : 0) : cur.enabled ? 1 : 0;
   const nextRunAt = computeNextRunIso({
     scheduleType,
+    runDate,
     timeOfDay,
     intervalMinutes,
     tzOffsetMinutes
@@ -481,8 +542,8 @@ export async function updateSchedule(db, id, ownerEmail, patch = {}) {
   await db
     .prepare(
       `UPDATE refresh_schedules
-       SET name = ?, platform = ?, schedule_type = ?, time_of_day = ?,
-           interval_minutes = ?, tz_offset_minutes = ?, enabled = ?,
+       SET name = ?, platform = ?, schedule_type = ?, run_date = ?, time_of_day = ?,
+           interval_minutes = ?, tz_offset_minutes = ?, target_pages = ?, enabled = ?,
            next_run_at = ?, updated_at = ?
        WHERE id = ? AND owner_email = ?`
     )
@@ -490,9 +551,11 @@ export async function updateSchedule(db, id, ownerEmail, patch = {}) {
       name,
       platform,
       scheduleType,
+      runDate,
       timeOfDay,
       intervalMinutes,
       tzOffsetMinutes,
+      JSON.stringify(targetPages),
       enabled,
       nextRunAt,
       nowIso,
@@ -507,20 +570,33 @@ export async function updateSchedule(db, id, ownerEmail, patch = {}) {
 export async function markScheduleRan(db, schedule, statusText = 'Completed') {
   const nowMs = Date.now();
   const nowIso = new Date(nowMs).toISOString();
-  const nextRunAt = computeNextRunIso({
-    scheduleType: schedule.scheduleType,
-    timeOfDay: schedule.timeOfDay,
-    intervalMinutes: schedule.intervalMinutes,
-    tzOffsetMinutes: schedule.tzOffsetMinutes,
-    fromMs: nowMs
-  });
+  const isOnce = schedule.scheduleType === 'once';
+  const nextRunAt = isOnce
+    ? ''
+    : computeNextRunIso({
+        scheduleType: schedule.scheduleType,
+        runDate: '',
+        timeOfDay: schedule.timeOfDay,
+        intervalMinutes: schedule.intervalMinutes,
+        tzOffsetMinutes: schedule.tzOffsetMinutes,
+        fromMs: nowMs
+      });
+  const nextEnabled = isOnce ? 0 : schedule.enabled ? 1 : 0;
   await db
     .prepare(
       `UPDATE refresh_schedules
-       SET last_run_at = ?, next_run_at = ?, last_status = ?, updated_at = ?
+       SET last_run_at = ?, next_run_at = ?, enabled = ?, last_status = ?, updated_at = ?
        WHERE id = ? AND owner_email = ?`
     )
-    .bind(nowIso, nextRunAt, String(statusText || 'Completed').slice(0, 140), nowIso, schedule.id, schedule.ownerEmail)
+    .bind(
+      nowIso,
+      nextRunAt,
+      nextEnabled,
+      String(statusText || 'Completed').slice(0, 140),
+      nowIso,
+      schedule.id,
+      schedule.ownerEmail
+    )
     .run();
   return getScheduleById(db, schedule.id, schedule.ownerEmail);
 }
