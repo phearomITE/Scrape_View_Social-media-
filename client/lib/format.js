@@ -23,6 +23,23 @@ export function formatRelativeTime(iso) {
   return new Date(iso).toLocaleDateString();
 }
 
+export function formatScrapeDateTime(iso) {
+  if (!iso) return { date: '—', time: '' };
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return { date: '—', time: '' };
+  const date = d.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
+  });
+  const time = d.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  });
+  return { date, time };
+}
+
 export const PLATFORM_META = {
   tiktok: {
     label: 'TikTok',

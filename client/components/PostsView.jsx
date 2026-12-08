@@ -22,6 +22,7 @@ import {
 import {
   formatCompact,
   formatRelativeTime,
+  formatScrapeDateTime,
   getPlatformMeta,
   SOURCE_META
 } from '../lib/format.js';
@@ -36,7 +37,7 @@ const PLATFORMS = [
 const SORTS = [
   { id: 'newest', label: 'Newest Scraped' },
   { id: 'views_desc', label: 'Most Views' },
-  { id: 'likes_desc', label: 'Most Likes' },
+  { id: 'likes_desc', label: 'Most Reactions' },
   { id: 'comments_desc', label: 'Most Comments' },
   { id: 'er_desc', label: 'Highest ER%' }
 ];
@@ -326,12 +327,13 @@ export default function PostsView({
                 </th>
                 <th className="px-3 py-3">Content</th>
                 <th className="px-3 py-3 text-right">Views</th>
-                <th className="px-3 py-3 text-right">Likes</th>
+                <th className="px-3 py-3 text-right">Reactions</th>
                 {visibleColumns.comments && <th className="px-3 py-3 text-right">Comments</th>}
                 {visibleColumns.shares && <th className="px-3 py-3 text-right">Shares</th>}
                 {visibleColumns.saves && <th className="px-3 py-3 text-right">Saves</th>}
                 {visibleColumns.engagementRate && <th className="px-3 py-3 text-right">ER %</th>}
                 <th className="px-3 py-3">Updated</th>
+                <th className="px-3 py-3">Time Scrape</th>
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
@@ -454,6 +456,22 @@ export default function PostsView({
                             </span>
                           )}
                         </div>
+                      </td>
+
+                      <td className={`px-3 ${cellPad} whitespace-nowrap font-mono-num`}>
+                        {(() => {
+                          const ts = formatScrapeDateTime(post.scrapedAt);
+                          return (
+                            <div className="flex flex-col">
+                              <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
+                                {ts.time || '—'}
+                              </span>
+                              <span className="text-[10px] text-slate-400 dark:text-slate-500">
+                                {ts.date}
+                              </span>
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       <td className={`px-4 ${cellPad}`}>
@@ -581,7 +599,7 @@ export default function PostsView({
                       </div>
                       <div>
                         <div className="flex items-center gap-1 text-[10px] text-slate-400">
-                          <Heart className="h-3 w-3" /> Likes
+                          <Heart className="h-3 w-3" /> Reactions
                         </div>
                         <div className="mt-0.5 font-mono-num text-xs font-bold text-slate-900 dark:text-white">
                           {formatCompact(post.likes)}
@@ -609,9 +627,17 @@ export default function PostsView({
                   </div>
 
                   <div className="mt-4 flex items-center justify-between border-t border-slate-200/70 pt-3 dark:border-white/[0.06]">
-                    <span className="text-[11px] text-slate-400">
-                      {formatRelativeTime(post.scrapedAt)}
-                    </span>
+                    <div className="flex flex-col">
+                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-300">
+                        {formatRelativeTime(post.scrapedAt)}
+                      </span>
+                      <span className="font-mono-num text-[10px] text-slate-400">
+                        {(() => {
+                          const ts = formatScrapeDateTime(post.scrapedAt);
+                          return ts.time ? `${ts.date} · ${ts.time}` : ts.date;
+                        })()}
+                      </span>
+                    </div>
                     <div className="flex items-center gap-1">
                       <button
                         onClick={() => onRefreshPost(post)}

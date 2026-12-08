@@ -276,7 +276,7 @@ export function buildCsvExport(posts) {
     'URL',
     'Caption',
     'Views',
-    'Likes',
+    'Reactions',
     'Comments',
     'Shares',
     'Saves',

@@ -143,7 +143,7 @@ test('buildCsvExport outputs exact 12 columns with UTF-8 BOM', () => {
   const lines = csv.slice(1).split('\r\n');
   assert.equal(
     lines[0],
-    'Platform,Content Type,Creator,URL,Caption,Views,Likes,Comments,Shares,Saves,Engagement Rate (%),Scraped At (ISO)'
+    'Platform,Content Type,Creator,URL,Caption,Views,Reactions,Comments,Shares,Saves,Engagement Rate (%),Scraped At (ISO)'
   );
   assert.equal(lines.length, 2);
   assert.ok(lines[1].startsWith('TIKTOK,Video,@techpulse.kh,'));
@@ -186,4 +186,23 @@ test('normalizeBrightDataRecord normalizes TikTok, Facebook Reel, and YouTube pa
   assert.equal(fb.creator, 'Khmer Street Eats');
   assert.equal(fb.contentType, 'Reel');
   assert.equal(fb.engagementRate, 6);
+
+  // Verify Facebook sums all reaction types (Like + Love + Care + Angry = 922)
+  const fbReactions = normalizeBrightDataRecord(
+    {
+      page_name: 'Cambodia Beer',
+      content: 'Wedding campaign',
+      likes: 846,
+      num_likes_type: [
+        { type: 'Like', num: 846 },
+        { type: 'Love', num: 70 },
+        { type: 'Care', num: 5 },
+        { type: 'Angry', num: 1 }
+      ],
+      num_comments: 6,
+      num_shares: 40
+    },
+    classifyUrl('https://www.facebook.com/cambodiabeer/posts/123456')
+  );
+  assert.equal(fbReactions.likes, 922);
 });

@@ -240,7 +240,7 @@ export default function ExecutiveReportPage({ posts, user, onExportCsv, onNotify
                     <th className="px-4 py-2.5 text-right">Posts</th>
                     <th className="px-4 py-2.5 text-right">Views</th>
                     <th className="px-4 py-2.5 text-right">SOV %</th>
-                    <th className="px-4 py-2.5 text-right">Likes</th>
+                    <th className="px-4 py-2.5 text-right">Reactions</th>
                     <th className="px-4 py-2.5 text-right">Comments</th>
                     <th className="px-4 py-2.5 text-right">Shares</th>
                     <th className="px-4 py-2.5 text-right">Weighted ER</th>
