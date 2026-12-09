@@ -187,6 +187,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
   const [sourcePlatform, setSourcePlatform] = useState('all');
 
   const slideCanvasRef = useRef(null);
+  const exportStageRef = useRef(null);
   const fileInputRef = useRef(null);
   const replaceInputRef = useRef(null);
   const logoInputRef = useRef(null);
@@ -341,44 +342,55 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
   );
 
   useEffect(() => {
-    if (loading || !report || !posts || posts.length === 0) return;
+    if (loading || !report) return;
     const syncKey = `${report.id}::${postsSig}`;
     if (lastSyncedKeyRef.current === syncKey) return;
     lastSyncedKeyRef.current = syncKey;
 
-    const freshList = buildRowsFromPosts(posts);
+    const freshList = buildRowsFromPosts(posts || []);
     const freshByName = new Map(freshList.map((item) => [item.kolName.toLowerCase(), item]));
     const existingRows = report.rows || [];
-    const existingNames = new Set(
-      existingRows.map((r) => String(r.kolName || '').trim().toLowerCase()).filter(Boolean)
-    );
 
     let changed = false;
-    const syncedRows = existingRows.map((row) => {
+    const syncedRows = [];
+
+    for (const row of existingRows) {
       const key = String(row.kolName || '').trim().toLowerCase();
       const match = freshByName.get(key);
-      if (!match) return row;
-      if (
-        Number(row.posts) !== Number(match.posts) ||
-        Number(row.views) !== Number(match.views) ||
-        Number(row.eng) !== Number(match.eng) ||
-        (!row.platform && match.platform)
-      ) {
+      if (match) {
+        if (
+          Number(row.posts) !== Number(match.posts) ||
+          Number(row.views) !== Number(match.views) ||
+          Number(row.eng) !== Number(match.eng) ||
+          (!row.platform && match.platform)
+        ) {
+          changed = true;
+          syncedRows.push({
+            ...row,
+            platform: row.platform || match.platform,
+            posts: match.posts,
+            views: match.views,
+            eng: match.eng
+          });
+        } else {
+          syncedRows.push(row);
+        }
+      } else if (row.manual) {
+        // Keep manually added KOL rows
+        syncedRows.push(row);
+      } else {
+        // Page was removed from Social Link Extractor -> remove from Campaign Report too
         changed = true;
-        return {
-          ...row,
-          platform: row.platform || match.platform,
-          posts: match.posts,
-          views: match.views,
-          eng: match.eng
-        };
       }
-      return row;
-    });
+    }
+
+    const syncedNames = new Set(
+      syncedRows.map((r) => String(r.kolName || '').trim().toLowerCase()).filter(Boolean)
+    );
 
     // Also append any brand-new pages scraped in Social Link Extractor
     for (const item of freshList) {
-      if (!existingNames.has(item.kolName.toLowerCase())) {
+      if (!syncedNames.has(item.kolName.toLowerCase())) {
         syncedRows.push(item);
         changed = true;
       }
@@ -570,7 +582,8 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
       budget: 0,
       views: 0,
       eng: 0,
-      remark: ''
+      remark: '',
+      manual: true
     };
     updateReport((r) => ({ ...r, rows: [...(r.rows || []), newRow] }));
   };
@@ -680,48 +693,54 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
   };
 
   const handleExportPng = async () => {
-    if (!report || isExportingPng || !slideCanvasRef.current) return;
+    if (!report || isExportingPng) return;
     setIsExportingPng(true);
-    const wasEditing = !previewMode;
     try {
-      if (wasEditing) {
-        setPreviewMode(true);
-        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-        await new Promise((r) => setTimeout(r, 120));
-      }
+      // Wait for off-screen fixed 1600x900 16:9 export stage to mount & settle images
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      await new Promise((r) => setTimeout(r, 160));
+
+      const node = exportStageRef.current;
+      if (!node) throw new Error('Export canvas not ready.');
+
       const { toPng } = await import('html-to-image');
-      const rawDataUrl = await toPng(slideCanvasRef.current, {
-        pixelRatio: 2,
-        backgroundColor: '#ffffff',
-        cacheBust: true
-      });
-
-      // Fit cleanly onto exact 16:9 PowerPoint Widescreen slide size (1920 x 1080)
-      const pptDataUrl = await new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onerror = () => reject(new Error('Failed to compose 16:9 PowerPoint PNG'));
-        img.onload = () => {
-          const PPT_W = 1920;
-          const PPT_H = 1080;
-          const canvas = document.createElement('canvas');
-          canvas.width = PPT_W;
-          canvas.height = PPT_H;
-          const ctx = canvas.getContext('2d');
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, PPT_W, PPT_H);
-
-          const scale = Math.min(PPT_W / img.width, PPT_H / img.height);
-          const drawW = Math.round(img.width * scale);
-          const drawH = Math.round(img.height * scale);
-          const offsetX = Math.round((PPT_W - drawW) / 2);
-          const offsetY = Math.round((PPT_H - drawH) / 2);
-          ctx.imageSmoothingEnabled = true;
-          ctx.imageSmoothingQuality = 'high';
-          ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
-          resolve(canvas.toDataURL('image/png'));
-        };
-        img.src = rawDataUrl;
-      });
+      let pngDataUrl = '';
+      try {
+        // 1600 x 900 at pixelRatio 2.8 = exact 4480 x 2520 px (16:9 Widescreen PowerPoint & Telegram HD)
+        pngDataUrl = await toPng(node, {
+          width: 1600,
+          height: 900,
+          pixelRatio: 2.8,
+          backgroundColor: '#ffffff',
+          cacheBust: true
+        });
+      } catch {
+        // Mobile Safari / lower-memory fallback: render at 2x and scale cleanly onto 4480 x 2520
+        const fallbackUrl = await toPng(node, {
+          width: 1600,
+          height: 900,
+          pixelRatio: 2,
+          backgroundColor: '#ffffff',
+          cacheBust: true
+        });
+        pngDataUrl = await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Failed to scale PNG'));
+          img.onload = () => {
+            const c = document.createElement('canvas');
+            c.width = 4480;
+            c.height = 2520;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, 4480, 2520);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(img, 0, 0, 4480, 2520);
+            resolve(c.toDataURL('image/png'));
+          };
+          img.src = fallbackUrl;
+        });
+      }
 
       const safeTitle =
         `${report.titleRed || ''} ${report.titleBlack || ''}`
@@ -729,16 +748,15 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
           .replace(/[^a-zA-Z0-9_-]+/g, '_')
           .slice(0, 45) || 'Campaign_Report';
       const a = document.createElement('a');
-      a.href = pptDataUrl;
-      a.download = `ChipMong_${safeTitle}_1920x1080.png`;
+      a.href = pngDataUrl;
+      a.download = `ChipMong_${safeTitle}_4480x2520.png`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      onNotify?.('Exported 1920×1080 (16:9 PowerPoint) Slide PNG.', 'success');
+      onNotify?.('Exported 4480×2520 (16:9 Widescreen) Slide PNG.', 'success');
     } catch (err) {
       onNotify?.(err?.message || 'PNG export failed.', 'error');
     } finally {
-      if (wasEditing) setPreviewMode(false);
       setIsExportingPng(false);
     }
   };
@@ -1832,6 +1850,307 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
           </div>
         </div>
       </div>
+
+      {/* =================================================================== */}
+      {/* OFF-SCREEN FIXED 16:9 EXPORT STAGE (1600x900 @ 2.8x = 4480x2520 px) */}
+      {/* Guarantees identical full-bleed 16:9 PowerPoint/Telegram PNG on     */}
+      {/* Desktop, Tablet, Android & iPhone with ZERO scrollbars or cut-off!  */}
+      {/* =================================================================== */}
+      {isExportingPng && (() => {
+        const expRows = report.rows || [];
+        const expImgs = (report.images || []).slice(0, 10);
+        const hasImgs = expImgs.length > 0;
+        const dense = expRows.length >= 12 || (expRows.length >= 9 && hasImgs);
+        const ultraDense = expRows.length >= 15 && hasImgs;
+        const rowPadY = ultraDense ? '2px' : dense ? '4px' : '6px';
+        const rowFont = ultraDense ? '11px' : dense ? '12px' : '13px';
+        const imgHeight = ultraDense ? 115 : expRows.length >= 11 ? 140 : 185;
+
+        return (
+          <div
+            style={{
+              position: 'fixed',
+              left: '-10000px',
+              top: 0,
+              zIndex: -1,
+              pointerEvents: 'none'
+            }}
+          >
+            <div
+              ref={exportStageRef}
+              style={{
+                width: '1600px',
+                height: '900px',
+                backgroundColor: '#ffffff',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                overflow: 'hidden',
+                fontFamily: 'Inter, "Segoe UI", system-ui, -apple-system, sans-serif',
+                color: '#0f172a'
+              }}
+            >
+              {/* Main Slide Body */}
+              <div
+                style={{
+                  flex: 1,
+                  padding: '24px 40px 14px 40px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  minHeight: 0
+                }}
+              >
+                {/* 1. Header */}
+                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '24px' }}>
+                  <div>
+                    <div style={{ fontSize: '34px', fontWeight: 900, lineHeight: 1.1, letterSpacing: '-0.02em', textTransform: 'uppercase' }}>
+                      <span style={{ color: '#D91E18' }}>{report.titleRed}</span>{' '}
+                      <span style={{ color: '#0f172a' }}>{report.titleBlack}</span>
+                    </div>
+                    <div style={{ marginTop: '4px', fontSize: '14px', fontWeight: 500, color: '#64748b' }}>
+                      {report.subtitle}
+                    </div>
+                  </div>
+                  <img
+                    src={activeLogo}
+                    alt="Brand Logo"
+                    style={{ height: '66px', width: 'auto', objectFit: 'contain' }}
+                  />
+                </div>
+
+                {/* 2. Five Executive KPI Cards (Always 5 columns side-by-side) */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '14px', marginTop: '12px' }}>
+                  <div style={{ backgroundColor: '#F1F5F9', borderLeft: '5px solid #1E5AA8', borderRadius: '8px', padding: '10px 16px' }}>
+                    <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.06em', color: '#64748b', textTransform: 'uppercase' }}>
+                      {cfg.kpiPostsLabel}
+                    </div>
+                    <div style={{ marginTop: '4px', fontSize: '28px', fontWeight: 800, color: '#0f172a' }}>
+                      {cfg.kpiPostsVal || totals.totalPosts.toLocaleString()}
+                    </div>
+                  </div>
+
+                  <div style={{ backgroundColor: '#F1F5F9', borderLeft: '5px solid #008037', borderRadius: '8px', padding: '10px 16px' }}>
+                    <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.06em', color: '#64748b', textTransform: 'uppercase' }}>
+                      {cfg.kpiBudgetLabel}
+                    </div>
+                    <div style={{ marginTop: '4px', fontSize: '28px', fontWeight: 800, color: '#0f172a' }}>
+                      {cfg.kpiBudgetVal || `${curr}${formatMoney(totals.totalBudget, 0)}`}
+                    </div>
+                  </div>
+
+                  <div style={{ backgroundColor: '#F1F5F9', borderLeft: '5px solid #1E5AA8', borderRadius: '8px', padding: '10px 16px' }}>
+                    <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.06em', color: '#64748b', textTransform: 'uppercase' }}>
+                      {cfg.kpiViewsLabel}
+                    </div>
+                    <div style={{ marginTop: '4px', fontSize: '28px', fontWeight: 800, color: '#0f172a' }}>
+                      {cfg.kpiViewsVal || formatKpiK(totals.totalViews)}
+                    </div>
+                  </div>
+
+                  <div style={{ backgroundColor: '#F1F5F9', borderLeft: '5px solid #008037', borderRadius: '8px', padding: '10px 16px' }}>
+                    <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.06em', color: '#64748b', textTransform: 'uppercase' }}>
+                      {cfg.kpiEngLabel}
+                    </div>
+                    <div style={{ marginTop: '4px', fontSize: '28px', fontWeight: 800, color: '#0f172a' }}>
+                      {cfg.kpiEngVal || formatKpiK(totals.totalEng)}
+                    </div>
+                  </div>
+
+                  <div style={{ backgroundColor: '#F1F5F9', borderLeft: '5px solid #1E5AA8', borderRadius: '8px', padding: '10px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '6px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                      <span style={{ fontSize: '10.5px', fontWeight: 700, letterSpacing: '0.05em', color: '#64748b', textTransform: 'uppercase' }}>
+                        {cfg.kpiErLabel}
+                      </span>
+                      <span style={{ fontSize: '18px', fontWeight: 800, color: '#0f172a' }}>
+                        {cfg.kpiErVal || `${totals.engRate.toFixed(2)}%`}
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                      <span style={{ fontSize: '10.5px', fontWeight: 700, letterSpacing: '0.05em', color: '#64748b', textTransform: 'uppercase' }}>
+                        {cfg.kpiCpmLabel}
+                      </span>
+                      <span style={{ fontSize: '18px', fontWeight: 800, color: '#0f172a' }}>
+                        {cfg.kpiCpmVal || `${curr}${formatMoney(totals.costPer1k, 2)}`}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Full-Width 10-Column KOL Table (Zero scrollbars, Zero cut-off!) */}
+                <div style={{ marginTop: '12px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: rowFont }}>
+                    <thead>
+                      <tr style={{ color: '#ffffff', fontWeight: 700, fontSize: dense ? '11.5px' : '12.5px' }}>
+                        <th style={{ width: '44px', backgroundColor: '#2B5EA7', border: '1px solid rgba(255,255,255,0.2)', padding: '6px 6px', textAlign: 'center' }}>{cfg.colNo}</th>
+                        <th style={{ backgroundColor: '#2B5EA7', border: '1px solid rgba(255,255,255,0.2)', padding: '6px 10px', textAlign: 'left' }}>{cfg.colKol}</th>
+                        <th style={{ width: '108px', backgroundColor: '#2B5EA7', border: '1px solid rgba(255,255,255,0.2)', padding: '6px 8px', textAlign: 'center' }}>{cfg.colPlatform}</th>
+                        <th style={{ width: '82px', backgroundColor: '#2B5EA7', border: '1px solid rgba(255,255,255,0.2)', padding: '6px 8px', textAlign: 'center' }}>{cfg.colPosts}</th>
+                        <th style={{ width: '108px', backgroundColor: '#2B5EA7', border: '1px solid rgba(255,255,255,0.2)', padding: '6px 8px', textAlign: 'center' }}>{cfg.colBudget}</th>
+                        <th style={{ width: '106px', backgroundColor: '#2B5EA7', border: '1px solid rgba(255,255,255,0.2)', padding: '6px 8px', textAlign: 'center' }}>{cfg.colViews}</th>
+                        <th style={{ width: '98px', backgroundColor: '#2B5EA7', border: '1px solid rgba(255,255,255,0.2)', padding: '6px 8px', textAlign: 'center' }}>{cfg.colEng}</th>
+                        <th style={{ width: '94px', backgroundColor: '#E11D2E', border: '1px solid rgba(255,255,255,0.2)', padding: '6px 8px', textAlign: 'center' }}>{cfg.colEr}</th>
+                        <th style={{ width: '112px', backgroundColor: '#E11D2E', border: '1px solid rgba(255,255,255,0.2)', padding: '6px 8px', textAlign: 'center' }}>{cfg.colCpm}</th>
+                        <th style={{ width: '220px', backgroundColor: '#2B5EA7', border: '1px solid rgba(255,255,255,0.2)', padding: '6px 10px', textAlign: 'center' }}>{cfg.colRemark}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {expRows.map((row, idx) => {
+                        const views = Number(row.views || 0);
+                        const eng = Number(row.eng || 0);
+                        const budget = Number(row.budget || 0);
+                        const er = views > 0 ? (eng / views) * 100 : 0;
+                        const cpm = views > 0 ? budget / (views / 1000) : 0;
+                        const plStr = String(row.platform || '').toLowerCase();
+                        const plStyle =
+                          plStr === 'tiktok'
+                            ? { bg: '#CCFBF1', fg: '#0F766E' }
+                            : plStr === 'facebook'
+                              ? { bg: '#DBEAFE', fg: '#1D4ED8' }
+                              : plStr === 'youtube'
+                                ? { bg: '#FEE2E2', fg: '#B91C1C' }
+                                : { bg: '#F1F5F9', fg: '#334155' };
+
+                        return (
+                          <tr key={`exp-${row.id}`} style={{ backgroundColor: idx % 2 === 1 ? '#F8FAFC' : '#FFFFFF' }}>
+                            <td style={{ border: '1px solid #E2E8F0', padding: `${rowPadY} 6px`, textAlign: 'center', fontWeight: 600, color: '#64748b' }}>{idx + 1}</td>
+                            <td style={{ border: '1px solid #E2E8F0', padding: `${rowPadY} 10px`, fontWeight: 600, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '340px' }}>{row.kolName}</td>
+                            <td style={{ border: '1px solid #E2E8F0', padding: `${rowPadY} 6px`, textAlign: 'center' }}>
+                              <span style={{ display: 'inline-block', padding: '1px 8px', borderRadius: '9999px', fontSize: '10.5px', fontWeight: 700, backgroundColor: plStyle.bg, color: plStyle.fg }}>
+                                {row.platform || '—'}
+                              </span>
+                            </td>
+                            <td style={{ border: '1px solid #E2E8F0', padding: `${rowPadY} 6px`, textAlign: 'center' }}>{row.posts}</td>
+                            <td style={{ border: '1px solid #E2E8F0', padding: `${rowPadY} 8px` }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                <span style={{ color: '#64748b' }}>{curr}</span>
+                                <span>{formatMoney(budget, 0)}</span>
+                              </div>
+                            </td>
+                            <td style={{ border: '1px solid #E2E8F0', padding: `${rowPadY} 8px`, textAlign: 'center' }}>{formatSlideK(views)}</td>
+                            <td style={{ border: '1px solid #E2E8F0', padding: `${rowPadY} 8px`, textAlign: 'center' }}>{formatSlideK(eng)}</td>
+                            <td style={{ border: '1px solid #E2E8F0', padding: `${rowPadY} 8px`, textAlign: 'center', fontWeight: 700 }}>{row.erOverride || `${er.toFixed(2)}%`}</td>
+                            <td style={{ border: '1px solid #E2E8F0', padding: `${rowPadY} 8px`, fontWeight: 700 }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                <span style={{ color: '#64748b' }}>{curr}</span>
+                                <span>{row.cpmOverride || formatMoney(cpm, 2)}</span>
+                              </div>
+                            </td>
+                            <td style={{ border: '1px solid #E2E8F0', padding: `${rowPadY} 10px`, color: '#334155', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '220px' }}>{row.remark}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr style={{ color: '#ffffff', fontWeight: 800, fontSize: dense ? '12px' : '13px' }}>
+                        <td colSpan={3} style={{ backgroundColor: '#2B5EA7', border: '1px solid rgba(255,255,255,0.2)', padding: '7px 10px', textAlign: 'center' }}>
+                          {cfg.grandTotalLabel}
+                        </td>
+                        <td style={{ backgroundColor: '#2B5EA7', border: '1px solid rgba(255,255,255,0.2)', padding: '7px 8px', textAlign: 'center' }}>
+                          {cfg.totPostsVal || totals.totalPosts.toLocaleString()}
+                        </td>
+                        <td style={{ backgroundColor: '#2B5EA7', border: '1px solid rgba(255,255,255,0.2)', padding: '7px 8px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                            <span>{curr}</span>
+                            <span>{cfg.totBudgetVal || formatMoney(totals.totalBudget, 0)}</span>
+                          </div>
+                        </td>
+                        <td style={{ backgroundColor: '#2B5EA7', border: '1px solid rgba(255,255,255,0.2)', padding: '7px 8px', textAlign: 'center' }}>
+                          {cfg.totViewsVal || formatSlideK(totals.totalViews)}
+                        </td>
+                        <td style={{ backgroundColor: '#2B5EA7', border: '1px solid rgba(255,255,255,0.2)', padding: '7px 8px', textAlign: 'center' }}>
+                          {cfg.totEngVal || formatSlideK(totals.totalEng)}
+                        </td>
+                        <td style={{ backgroundColor: '#E11D2E', border: '1px solid rgba(255,255,255,0.2)', padding: '7px 8px', textAlign: 'center' }}>
+                          {cfg.totErVal || `${totals.engRate.toFixed(2)}%`}
+                        </td>
+                        <td style={{ backgroundColor: '#E11D2E', border: '1px solid rgba(255,255,255,0.2)', padding: '7px 8px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                            <span>{curr}</span>
+                            <span>{cfg.totCpmVal || formatMoney(totals.costPer1k, 2)}</span>
+                          </div>
+                        </td>
+                        <td style={{ backgroundColor: '#2B5EA7', border: '1px solid rgba(255,255,255,0.2)', padding: '7px 10px' }}>
+                          {cfg.totRemarkVal}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+
+                {/* 4. Bottom Media Strip (Horizontal, never wraps weirdly!) */}
+                {hasImgs && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '12px', height: `${imgHeight}px` }}>
+                    {expImgs.map((img) => (
+                      <div
+                        key={`exp-img-${img.id}`}
+                        style={{
+                          height: '100%',
+                          aspectRatio: '9 / 16',
+                          borderRadius: '6px',
+                          overflow: 'hidden',
+                          border: '1px solid #CBD5E1',
+                          backgroundColor: '#F1F5F9',
+                          flexShrink: 0
+                        }}
+                      >
+                        <img
+                          src={img.src}
+                          alt={img.caption || 'Campaign media'}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 5. Full-Bleed Edge-to-Edge Chip Mong Footer Ribbon */}
+              <div
+                style={{
+                  height: '54px',
+                  width: '100%',
+                  backgroundColor: '#008037',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexShrink: 0
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', paddingLeft: '36px' }}>
+                  <img
+                    src={activeLogo}
+                    alt="Brand Logo"
+                    style={{ height: '38px', width: '38px', borderRadius: '9999px', backgroundColor: '#ffffff', objectFit: 'contain', padding: '2px' }}
+                  />
+                  <div style={{ color: '#ffffff', lineHeight: 1.1 }}>
+                    <div style={{ fontSize: '16px', fontWeight: 900, letterSpacing: '0.04em' }}>{cfg.brandTop}</div>
+                    <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.06em' }}>{cfg.brandSub}</div>
+                  </div>
+                </div>
+                <div
+                  style={{
+                    height: '100%',
+                    minWidth: '40%',
+                    backgroundColor: '#C8102E',
+                    clipPath: 'polygon(34px 0, 100% 0, 100% 100%, 0 100%)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'flex-end',
+                    paddingLeft: '54px',
+                    paddingRight: '36px',
+                    color: '#ffffff',
+                    fontSize: '20px',
+                    fontWeight: 800
+                  }}
+                >
+                  {report.footerKhmer}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
