@@ -12,7 +12,6 @@ import CreatorLeaderboardPage from './components/CreatorLeaderboardPage.jsx';
 import ContentIntelligencePage from './components/ContentIntelligencePage.jsx';
 import ExecutiveReportPage from './components/ExecutiveReportPage.jsx';
 import MonthlyTrackerPage from './components/MonthlyTrackerPage.jsx';
-import AutoSchedulesPage from './components/AutoSchedulesPage.jsx';
 import CampaignReportBuilderPage from './components/CampaignReportBuilderPage.jsx';
 import PostsView from './components/PostsView.jsx';
 import EditMetricsModal from './components/EditMetricsModal.jsx';
@@ -32,12 +31,7 @@ import {
   updatePostMetrics,
   deleteTrackedPost,
   clearAllPosts,
-  getCsvExportUrl,
-  fetchSchedules,
-  createRefreshSchedule,
-  updateRefreshSchedule,
-  deleteRefreshSchedule,
-  runRefreshScheduleNow
+  getCsvExportUrl
 } from './lib/api.js';
 import { exportDashboardExcel } from './lib/excelExport.js';
 
@@ -105,10 +99,6 @@ export default function App() {
   });
 
   const [activeJobs, setActiveJobs] = useState([]);
-  const [schedules, setSchedules] = useState([]);
-  const [schedulesLoading, setSchedulesLoading] = useState(false);
-  const [runningScheduleId, setRunningScheduleId] = useState(null);
-  const runningScheduleRef = useRef(false);
   const [isScraping, setIsScraping] = useState(false);
   const [isRefreshingAll, setIsRefreshingAll] = useState(false);
   const [isBulkRefreshing, setIsBulkRefreshing] = useState(false);
@@ -188,26 +178,6 @@ export default function App() {
   useEffect(() => {
     fetchHealth().then(setHealth).catch(() => {});
   }, []);
-
-  const loadSchedules = useCallback(async () => {
-    if (!user?.email) {
-      setSchedules([]);
-      return;
-    }
-    setSchedulesLoading(true);
-    try {
-      const res = await fetchSchedules();
-      setSchedules(res.results || []);
-    } catch {
-      // ignore initial schedule load error
-    } finally {
-      setSchedulesLoading(false);
-    }
-  }, [user?.email]);
-
-  useEffect(() => {
-    loadSchedules();
-  }, [loadSchedules]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -341,97 +311,6 @@ export default function App() {
       setIsScraping(false);
     }
   };
-
-  const handleCreateSchedule = async (payload) => {
-    try {
-      const res = await createRefreshSchedule(payload);
-      if (res?.result) {
-        setSchedules((prev) => [res.result, ...prev]);
-        pushToast(`Schedule "${res.result.name}" saved.`, 'success');
-        return true;
-      }
-      return false;
-    } catch (err) {
-      pushToast(err.message || 'Failed to save schedule', 'error');
-      return false;
-    }
-  };
-
-  const handleToggleSchedule = async (sch) => {
-    try {
-      const res = await updateRefreshSchedule(sch.id, { enabled: !sch.enabled });
-      if (res?.result) {
-        setSchedules((prev) => prev.map((s) => (s.id === sch.id ? res.result : s)));
-        pushToast(
-          `Schedule "${sch.name}" ${res.result.enabled ? 'activated' : 'paused'}.`,
-          'info'
-        );
-      }
-    } catch (err) {
-      pushToast(err.message || 'Failed to update schedule', 'error');
-    }
-  };
-
-  const handleDeleteSchedule = async (sch) => {
-    try {
-      await deleteRefreshSchedule(sch.id);
-      setSchedules((prev) => prev.filter((s) => s.id !== sch.id));
-      pushToast(`Deleted schedule "${sch.name}".`, 'info');
-    } catch (err) {
-      pushToast(err.message || 'Failed to delete schedule', 'error');
-    }
-  };
-
-  const handleRunScheduleNow = useCallback(
-    async (sch, { silent = false } = {}) => {
-      if (runningScheduleRef.current) return;
-      runningScheduleRef.current = true;
-      setRunningScheduleId(sch.id);
-      try {
-        const res = await runRefreshScheduleNow(sch.id, { brightData: brightDataConfig });
-        if (res?.schedule) {
-          setSchedules((prev) => prev.map((s) => (s.id === sch.id ? res.schedule : s)));
-        }
-        const processed = res?.processed || 0;
-        const pendingJobs = Array.isArray(res?.jobs) ? res.jobs : [];
-        if (processed > 0) {
-          await loadPosts();
-        }
-        if (pendingJobs.length > 0) {
-          pollBrightDataJobs(pendingJobs);
-        }
-        if (!silent || processed > 0 || pendingJobs.length > 0) {
-          pushToast(
-            `Schedule "${sch.name}" ran: ${processed} instant${
-              pendingJobs.length ? ` · ${pendingJobs.length} background job(s)` : ''
-            }.`,
-            'success'
-          );
-        }
-      } catch (err) {
-        pushToast(err.message || `Schedule "${sch.name}" failed`, 'error');
-      } finally {
-        runningScheduleRef.current = false;
-        setRunningScheduleId(null);
-      }
-    },
-    [brightDataConfig, loadPosts, pollBrightDataJobs, pushToast]
-  );
-
-  useEffect(() => {
-    if (!user?.email || schedules.length === 0) return;
-    const id = setInterval(() => {
-      if (runningScheduleRef.current) return;
-      const now = Date.now();
-      const due = schedules.find(
-        (s) => s.enabled && s.nextRunAt && new Date(s.nextRunAt).getTime() <= now
-      );
-      if (due) {
-        handleRunScheduleNow(due, { silent: true });
-      }
-    }, 30000);
-    return () => clearInterval(id);
-  }, [user?.email, schedules, handleRunScheduleNow]);
 
   const handleRefreshAll = async () => {
     if (!posts.length) {
@@ -760,29 +639,6 @@ export default function App() {
                 className="space-y-5"
               >
                 <MonthlyTrackerPage posts={posts} />
-              </motion.div>
-            )}
-
-            {activeTab === 'schedules' && (
-              <motion.div
-                key="schedules"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.25 }}
-                className="space-y-5"
-              >
-                <ActiveJobsBanner jobs={activeJobs} onCancelJob={handleCancelJob} />
-                <AutoSchedulesPage
-                  posts={posts}
-                  schedules={schedules}
-                  loading={schedulesLoading}
-                  runningId={runningScheduleId}
-                  onCreateSchedule={handleCreateSchedule}
-                  onToggleSchedule={handleToggleSchedule}
-                  onRunNow={handleRunScheduleNow}
-                  onDeleteSchedule={handleDeleteSchedule}
-                />
               </motion.div>
             )}
 

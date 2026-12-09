@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Radar,
   CalendarDays,
-  Clock,
   Presentation,
   FileText,
   X,
@@ -19,7 +18,6 @@ const NAV_GROUPS = [
     items: [
       { id: 'scraper', label: 'Link Extractor', icon: Radar },
       { id: 'monthly', label: 'Monthly Tracker', icon: CalendarDays },
-      { id: 'schedules', label: 'Auto Schedules', icon: Clock },
       { id: 'campaignReport', label: 'Campaign Report', icon: Presentation },
       { id: 'reports', label: 'Executive Reports', icon: FileText }
     ]
