@@ -21,7 +21,8 @@ import {
   Loader2,
   RefreshCw,
   FilePlus2,
-  Camera
+  Camera,
+  Image as ImageIcon
 } from 'lucide-react';
 import brandLogo from '../assets/chipmong-foodbev-logo.jpg';
 import {
@@ -53,7 +54,20 @@ const DEFAULT_CONFIG = {
   currency: '$',
   brandTop: 'CHIP MONG',
   brandSub: 'FoodBev',
-  customLogo: ''
+  customLogo: '',
+  kpiPostsVal: '',
+  kpiBudgetVal: '',
+  kpiViewsVal: '',
+  kpiEngVal: '',
+  kpiErVal: '',
+  kpiCpmVal: '',
+  totPostsVal: '',
+  totBudgetVal: '',
+  totViewsVal: '',
+  totEngVal: '',
+  totErVal: '',
+  totCpmVal: '',
+  totRemarkVal: ''
 };
 
 function mergeConfig(cfg = {}) {
@@ -168,9 +182,11 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
   const [saveState, setSaveState] = useState('saved'); // 'saved' | 'saving' | 'error'
   const [previewMode, setPreviewMode] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [isExportingPng, setIsExportingPng] = useState(false);
   const [creating, setCreating] = useState(false);
   const [sourcePlatform, setSourcePlatform] = useState('all');
 
+  const slideCanvasRef = useRef(null);
   const fileInputRef = useRef(null);
   const replaceInputRef = useRef(null);
   const logoInputRef = useRef(null);
@@ -663,6 +679,70 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
     }
   };
 
+  const handleExportPng = async () => {
+    if (!report || isExportingPng || !slideCanvasRef.current) return;
+    setIsExportingPng(true);
+    const wasEditing = !previewMode;
+    try {
+      if (wasEditing) {
+        setPreviewMode(true);
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        await new Promise((r) => setTimeout(r, 120));
+      }
+      const { toPng } = await import('html-to-image');
+      const rawDataUrl = await toPng(slideCanvasRef.current, {
+        pixelRatio: 2,
+        backgroundColor: '#ffffff',
+        cacheBust: true
+      });
+
+      // Fit cleanly onto exact 16:9 PowerPoint Widescreen slide size (1920 x 1080)
+      const pptDataUrl = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Failed to compose 16:9 PowerPoint PNG'));
+        img.onload = () => {
+          const PPT_W = 1920;
+          const PPT_H = 1080;
+          const canvas = document.createElement('canvas');
+          canvas.width = PPT_W;
+          canvas.height = PPT_H;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, PPT_W, PPT_H);
+
+          const scale = Math.min(PPT_W / img.width, PPT_H / img.height);
+          const drawW = Math.round(img.width * scale);
+          const drawH = Math.round(img.height * scale);
+          const offsetX = Math.round((PPT_W - drawW) / 2);
+          const offsetY = Math.round((PPT_H - drawH) / 2);
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+          resolve(canvas.toDataURL('image/png'));
+        };
+        img.src = rawDataUrl;
+      });
+
+      const safeTitle =
+        `${report.titleRed || ''} ${report.titleBlack || ''}`
+          .trim()
+          .replace(/[^a-zA-Z0-9_-]+/g, '_')
+          .slice(0, 45) || 'Campaign_Report';
+      const a = document.createElement('a');
+      a.href = pptDataUrl;
+      a.download = `ChipMong_${safeTitle}_1920x1080.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      onNotify?.('Exported 1920×1080 (16:9 PowerPoint) Slide PNG.', 'success');
+    } catch (err) {
+      onNotify?.(err?.message || 'PNG export failed.', 'error');
+    } finally {
+      if (wasEditing) setPreviewMode(false);
+      setIsExportingPng(false);
+    }
+  };
+
   const handlePrintSlide = () => {
     if (!previewMode) setPreviewMode(true);
     setTimeout(() => window.print(), 120);
@@ -732,6 +812,15 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
       <input ref={fileInputRef} type="file" accept="image/*" multiple onChange={handleUploadImages} className="hidden" />
       <input ref={replaceInputRef} type="file" accept="image/*" onChange={handleReplaceImage} className="hidden" />
       <input ref={logoInputRef} type="file" accept="image/*" onChange={handleUploadLogo} className="hidden" />
+      <datalist id="campaign-platform-options">
+        <option value="TikTok" />
+        <option value="Facebook" />
+        <option value="YouTube" />
+        <option value="TikTok, Facebook" />
+        <option value="Facebook, YouTube" />
+        <option value="TikTok, YouTube" />
+        <option value="All" />
+      </datalist>
 
       {/* Top Production Control Bar (Hidden on Print) */}
       <motion.div
@@ -860,6 +949,16 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
 
           <button
             type="button"
+            onClick={handleExportPng}
+            disabled={isExportingPng}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-blue-600/25 bg-blue-50/80 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100/70 disabled:opacity-60 dark:border-blue-400/25 dark:bg-blue-500/15 dark:text-blue-300"
+          >
+            <ImageIcon className="h-3.5 w-3.5" />
+            {isExportingPng ? 'Rendering…' : 'Export PNG'}
+          </button>
+
+          <button
+            type="button"
             onClick={handlePrintSlide}
             className="accent-btn inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold text-white transition"
           >
@@ -873,6 +972,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
       {/* FULLY EDITABLE CAMPAIGN SLIDE CANVAS (Production D1-Backed)         */}
       {/* =================================================================== */}
       <div
+        ref={slideCanvasRef}
         id="campaign-slide-canvas"
         className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-md"
         style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
@@ -974,7 +1074,17 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                 />
               )}
               <div className="mt-1 font-display text-2xl font-extrabold text-slate-900">
-                {totals.totalPosts.toLocaleString()}
+                {previewMode ? (
+                  cfg.kpiPostsVal || totals.totalPosts.toLocaleString()
+                ) : (
+                  <input
+                    type="text"
+                    value={cfg.kpiPostsVal}
+                    onChange={(e) => updateConfig('kpiPostsVal', e.target.value)}
+                    placeholder={totals.totalPosts.toLocaleString()}
+                    className="w-full bg-transparent font-display text-2xl font-extrabold text-slate-900 placeholder:text-slate-900 focus:bg-white focus:outline-none"
+                  />
+                )}
               </div>
             </div>
 
@@ -996,8 +1106,17 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                 />
               )}
               <div className="mt-1 font-display text-2xl font-extrabold text-slate-900">
-                {curr}
-                {formatMoney(totals.totalBudget, 0)}
+                {previewMode ? (
+                  cfg.kpiBudgetVal || `${curr}${formatMoney(totals.totalBudget, 0)}`
+                ) : (
+                  <input
+                    type="text"
+                    value={cfg.kpiBudgetVal}
+                    onChange={(e) => updateConfig('kpiBudgetVal', e.target.value)}
+                    placeholder={`${curr}${formatMoney(totals.totalBudget, 0)}`}
+                    className="w-full bg-transparent font-display text-2xl font-extrabold text-slate-900 placeholder:text-slate-900 focus:bg-white focus:outline-none"
+                  />
+                )}
               </div>
             </div>
 
@@ -1019,7 +1138,17 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                 />
               )}
               <div className="mt-1 font-display text-2xl font-extrabold text-slate-900">
-                {formatKpiK(totals.totalViews)}
+                {previewMode ? (
+                  cfg.kpiViewsVal || formatKpiK(totals.totalViews)
+                ) : (
+                  <input
+                    type="text"
+                    value={cfg.kpiViewsVal}
+                    onChange={(e) => updateConfig('kpiViewsVal', e.target.value)}
+                    placeholder={formatKpiK(totals.totalViews)}
+                    className="w-full bg-transparent font-display text-2xl font-extrabold text-slate-900 placeholder:text-slate-900 focus:bg-white focus:outline-none"
+                  />
+                )}
               </div>
             </div>
 
@@ -1041,7 +1170,17 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                 />
               )}
               <div className="mt-1 font-display text-2xl font-extrabold text-slate-900">
-                {formatKpiK(totals.totalEng)}
+                {previewMode ? (
+                  cfg.kpiEngVal || formatKpiK(totals.totalEng)
+                ) : (
+                  <input
+                    type="text"
+                    value={cfg.kpiEngVal}
+                    onChange={(e) => updateConfig('kpiEngVal', e.target.value)}
+                    placeholder={formatKpiK(totals.totalEng)}
+                    className="w-full bg-transparent font-display text-2xl font-extrabold text-slate-900 placeholder:text-slate-900 focus:bg-white focus:outline-none"
+                  />
+                )}
               </div>
             </div>
 
@@ -1063,9 +1202,19 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                     className="w-28 bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-500 focus:bg-white focus:outline-none"
                   />
                 )}
-                <span className="font-display text-base font-extrabold text-slate-900">
-                  {totals.engRate.toFixed(2)}%
-                </span>
+                {previewMode ? (
+                  <span className="font-display text-base font-extrabold text-slate-900">
+                    {cfg.kpiErVal || `${totals.engRate.toFixed(2)}%`}
+                  </span>
+                ) : (
+                  <input
+                    type="text"
+                    value={cfg.kpiErVal}
+                    onChange={(e) => updateConfig('kpiErVal', e.target.value)}
+                    placeholder={`${totals.engRate.toFixed(2)}%`}
+                    className="w-20 bg-transparent text-right font-display text-base font-extrabold text-slate-900 placeholder:text-slate-900 focus:bg-white focus:outline-none"
+                  />
+                )}
               </div>
               <div className="flex items-baseline justify-between gap-2">
                 {previewMode ? (
@@ -1080,10 +1229,19 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                     className="w-28 bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-500 focus:bg-white focus:outline-none"
                   />
                 )}
-                <span className="font-display text-base font-extrabold text-slate-900">
-                  {curr}
-                  {formatMoney(totals.costPer1k, 2)}
-                </span>
+                {previewMode ? (
+                  <span className="font-display text-base font-extrabold text-slate-900">
+                    {cfg.kpiCpmVal || `${curr}${formatMoney(totals.costPer1k, 2)}`}
+                  </span>
+                ) : (
+                  <input
+                    type="text"
+                    value={cfg.kpiCpmVal}
+                    onChange={(e) => updateConfig('kpiCpmVal', e.target.value)}
+                    placeholder={`${curr}${formatMoney(totals.costPer1k, 2)}`}
+                    className="w-20 bg-transparent text-right font-display text-base font-extrabold text-slate-900 placeholder:text-slate-900 focus:bg-white focus:outline-none"
+                  />
+                )}
               </div>
             </div>
           </div>
@@ -1165,7 +1323,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                         )}
                       </td>
 
-                      {/* Platform (TikTok / Facebook / YouTube) */}
+                      {/* Platform (TikTok / Facebook / YouTube — fully editable text + suggestions) */}
                       <td className="border border-slate-200 px-2 py-1 text-center">
                         {previewMode ? (
                           <span
@@ -1176,25 +1334,14 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                             {row.platform || '—'}
                           </span>
                         ) : (
-                          <select
-                            value={
-                              ['TikTok', 'Facebook', 'YouTube', 'TikTok, Facebook', 'Facebook, YouTube', 'TikTok, YouTube', 'All'].includes(
-                                row.platform
-                              )
-                                ? row.platform
-                                : 'TikTok'
-                            }
+                          <input
+                            type="text"
+                            list="campaign-platform-options"
+                            value={row.platform || ''}
                             onChange={(e) => handleRowChange(row.id, 'platform', e.target.value)}
-                            className="w-full rounded bg-transparent px-1 py-0.5 text-center text-[11px] font-semibold text-slate-700 focus:bg-blue-50/70 focus:outline-none"
-                          >
-                            <option value="TikTok">TikTok</option>
-                            <option value="Facebook">Facebook</option>
-                            <option value="YouTube">YouTube</option>
-                            <option value="TikTok, Facebook">TikTok, FB</option>
-                            <option value="Facebook, YouTube">FB, YouTube</option>
-                            <option value="TikTok, YouTube">TikTok, YT</option>
-                            <option value="All">All</option>
-                          </select>
+                            placeholder="TikTok"
+                            className="w-full rounded bg-transparent px-1 py-0.5 text-center text-[11px] font-semibold text-slate-700 placeholder:text-slate-300 focus:bg-blue-50/70 focus:outline-none"
+                          />
                         )}
                       </td>
 
@@ -1266,17 +1413,40 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                         )}
                       </td>
 
-                      {/* Eng Rate */}
-                      <td className="border border-slate-200 px-2 py-1.5 text-center font-mono-num font-semibold text-slate-800">
-                        {er.toFixed(2)}%
+                      {/* Eng Rate (auto-calc or manual override) */}
+                      <td className="border border-slate-200 px-2 py-1 text-center font-mono-num font-semibold text-slate-800">
+                        {previewMode ? (
+                          row.erOverride || `${er.toFixed(2)}%`
+                        ) : (
+                          <input
+                            type="text"
+                            value={row.erOverride || ''}
+                            onChange={(e) => handleRowChange(row.id, 'erOverride', e.target.value)}
+                            placeholder={`${er.toFixed(2)}%`}
+                            className="w-16 rounded bg-transparent text-center font-mono-num font-semibold text-slate-800 placeholder:text-slate-800 focus:bg-blue-50/70 focus:outline-none"
+                          />
+                        )}
                       </td>
 
-                      {/* Cost / 1K View */}
-                      <td className="border border-slate-200 px-2 py-1.5 font-mono-num font-semibold text-slate-800">
-                        <div className="flex items-center justify-between px-1">
-                          <span className="text-slate-500">{curr}</span>
-                          <span>{formatMoney(cpm, 2)}</span>
-                        </div>
+                      {/* Cost / 1K View (auto-calc or manual override) */}
+                      <td className="border border-slate-200 px-2 py-1 font-mono-num font-semibold text-slate-800">
+                        {previewMode ? (
+                          <div className="flex items-center justify-between px-1">
+                            <span className="text-slate-500">{curr}</span>
+                            <span>{row.cpmOverride || formatMoney(cpm, 2)}</span>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1">
+                            <span className="text-slate-400">{curr}</span>
+                            <input
+                              type="text"
+                              value={row.cpmOverride || ''}
+                              onChange={(e) => handleRowChange(row.id, 'cpmOverride', e.target.value)}
+                              placeholder={formatMoney(cpm, 2)}
+                              className="w-full rounded bg-transparent text-right font-mono-num font-semibold text-slate-800 placeholder:text-slate-800 focus:bg-blue-50/70 focus:outline-none"
+                            />
+                          </div>
+                        )}
                       </td>
 
                       {/* Remark */}
@@ -1355,48 +1525,126 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                     className="border border-white/20 px-2 py-2 text-center font-mono-num"
                     style={{ backgroundColor: '#2B5EA7' }}
                   >
-                    {totals.totalPosts.toLocaleString()}
+                    {previewMode ? (
+                      cfg.totPostsVal || totals.totalPosts.toLocaleString()
+                    ) : (
+                      <input
+                        type="text"
+                        value={cfg.totPostsVal}
+                        onChange={(e) => updateConfig('totPostsVal', e.target.value)}
+                        placeholder={totals.totalPosts.toLocaleString()}
+                        className="w-14 bg-transparent text-center font-mono-num font-extrabold text-white placeholder:text-white focus:bg-white/15 focus:outline-none"
+                      />
+                    )}
                   </td>
                   <td
                     className="border border-white/20 px-2 py-2 font-mono-num"
                     style={{ backgroundColor: '#2B5EA7' }}
                   >
-                    <div className="flex items-center justify-between px-1">
-                      <span>{curr}</span>
-                      <span>{formatMoney(totals.totalBudget, 0)}</span>
-                    </div>
+                    {previewMode ? (
+                      <div className="flex items-center justify-between px-1">
+                        <span>{curr}</span>
+                        <span>{cfg.totBudgetVal || formatMoney(totals.totalBudget, 0)}</span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1">
+                        <span>{curr}</span>
+                        <input
+                          type="text"
+                          value={cfg.totBudgetVal}
+                          onChange={(e) => updateConfig('totBudgetVal', e.target.value)}
+                          placeholder={formatMoney(totals.totalBudget, 0)}
+                          className="w-full bg-transparent text-right font-mono-num font-extrabold text-white placeholder:text-white focus:bg-white/15 focus:outline-none"
+                        />
+                      </div>
+                    )}
                   </td>
                   <td
                     className="border border-white/20 px-2 py-2 text-center font-mono-num"
                     style={{ backgroundColor: '#2B5EA7' }}
                   >
-                    {formatSlideK(totals.totalViews)}
+                    {previewMode ? (
+                      cfg.totViewsVal || formatSlideK(totals.totalViews)
+                    ) : (
+                      <input
+                        type="text"
+                        value={cfg.totViewsVal}
+                        onChange={(e) => updateConfig('totViewsVal', e.target.value)}
+                        placeholder={formatSlideK(totals.totalViews)}
+                        className="w-full bg-transparent text-center font-mono-num font-extrabold text-white placeholder:text-white focus:bg-white/15 focus:outline-none"
+                      />
+                    )}
                   </td>
                   <td
                     className="border border-white/20 px-2 py-2 text-center font-mono-num"
                     style={{ backgroundColor: '#2B5EA7' }}
                   >
-                    {formatSlideK(totals.totalEng)}
+                    {previewMode ? (
+                      cfg.totEngVal || formatSlideK(totals.totalEng)
+                    ) : (
+                      <input
+                        type="text"
+                        value={cfg.totEngVal}
+                        onChange={(e) => updateConfig('totEngVal', e.target.value)}
+                        placeholder={formatSlideK(totals.totalEng)}
+                        className="w-full bg-transparent text-center font-mono-num font-extrabold text-white placeholder:text-white focus:bg-white/15 focus:outline-none"
+                      />
+                    )}
                   </td>
                   <td
                     className="border border-white/20 px-2 py-2 text-center font-mono-num"
                     style={{ backgroundColor: '#E11D2E' }}
                   >
-                    {totals.engRate.toFixed(2)}%
+                    {previewMode ? (
+                      cfg.totErVal || `${totals.engRate.toFixed(2)}%`
+                    ) : (
+                      <input
+                        type="text"
+                        value={cfg.totErVal}
+                        onChange={(e) => updateConfig('totErVal', e.target.value)}
+                        placeholder={`${totals.engRate.toFixed(2)}%`}
+                        className="w-16 bg-transparent text-center font-mono-num font-extrabold text-white placeholder:text-white focus:bg-white/15 focus:outline-none"
+                      />
+                    )}
                   </td>
                   <td
                     className="border border-white/20 px-2 py-2 font-mono-num"
                     style={{ backgroundColor: '#E11D2E' }}
                   >
-                    <div className="flex items-center justify-between px-1">
-                      <span>{curr}</span>
-                      <span>{formatMoney(totals.costPer1k, 2)}</span>
-                    </div>
+                    {previewMode ? (
+                      <div className="flex items-center justify-between px-1">
+                        <span>{curr}</span>
+                        <span>{cfg.totCpmVal || formatMoney(totals.costPer1k, 2)}</span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1">
+                        <span>{curr}</span>
+                        <input
+                          type="text"
+                          value={cfg.totCpmVal}
+                          onChange={(e) => updateConfig('totCpmVal', e.target.value)}
+                          placeholder={formatMoney(totals.costPer1k, 2)}
+                          className="w-full bg-transparent text-right font-mono-num font-extrabold text-white placeholder:text-white focus:bg-white/15 focus:outline-none"
+                        />
+                      </div>
+                    )}
                   </td>
                   <td
                     className="border border-white/20 px-3 py-2"
                     style={{ backgroundColor: '#2B5EA7' }}
-                  />
+                  >
+                    {previewMode ? (
+                      <span>{cfg.totRemarkVal}</span>
+                    ) : (
+                      <input
+                        type="text"
+                        value={cfg.totRemarkVal}
+                        onChange={(e) => updateConfig('totRemarkVal', e.target.value)}
+                        placeholder=""
+                        className="w-full bg-transparent text-xs font-semibold text-white placeholder:text-white/50 focus:bg-white/15 focus:outline-none"
+                      />
+                    )}
+                  </td>
                   {!previewMode && (
                     <td
                       className="no-print border border-white/20 px-2 py-2 text-center"
