@@ -63,7 +63,10 @@ function contentTypeForPath(pathname) {
 async function serveDistFromGithub(pathname) {
   const isAsset = pathname.startsWith('/assets/') && !pathname.includes('..');
   const targetPath = isAsset ? pathname : '/index.html';
-  const upstream = await fetch(`${GITHUB_DIST_BASE}${targetPath}`, {
+  const upstreamUrl = isAsset
+    ? `${GITHUB_DIST_BASE}${targetPath}`
+    : `${GITHUB_DIST_BASE}${targetPath}?v=${Math.floor(Date.now() / 15000)}`;
+  const upstream = await fetch(upstreamUrl, {
     cf: isAsset
       ? { cacheTtl: 86400, cacheEverything: true }
       : { cacheTtl: 0, cacheEverything: false }
@@ -77,7 +80,9 @@ async function serveDistFromGithub(pathname) {
     status: 200,
     headers: {
       'Content-Type': contentTypeForPath(targetPath),
-      'Cache-Control': isAsset ? 'public, max-age=31536000, immutable' : 'no-cache'
+      'Cache-Control': isAsset
+        ? 'public, max-age=31536000, immutable'
+        : 'no-store, no-cache, must-revalidate'
     }
   });
 }
