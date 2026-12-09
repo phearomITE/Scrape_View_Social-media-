@@ -787,3 +787,138 @@ export async function exportDashboardExcel({ posts = [], filterLabel = 'All Plat
   const buffer = await wb.xlsx.writeBuffer();
   downloadWorkbookBuffer(buffer, `ChipMong_Social_Intelligence_${dateStamp}.xlsx`);
 }
+
+/**
+ * Exports a Campaign Slide Report as a styled Excel (.xlsx) matching the Blue + Red template.
+ */
+export async function exportCampaignSlideExcel(report, totals) {
+  const ExcelJS = await loadExcelJS();
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'Chip Mong FoodBev Social Intelligence';
+  wb.created = new Date();
+
+  const ws = wb.addWorksheet('Campaign Report', {
+    views: [{ state: 'frozen', xSplit: 0, ySplit: 4 }]
+  });
+
+  const fullTitle = `${report.titleRed || ''} ${report.titleBlack || ''}`.trim() || 'Campaign Report';
+
+  // Row 1: Campaign Title Banner
+  ws.mergeCells('A1:I1');
+  const tCell = ws.getCell('A1');
+  tCell.value = `CHIP MONG FoodBev — ${fullTitle}`;
+  tCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
+  tCell.fill = solidFill('1F4E23');
+  tCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+  ws.getRow(1).height = 30;
+
+  // Row 2: Subtitle + KPI Summary
+  ws.mergeCells('A2:I2');
+  const sCell = ws.getCell('A2');
+  sCell.value = `${report.subtitle || ''}   |   Posts: ${totals.totalPosts}   |   Budget: $${Number(totals.totalBudget || 0).toLocaleString()}   |   Views: ${Number(totals.totalViews || 0).toLocaleString()}   |   Eng: ${Number(totals.totalEng || 0).toLocaleString()}   |   ER: ${totals.engRate.toFixed(2)}%   |   Cost/1K: $${totals.costPer1k.toFixed(2)}`;
+  sCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF006837' } };
+  sCell.fill = solidFill('ECFDF5');
+  sCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+  ws.getRow(2).height = 22;
+
+  ws.getRow(3).height = 8;
+
+  // Row 4: Exact Blue (#2B5EA7) + Red (#E11D2E) Header Row
+  const headers = [
+    { label: 'NO', color: '2B5EA7', align: 'center' },
+    { label: 'KOL Name', color: '2B5EA7', align: 'left' },
+    { label: 'Total Post', color: '2B5EA7', align: 'center' },
+    { label: 'Total Budget', color: '2B5EA7', align: 'right' },
+    { label: 'Total View', color: '2B5EA7', align: 'right' },
+    { label: 'Total Eng', color: '2B5EA7', align: 'right' },
+    { label: 'Eng Rate', color: 'E11D2E', align: 'center' },
+    { label: 'Cost / 1K View', color: 'E11D2E', align: 'right' },
+    { label: 'Remark', color: '2B5EA7', align: 'left' }
+  ];
+  const hdrRow = ws.getRow(4);
+  hdrRow.height = 24;
+  headers.forEach((h, i) => {
+    const c = hdrRow.getCell(i + 1);
+    c.value = h.label;
+    c.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
+    c.fill = solidFill(h.color);
+    c.alignment = { vertical: 'middle', horizontal: h.align };
+    c.border = HEADER_BORDER;
+  });
+
+  // Data Rows
+  (report.rows || []).forEach((row, idx) => {
+    const r = ws.getRow(5 + idx);
+    r.height = 21;
+    const bg = idx % 2 === 1 ? 'F8FAFC' : 'FFFFFF';
+    const views = Number(row.views || 0);
+    const eng = Number(row.eng || 0);
+    const budget = Number(row.budget || 0);
+    const erDec = views > 0 ? eng / views : 0;
+    const cpm = views > 0 ? budget / (views / 1000) : 0;
+
+    const vals = [idx + 1, row.kolName || '', Number(row.posts || 0), budget, views, eng, erDec, cpm, row.remark || ''];
+    vals.forEach((v, cIdx) => {
+      const c = r.getCell(cIdx + 1);
+      c.value = v;
+      c.fill = solidFill(bg);
+      c.border = THIN_BORDER;
+      c.font = { name: 'Calibri', size: 10, bold: cIdx === 1, color: { argb: 'FF0F172A' } };
+      if (cIdx === 0 || cIdx === 2) {
+        c.alignment = { vertical: 'middle', horizontal: 'center' };
+      } else if (cIdx === 3) {
+        c.alignment = { vertical: 'middle', horizontal: 'right' };
+        c.numFmt = '$#,##0';
+      } else if (cIdx === 4 || cIdx === 5) {
+        c.alignment = { vertical: 'middle', horizontal: 'right' };
+        c.numFmt = '#,##0';
+      } else if (cIdx === 6) {
+        c.alignment = { vertical: 'middle', horizontal: 'center' };
+        c.numFmt = '0.00%';
+        c.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+      } else if (cIdx === 7) {
+        c.alignment = { vertical: 'middle', horizontal: 'right' };
+        c.numFmt = '$#,##0.00';
+        c.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+      } else {
+        c.alignment = { vertical: 'middle', horizontal: 'left' };
+      }
+    });
+  });
+
+  // Grand Total Row (Blue + Red)
+  const totRowNum = 5 + (report.rows || []).length;
+  const totRow = ws.getRow(totRowNum);
+  totRow.height = 25;
+  ws.mergeCells(totRowNum, 1, totRowNum, 2);
+
+  const totCells = [
+    { col: 1, val: 'Grand Total', color: '2B5EA7', align: 'center' },
+    { col: 2, val: null, color: '2B5EA7', align: 'center' },
+    { col: 3, val: totals.totalPosts, color: '2B5EA7', align: 'center', fmt: '#,##0' },
+    { col: 4, val: totals.totalBudget, color: '2B5EA7', align: 'right', fmt: '$#,##0' },
+    { col: 5, val: totals.totalViews, color: '2B5EA7', align: 'right', fmt: '#,##0' },
+    { col: 6, val: totals.totalEng, color: '2B5EA7', align: 'right', fmt: '#,##0' },
+    { col: 7, val: totals.engRate / 100, color: 'E11D2E', align: 'center', fmt: '0.00%' },
+    { col: 8, val: totals.costPer1k, color: 'E11D2E', align: 'right', fmt: '$#,##0.00' },
+    { col: 9, val: '', color: '2B5EA7', align: 'left' }
+  ];
+  totCells.forEach((item) => {
+    const c = totRow.getCell(item.col);
+    if (item.val !== null) c.value = item.val;
+    c.fill = solidFill(item.color);
+    c.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
+    c.alignment = { vertical: 'middle', horizontal: item.align };
+    c.border = HEADER_BORDER;
+    if (item.fmt) c.numFmt = item.fmt;
+  });
+
+  const widths = [6, 36, 12, 14, 14, 13, 12, 15, 34];
+  widths.forEach((w, i) => {
+    ws.getColumn(i + 1).width = w;
+  });
+
+  const safeName = fullTitle.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 40) || 'Campaign_Report';
+  const buffer = await wb.xlsx.writeBuffer();
+  downloadWorkbookBuffer(buffer, `ChipMong_${safeName}.xlsx`);
+}

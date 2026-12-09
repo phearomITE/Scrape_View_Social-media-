@@ -41,6 +41,10 @@ const TAB_TITLES = {
     title: 'Auto-Refresh Schedules',
     subtitle: 'Configure multiple automatic refresh times & intervals backed by Cloudflare D1 + Cron'
   },
+  campaignReport: {
+    title: 'Campaign Slide Report',
+    subtitle: 'Edit KOL metrics, budgets, remarks & upload campaign screenshots for board-ready slides'
+  },
   reports: {
     title: 'Executive Reports & Briefs',
     subtitle: 'Board-ready PDF reports, share-of-voice tables, and strategic recommendations'

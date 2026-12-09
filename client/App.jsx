@@ -13,6 +13,7 @@ import ContentIntelligencePage from './components/ContentIntelligencePage.jsx';
 import ExecutiveReportPage from './components/ExecutiveReportPage.jsx';
 import MonthlyTrackerPage from './components/MonthlyTrackerPage.jsx';
 import AutoSchedulesPage from './components/AutoSchedulesPage.jsx';
+import CampaignReportBuilderPage from './components/CampaignReportBuilderPage.jsx';
 import PostsView from './components/PostsView.jsx';
 import EditMetricsModal from './components/EditMetricsModal.jsx';
 import HistoryDrawer from './components/HistoryDrawer.jsx';
@@ -782,6 +783,19 @@ export default function App() {
                   onRunNow={handleRunScheduleNow}
                   onDeleteSchedule={handleDeleteSchedule}
                 />
+              </motion.div>
+            )}
+
+            {activeTab === 'campaignReport' && (
+              <motion.div
+                key="campaignReport"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.25 }}
+                className="space-y-5"
+              >
+                <CampaignReportBuilderPage posts={posts} onNotify={pushToast} />
               </motion.div>
             )}
 
