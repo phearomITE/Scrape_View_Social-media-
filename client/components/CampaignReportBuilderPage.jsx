@@ -133,12 +133,19 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
   const [previewMode, setPreviewMode] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [sourcePlatform, setSourcePlatform] = useState('all');
 
   const fileInputRef = useRef(null);
   const replaceInputRef = useRef(null);
   const logoInputRef = useRef(null);
   const [replacingImageId, setReplacingImageId] = useState(null);
   const saveTimerRef = useRef(null);
+  const autoBootstrappedRef = useRef(false);
+
+  const filteredSourcePosts = useMemo(() => {
+    if (sourcePlatform === 'all') return posts;
+    return posts.filter((p) => String(p.platform || '').toLowerCase() === sourcePlatform);
+  }, [posts, sourcePlatform]);
 
   const loadReports = useCallback(async () => {
     setLoading(true);
@@ -167,6 +174,107 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
   );
 
   const cfg = useMemo(() => mergeConfig(report?.config), [report]);
+
+  // Auto-fill from Social Link Extractor on first load if no report exists or active report is still empty
+  useEffect(() => {
+    if (loading || creating || autoBootstrappedRef.current) return;
+    if (!posts || posts.length === 0) return;
+
+    if (reports.length === 0) {
+      autoBootstrappedRef.current = true;
+      (async () => {
+        setCreating(true);
+        try {
+          const monthYear = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+          const rows = buildRowsFromPosts(posts);
+          const res = await createCampaignReportApi({
+            titleRed: 'CAMPAIGN REPORT',
+            titleBlack: `${monthYear.toUpperCase()} PERFORMANCE`,
+            subtitle: `Overall campaign results | ${rows.length} KOL${rows.length === 1 ? '' : 's'}`,
+            footerKhmer: 'ជីប ម៉ុង ហ៊្វូដ អេន ប៊ែវើរីជីស',
+            rows,
+            config: { ...DEFAULT_CONFIG },
+            images: []
+          });
+          if (res?.result) {
+            setReports([res.result]);
+            setActiveId(res.result.id);
+            onNotify?.(`Auto-filled ${rows.length} KOL pages from Social Link Extractor.`, 'success');
+          }
+        } catch {
+          // fallback to empty state if create fails
+        } finally {
+          setCreating(false);
+        }
+      })();
+      return;
+    }
+
+    const active = reports.find((r) => r.id === activeId) || reports[0];
+    const activeRows = active?.rows || [];
+    const isBlankDefault =
+      activeRows.length === 0 ||
+      (activeRows.length === 1 &&
+        !String(activeRows[0].kolName || '').trim() &&
+        Number(activeRows[0].views || 0) === 0 &&
+        Number(activeRows[0].budget || 0) === 0);
+
+    if (active && isBlankDefault) {
+      autoBootstrappedRef.current = true;
+      const rows = buildRowsFromPosts(posts);
+      const monthYear = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      const nextReport = {
+        ...active,
+        titleBlack:
+          !active.titleBlack || active.titleBlack === 'NEW CAMPAIGN TITLE'
+            ? `${monthYear.toUpperCase()} PERFORMANCE`
+            : active.titleBlack,
+        subtitle: `Overall campaign results | ${rows.length} KOL${rows.length === 1 ? '' : 's'}`,
+        rows
+      };
+      setReports((prev) => prev.map((r) => (r.id === active.id ? nextReport : r)));
+      updateCampaignReportApi(active.id, {
+        titleRed: nextReport.titleRed,
+        titleBlack: nextReport.titleBlack,
+        subtitle: nextReport.subtitle,
+        footerKhmer: nextReport.footerKhmer,
+        rows: nextReport.rows,
+        config: nextReport.config,
+        images: nextReport.images
+      }).catch(() => {});
+      onNotify?.(`Auto-filled ${rows.length} KOL pages from Social Link Extractor.`, 'success');
+    } else if (active && activeRows.length > 0) {
+      autoBootstrappedRef.current = true;
+    }
+  }, [loading, creating, reports, activeId, posts, onNotify]);
+
+  // Keep matching KOL rows automatically synced when Social Link Extractor posts refresh
+  useEffect(() => {
+    if (loading || !report || !posts || posts.length === 0) return;
+    const freshByName = new Map(
+      buildRowsFromPosts(posts).map((item) => [item.kolName.toLowerCase(), item])
+    );
+    let changed = false;
+    const syncedRows = (report.rows || []).map((row) => {
+      const key = String(row.kolName || '').trim().toLowerCase();
+      const match = freshByName.get(key);
+      if (!match) return row;
+      if (
+        Number(row.posts) !== Number(match.posts) ||
+        Number(row.views) !== Number(match.views) ||
+        Number(row.eng) !== Number(match.eng)
+      ) {
+        changed = true;
+        return { ...row, posts: match.posts, views: match.views, eng: match.eng };
+      }
+      return row;
+    });
+    if (changed) {
+      const nextReport = { ...report, rows: syncedRows };
+      setReports((prev) => prev.map((r) => (r.id === report.id ? nextReport : r)));
+      scheduleSave(nextReport);
+    }
+  }, [posts]);
 
   // Schedule auto-save to Cloudflare D1
   const scheduleSave = useCallback(
@@ -227,15 +335,17 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
     return { totalPosts, totalBudget, totalViews, totalEng, engRate, costPer1k };
   }, [report]);
 
-  // Create new report (blank or from live tracked posts)
-  const handleCreateReport = async (fromPosts = false) => {
+  // Create new report (auto-filled from Social Link Extractor by default, or blank)
+  const handleCreateReport = async (fromPosts = true) => {
     if (creating) return;
     setCreating(true);
     try {
       const monthYear = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-      const rows = fromPosts
-        ? buildRowsFromPosts(posts)
-        : [{ id: `row_${Date.now().toString(36)}`, kolName: '', posts: 1, budget: 0, views: 0, eng: 0, remark: '' }];
+      const sourceList = filteredSourcePosts.length > 0 ? filteredSourcePosts : posts;
+      const rows =
+        fromPosts && sourceList.length > 0
+          ? buildRowsFromPosts(sourceList)
+          : [{ id: `row_${Date.now().toString(36)}`, kolName: '', posts: 1, budget: 0, views: 0, eng: 0, remark: '' }];
 
       const payload = {
         titleRed: 'CAMPAIGN REPORT',
@@ -307,12 +417,16 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
   };
 
   // Sync live scraped metrics into existing rows (preserving budgets & remarks!) or import new pages
-  const handleSyncTrackedPosts = () => {
-    if (!posts || posts.length === 0) {
-      onNotify?.('No tracked posts found. Scrape links in Link Extractor first.', 'info');
+  const handleSyncTrackedPosts = (platformOverride = sourcePlatform) => {
+    const src =
+      platformOverride === 'all'
+        ? posts
+        : posts.filter((p) => String(p.platform || '').toLowerCase() === platformOverride);
+    if (!src || src.length === 0) {
+      onNotify?.('No tracked posts found for this platform. Scrape links in Link Extractor first.', 'info');
       return;
     }
-    const freshList = buildRowsFromPosts(posts);
+    const freshList = buildRowsFromPosts(src);
     const freshByName = new Map(freshList.map((r) => [r.kolName.toLowerCase(), r]));
     const existingRows = report.rows || [];
 
@@ -565,8 +679,9 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
           <button
             type="button"
             disabled={creating}
-            onClick={() => handleCreateReport(false)}
+            onClick={() => handleCreateReport(true)}
             className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200"
+            title="Create new report auto-filled from Social Link Extractor"
           >
             <FolderPlus className="h-3.5 w-3.5 text-[#008037]" />
             New
@@ -591,15 +706,28 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
             Delete
           </button>
 
-          <button
-            type="button"
-            onClick={handleSyncTrackedPosts}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-600/25 bg-emerald-50/80 px-2.5 py-1.5 text-xs font-semibold text-[#008037] hover:bg-emerald-100/70 dark:border-emerald-400/25 dark:bg-emerald-500/10 dark:text-emerald-300"
-            title="Sync live Views, Engagement & Post Count from your scraped posts (keeps your budgets & remarks)"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Sync Live Posts ({posts.length})
-          </button>
+          <div className="inline-flex items-center overflow-hidden rounded-xl border border-emerald-600/25 bg-emerald-50/80 dark:border-emerald-400/25 dark:bg-emerald-500/10">
+            <select
+              value={sourcePlatform}
+              onChange={(e) => setSourcePlatform(e.target.value)}
+              className="bg-transparent py-1.5 pl-2.5 pr-1 text-xs font-semibold text-[#008037] focus:outline-none dark:text-emerald-300"
+              title="Filter platform from Link Extractor"
+            >
+              <option value="all" className="bg-white text-slate-900">All</option>
+              <option value="tiktok" className="bg-white text-slate-900">TikTok</option>
+              <option value="facebook" className="bg-white text-slate-900">Facebook</option>
+              <option value="youtube" className="bg-white text-slate-900">YouTube</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => handleSyncTrackedPosts(sourcePlatform)}
+              className="inline-flex items-center gap-1.5 border-l border-emerald-600/20 px-2.5 py-1.5 text-xs font-semibold text-[#008037] hover:bg-emerald-100/70 dark:border-emerald-400/20 dark:text-emerald-300"
+              title="Auto-fill & sync live Views, Engagement & Post Count from Social Link Extractor (keeps your budgets & remarks)"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Auto-Fill ({filteredSourcePosts.length})
+            </button>
+          </div>
         </div>
 
         {/* Right: Cloud D1 Save Status + Mode + Upload + Export */}
