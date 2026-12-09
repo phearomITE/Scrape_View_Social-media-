@@ -41,6 +41,7 @@ const DEFAULT_CONFIG = {
   kpiCpmLabel: 'COST / 1K VIEWS',
   colNo: 'NO',
   colKol: 'KOL Name',
+  colPlatform: 'Platform',
   colPosts: 'Total Post',
   colBudget: 'Total Budget',
   colViews: 'Total View',
@@ -59,14 +60,43 @@ function mergeConfig(cfg = {}) {
   return { ...DEFAULT_CONFIG, ...(cfg || {}) };
 }
 
+const PLATFORM_LABELS = {
+  tiktok: 'TikTok',
+  facebook: 'Facebook',
+  youtube: 'YouTube'
+};
+
+function formatPlatformLabel(raw) {
+  const k = String(raw || '').trim().toLowerCase();
+  return PLATFORM_LABELS[k] || (raw ? String(raw).trim() : '');
+}
+
+function getPlatformBadgeClass(platformStr) {
+  const s = String(platformStr || '').toLowerCase();
+  if (s.includes('tiktok') && !s.includes(',')) return 'bg-teal-50 text-teal-700 border-teal-200';
+  if (s.includes('facebook') && !s.includes(',')) return 'bg-blue-50 text-blue-700 border-blue-200';
+  if (s.includes('youtube') && !s.includes(',')) return 'bg-red-50 text-red-700 border-red-200';
+  return 'bg-slate-100 text-slate-700 border-slate-200';
+}
+
 function buildRowsFromPosts(posts = []) {
   const map = new Map();
   for (const p of posts) {
     const name = String(p.creator || 'Unknown').trim() || 'Unknown';
     if (!map.has(name)) {
-      map.set(name, { kolName: name, posts: 0, budget: 0, views: 0, eng: 0, remark: '' });
+      map.set(name, {
+        kolName: name,
+        platformSet: new Set(),
+        posts: 0,
+        budget: 0,
+        views: 0,
+        eng: 0,
+        remark: ''
+      });
     }
     const g = map.get(name);
+    const platLabel = formatPlatformLabel(p.platform);
+    if (platLabel) g.platformSet.add(platLabel);
     g.posts += 1;
     g.views += Number(p.views || 0);
     g.eng += Number(p.likes || 0) + Number(p.comments || 0) + Number(p.shares || 0);
@@ -75,7 +105,13 @@ function buildRowsFromPosts(posts = []) {
     .sort((a, b) => b.views - a.views)
     .map((item, idx) => ({
       id: `row_${Date.now().toString(36)}_${idx}`,
-      ...item
+      kolName: item.kolName,
+      platform: Array.from(item.platformSet).join(', ') || 'TikTok',
+      posts: item.posts,
+      budget: item.budget,
+      views: item.views,
+      eng: item.eng,
+      remark: item.remark
     }));
 }
 
@@ -175,6 +211,33 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
   );
 
   const cfg = useMemo(() => mergeConfig(report?.config), [report]);
+
+  // Schedule auto-save to Cloudflare D1 (declared before effects so no TDZ ReferenceError)
+  const scheduleSave = useCallback(
+    (nextReport) => {
+      if (!nextReport?.id) return;
+      setSaveState('saving');
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = setTimeout(async () => {
+        try {
+          await updateCampaignReportApi(nextReport.id, {
+            titleRed: nextReport.titleRed,
+            titleBlack: nextReport.titleBlack,
+            subtitle: nextReport.subtitle,
+            footerKhmer: nextReport.footerKhmer,
+            rows: nextReport.rows,
+            config: nextReport.config,
+            images: nextReport.images
+          });
+          setSaveState('saved');
+        } catch (err) {
+          setSaveState('error');
+          onNotify?.(err?.message || 'Failed to save report to D1.', 'error');
+        }
+      }, 650);
+    },
+    [onNotify]
+  );
 
   // Auto-fill from Social Link Extractor on first load if no report exists or active report is still empty
   useEffect(() => {
@@ -282,10 +345,17 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
       if (
         Number(row.posts) !== Number(match.posts) ||
         Number(row.views) !== Number(match.views) ||
-        Number(row.eng) !== Number(match.eng)
+        Number(row.eng) !== Number(match.eng) ||
+        (!row.platform && match.platform)
       ) {
         changed = true;
-        return { ...row, posts: match.posts, views: match.views, eng: match.eng };
+        return {
+          ...row,
+          platform: row.platform || match.platform,
+          posts: match.posts,
+          views: match.views,
+          eng: match.eng
+        };
       }
       return row;
     });
@@ -308,33 +378,6 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
       scheduleSave(nextReport);
     }
   }, [loading, report?.id, postsSig, posts, scheduleSave]);
-
-  // Schedule auto-save to Cloudflare D1
-  const scheduleSave = useCallback(
-    (nextReport) => {
-      if (!nextReport?.id) return;
-      setSaveState('saving');
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = setTimeout(async () => {
-        try {
-          await updateCampaignReportApi(nextReport.id, {
-            titleRed: nextReport.titleRed,
-            titleBlack: nextReport.titleBlack,
-            subtitle: nextReport.subtitle,
-            footerKhmer: nextReport.footerKhmer,
-            rows: nextReport.rows,
-            config: nextReport.config,
-            images: nextReport.images
-          });
-          setSaveState('saved');
-        } catch (err) {
-          setSaveState('error');
-          onNotify?.(err?.message || 'Failed to save report to D1.', 'error');
-        }
-      }, 650);
-    },
-    [onNotify]
-  );
 
   const updateReport = (updater) => {
     if (!report) return;
@@ -506,6 +549,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
     const newRow = {
       id: `row_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
       kolName: '',
+      platform: 'TikTok',
       posts: 1,
       budget: 0,
       views: 0,
@@ -1051,14 +1095,15 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                 <tr className="text-[11px] font-bold text-white">
                   {[
                     { key: 'colNo', bg: '#2B5EA7', cls: 'w-10 text-center' },
-                    { key: 'colKol', bg: '#2B5EA7', cls: 'min-w-[220px] text-left' },
+                    { key: 'colKol', bg: '#2B5EA7', cls: 'min-w-[200px] text-left' },
+                    { key: 'colPlatform', bg: '#2B5EA7', cls: 'w-28 text-center' },
                     { key: 'colPosts', bg: '#2B5EA7', cls: 'w-20 text-center' },
                     { key: 'colBudget', bg: '#2B5EA7', cls: 'w-28 text-center' },
                     { key: 'colViews', bg: '#2B5EA7', cls: 'w-28 text-center' },
                     { key: 'colEng', bg: '#2B5EA7', cls: 'w-24 text-center' },
                     { key: 'colEr', bg: '#E11D2E', cls: 'w-24 text-center' },
                     { key: 'colCpm', bg: '#E11D2E', cls: 'w-28 text-center' },
-                    { key: 'colRemark', bg: '#2B5EA7', cls: 'min-w-[170px] text-center' }
+                    { key: 'colRemark', bg: '#2B5EA7', cls: 'min-w-[160px] text-center' }
                   ].map((col) => (
                     <th
                       key={col.key}
@@ -1117,6 +1162,39 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                             placeholder="Enter KOL / Page Name..."
                             className="w-full rounded bg-transparent px-1 py-0.5 font-medium text-slate-900 placeholder:text-slate-300 focus:bg-blue-50/70 focus:outline-none"
                           />
+                        )}
+                      </td>
+
+                      {/* Platform (TikTok / Facebook / YouTube) */}
+                      <td className="border border-slate-200 px-2 py-1 text-center">
+                        {previewMode ? (
+                          <span
+                            className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold ${getPlatformBadgeClass(
+                              row.platform
+                            )}`}
+                          >
+                            {row.platform || '—'}
+                          </span>
+                        ) : (
+                          <select
+                            value={
+                              ['TikTok', 'Facebook', 'YouTube', 'TikTok, Facebook', 'Facebook, YouTube', 'TikTok, YouTube', 'All'].includes(
+                                row.platform
+                              )
+                                ? row.platform
+                                : 'TikTok'
+                            }
+                            onChange={(e) => handleRowChange(row.id, 'platform', e.target.value)}
+                            className="w-full rounded bg-transparent px-1 py-0.5 text-center text-[11px] font-semibold text-slate-700 focus:bg-blue-50/70 focus:outline-none"
+                          >
+                            <option value="TikTok">TikTok</option>
+                            <option value="Facebook">Facebook</option>
+                            <option value="YouTube">YouTube</option>
+                            <option value="TikTok, Facebook">TikTok, FB</option>
+                            <option value="Facebook, YouTube">FB, YouTube</option>
+                            <option value="TikTok, YouTube">TikTok, YT</option>
+                            <option value="All">All</option>
+                          </select>
                         )}
                       </td>
 
@@ -1258,7 +1336,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
               <tfoot>
                 <tr className="text-xs font-extrabold text-white">
                   <td
-                    colSpan={2}
+                    colSpan={3}
                     className="border border-white/20 px-3 py-2 text-center"
                     style={{ backgroundColor: '#2B5EA7' }}
                   >

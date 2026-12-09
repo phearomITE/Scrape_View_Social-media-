@@ -104,15 +104,42 @@ export async function upsertPost(db, item, ownerEmail = '') {
 
   const existing = await db
     .prepare(
-      'SELECT id, views, posted_at FROM tracked_posts WHERE owner_email = ? AND (url = ? OR id = ?) LIMIT 1'
+      'SELECT id, views, likes, comments, shares, saves, posted_at FROM tracked_posts WHERE owner_email = ? AND (url = ? OR id = ?) LIMIT 1'
     )
     .bind(owner, item.url, scopedDefaultId)
     .first();
 
   const postId = existing ? existing.id : scopedDefaultId;
+  const isManual = item.scrapeSource === 'manual';
+  const finalViews =
+    existing && !isManual
+      ? Math.max(Number(item.views || 0), Number(existing.views || 0))
+      : Number(item.views || 0);
+  const finalLikes =
+    existing && !isManual
+      ? Math.max(Number(item.likes || 0), Number(existing.likes || 0))
+      : Number(item.likes || 0);
+  const finalComments =
+    existing && !isManual
+      ? Math.max(Number(item.comments || 0), Number(existing.comments || 0))
+      : Number(item.comments || 0);
+  const finalShares =
+    existing && !isManual
+      ? Math.max(Number(item.shares || 0), Number(existing.shares || 0))
+      : Number(item.shares || 0);
+  const finalSaves =
+    existing && !isManual
+      ? Math.max(Number(item.saves || 0), Number(existing.saves || 0))
+      : Number(item.saves || 0);
+
   const prevViews = existing ? Number(existing.views || 0) : 0;
-  const deltaViews = existing ? Math.max(0, (Number(item.views) || 0) - prevViews) : 0;
-  const er = calculateEngagementRate(item);
+  const deltaViews = existing ? Math.max(0, finalViews - prevViews) : 0;
+  const er = calculateEngagementRate({
+    views: finalViews,
+    likes: finalLikes,
+    comments: finalComments,
+    shares: finalShares
+  });
   const nowIso = item.scrapedAt || new Date().toISOString();
   const durationMs = Math.max(0, Math.round(Number(item.scrapeDurationMs || 0)));
   const postedAt = String(item.postedAt || existing?.posted_at || '').trim();
@@ -133,11 +160,11 @@ export async function upsertPost(db, item, ownerEmail = '') {
         item.creator || 'Unknown',
         item.url,
         item.caption || '',
-        Number(item.views || 0),
-        Number(item.likes || 0),
-        Number(item.comments || 0),
-        Number(item.shares || 0),
-        Number(item.saves || 0),
+        finalViews,
+        finalLikes,
+        finalComments,
+        finalShares,
+        finalSaves,
         er,
         deltaViews,
         durationMs,

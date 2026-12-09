@@ -806,7 +806,7 @@ export async function exportCampaignSlideExcel(report, totals) {
   const brandLabel = `${cfg.brandTop || 'CHIP MONG'} ${cfg.brandSub || 'FoodBev'}`.trim();
 
   // Row 1: Campaign Title Banner
-  ws.mergeCells('A1:I1');
+  ws.mergeCells('A1:J1');
   const tCell = ws.getCell('A1');
   tCell.value = `${brandLabel} — ${fullTitle}`;
   tCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -815,7 +815,7 @@ export async function exportCampaignSlideExcel(report, totals) {
   ws.getRow(1).height = 30;
 
   // Row 2: Subtitle + KPI Summary
-  ws.mergeCells('A2:I2');
+  ws.mergeCells('A2:J2');
   const sCell = ws.getCell('A2');
   sCell.value = `${report.subtitle || ''}   |   Posts: ${totals.totalPosts}   |   Budget: $${Number(totals.totalBudget || 0).toLocaleString()}   |   Views: ${Number(totals.totalViews || 0).toLocaleString()}   |   Eng: ${Number(totals.totalEng || 0).toLocaleString()}   |   ER: ${totals.engRate.toFixed(2)}%   |   Cost/1K: $${totals.costPer1k.toFixed(2)}`;
   sCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF006837' } };
@@ -829,6 +829,7 @@ export async function exportCampaignSlideExcel(report, totals) {
   const headers = [
     { label: cfg.colNo || 'NO', color: '2B5EA7', align: 'center' },
     { label: cfg.colKol || 'KOL Name', color: '2B5EA7', align: 'left' },
+    { label: cfg.colPlatform || 'Platform', color: '2B5EA7', align: 'center' },
     { label: cfg.colPosts || 'Total Post', color: '2B5EA7', align: 'center' },
     { label: cfg.colBudget || 'Total Budget', color: '2B5EA7', align: 'right' },
     { label: cfg.colViews || 'Total View', color: '2B5EA7', align: 'right' },
@@ -859,26 +860,50 @@ export async function exportCampaignSlideExcel(report, totals) {
     const erDec = views > 0 ? eng / views : 0;
     const cpm = views > 0 ? budget / (views / 1000) : 0;
 
-    const vals = [idx + 1, row.kolName || '', Number(row.posts || 0), budget, views, eng, erDec, cpm, row.remark || ''];
+    const vals = [
+      idx + 1,
+      row.kolName || '',
+      row.platform || '',
+      Number(row.posts || 0),
+      budget,
+      views,
+      eng,
+      erDec,
+      cpm,
+      row.remark || ''
+    ];
     vals.forEach((v, cIdx) => {
       const c = r.getCell(cIdx + 1);
       c.value = v;
       c.fill = solidFill(bg);
       c.border = THIN_BORDER;
       c.font = { name: 'Calibri', size: 10, bold: cIdx === 1, color: { argb: 'FF0F172A' } };
-      if (cIdx === 0 || cIdx === 2) {
+      if (cIdx === 0 || cIdx === 3) {
         c.alignment = { vertical: 'middle', horizontal: 'center' };
-      } else if (cIdx === 3) {
+      } else if (cIdx === 2) {
+        c.alignment = { vertical: 'middle', horizontal: 'center' };
+        const pl = String(v || '').toLowerCase();
+        if (pl === 'tiktok') {
+          c.fill = solidFill('CCFBF1');
+          c.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF0F766E' } };
+        } else if (pl === 'facebook') {
+          c.fill = solidFill('DBEAFE');
+          c.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF1D4ED8' } };
+        } else if (pl === 'youtube') {
+          c.fill = solidFill('FEE2E2');
+          c.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FFB91C1C' } };
+        }
+      } else if (cIdx === 4) {
         c.alignment = { vertical: 'middle', horizontal: 'right' };
         c.numFmt = '$#,##0';
-      } else if (cIdx === 4 || cIdx === 5) {
+      } else if (cIdx === 5 || cIdx === 6) {
         c.alignment = { vertical: 'middle', horizontal: 'right' };
         c.numFmt = '#,##0';
-      } else if (cIdx === 6) {
+      } else if (cIdx === 7) {
         c.alignment = { vertical: 'middle', horizontal: 'center' };
         c.numFmt = '0.00%';
         c.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
-      } else if (cIdx === 7) {
+      } else if (cIdx === 8) {
         c.alignment = { vertical: 'middle', horizontal: 'right' };
         c.numFmt = '$#,##0.00';
         c.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
@@ -892,18 +917,19 @@ export async function exportCampaignSlideExcel(report, totals) {
   const totRowNum = 5 + (report.rows || []).length;
   const totRow = ws.getRow(totRowNum);
   totRow.height = 25;
-  ws.mergeCells(totRowNum, 1, totRowNum, 2);
+  ws.mergeCells(totRowNum, 1, totRowNum, 3);
 
   const totCells = [
-    { col: 1, val: 'Grand Total', color: '2B5EA7', align: 'center' },
+    { col: 1, val: cfg.grandTotalLabel || 'Grand Total', color: '2B5EA7', align: 'center' },
     { col: 2, val: null, color: '2B5EA7', align: 'center' },
-    { col: 3, val: totals.totalPosts, color: '2B5EA7', align: 'center', fmt: '#,##0' },
-    { col: 4, val: totals.totalBudget, color: '2B5EA7', align: 'right', fmt: '$#,##0' },
-    { col: 5, val: totals.totalViews, color: '2B5EA7', align: 'right', fmt: '#,##0' },
-    { col: 6, val: totals.totalEng, color: '2B5EA7', align: 'right', fmt: '#,##0' },
-    { col: 7, val: totals.engRate / 100, color: 'E11D2E', align: 'center', fmt: '0.00%' },
-    { col: 8, val: totals.costPer1k, color: 'E11D2E', align: 'right', fmt: '$#,##0.00' },
-    { col: 9, val: '', color: '2B5EA7', align: 'left' }
+    { col: 3, val: null, color: '2B5EA7', align: 'center' },
+    { col: 4, val: totals.totalPosts, color: '2B5EA7', align: 'center', fmt: '#,##0' },
+    { col: 5, val: totals.totalBudget, color: '2B5EA7', align: 'right', fmt: '$#,##0' },
+    { col: 6, val: totals.totalViews, color: '2B5EA7', align: 'right', fmt: '#,##0' },
+    { col: 7, val: totals.totalEng, color: '2B5EA7', align: 'right', fmt: '#,##0' },
+    { col: 8, val: totals.engRate / 100, color: 'E11D2E', align: 'center', fmt: '0.00%' },
+    { col: 9, val: totals.costPer1k, color: 'E11D2E', align: 'right', fmt: '$#,##0.00' },
+    { col: 10, val: '', color: '2B5EA7', align: 'left' }
   ];
   totCells.forEach((item) => {
     const c = totRow.getCell(item.col);
@@ -915,7 +941,7 @@ export async function exportCampaignSlideExcel(report, totals) {
     if (item.fmt) c.numFmt = item.fmt;
   });
 
-  const widths = [6, 36, 12, 14, 14, 13, 12, 15, 34];
+  const widths = [6, 34, 14, 12, 14, 14, 13, 12, 15, 34];
   widths.forEach((w, i) => {
     ws.getColumn(i + 1).width = w;
   });
