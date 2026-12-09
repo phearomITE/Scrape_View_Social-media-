@@ -1,5 +1,15 @@
-import React, { useRef, useState } from 'react';
-import { Plus, Trash2, RefreshCw, ExternalLink, Upload, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Plus,
+  Trash2,
+  RefreshCw,
+  ExternalLink,
+  Upload,
+  X,
+  ImagePlus,
+  ChevronLeft,
+  ChevronRight
+} from 'lucide-react';
 
 export const DEFAULT_SIGNOFFS = [
   { id: 's1', heading: 'Prepared By', name: '', role: 'Specialist, Brand', signatureImg: '' },
@@ -94,15 +104,30 @@ export default function KolPaymentReportView({
   previewMode = false,
   onUpdateReport,
   onUpdateConfig,
+  onUploadImagesClick,
+  onReplaceImageClick,
+  onMoveImage,
+  onDeleteImage,
   onNotify
 }) {
   const curr = cfg.currency || '$';
   const rows = report.rows || [];
+  const images = report.images || [];
   const signoffs =
     Array.isArray(cfg.signoffs) && cfg.signoffs.length > 0 ? cfg.signoffs : DEFAULT_SIGNOFFS;
   const breakdownRows = Array.isArray(cfg.breakdownRows) ? cfg.breakdownRows : [];
   const sigInputRef = useRef(null);
+  const autoFilledBdRef = useRef('');
   const [uploadingSigIdx, setUploadingSigIdx] = useState(null);
+
+  // Auto-populate Table 2 from Social Link Extractor on first open if empty
+  useEffect(() => {
+    if (!report?.id || !posts || posts.length === 0) return;
+    if (breakdownRows.length > 0) return;
+    if (autoFilledBdRef.current === report.id) return;
+    autoFilledBdRef.current = report.id;
+    onUpdateConfig('breakdownRows', buildBreakdownFromPosts(posts));
+  }, [report?.id, posts, breakdownRows.length, onUpdateConfig]);
 
   const handleUploadSignature = async (e) => {
     const file = e.target.files?.[0];
@@ -781,6 +806,111 @@ export default function KolPaymentReportView({
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* ================================================================= */}
+      {/* 3. UPLOADED IMAGES / CAMPAIGN SCREENSHOTS STRIP (Preserved!)      */}
+      {/* ================================================================= */}
+      <div>
+        {images.length === 0 && previewMode ? null : (() => {
+          const imgCount = images.length + (previewMode ? 0 : 1);
+          const gridColsClass =
+            imgCount <= 4
+              ? 'grid-cols-2 sm:grid-cols-4'
+              : imgCount <= 6
+                ? 'grid-cols-3 sm:grid-cols-6'
+                : imgCount <= 8
+                  ? 'grid-cols-4 sm:grid-cols-8'
+                  : 'grid-cols-3 sm:grid-cols-5 md:grid-cols-8 lg:grid-cols-10';
+          const aspectClass = imgCount <= 4 ? 'aspect-[4/5]' : 'aspect-[9/16]';
+          return (
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <div className="text-xs font-extrabold uppercase tracking-wider text-[#0A2463]">
+                  3. Campaign Media / Screenshots ({images.length})
+                </div>
+                {!previewMode && (
+                  <button
+                    type="button"
+                    onClick={onUploadImagesClick}
+                    className="no-print inline-flex items-center gap-1 rounded-lg border border-dashed border-emerald-500/60 bg-emerald-50/70 px-2.5 py-1 text-[11px] font-bold text-[#008037] hover:bg-emerald-100/70"
+                  >
+                    <ImagePlus className="h-3.5 w-3.5" />
+                    Upload Image(s)
+                  </button>
+                )}
+              </div>
+              <div className={`grid gap-3 ${gridColsClass}`}>
+                {images.map((img, iIdx) => (
+                  <div
+                    key={img.id}
+                    className={`group relative ${aspectClass} overflow-hidden rounded-lg border border-slate-200 bg-slate-100 shadow-xs`}
+                  >
+                    <img
+                      src={img.src}
+                      alt={img.caption || 'Campaign media'}
+                      className="h-full w-full object-cover"
+                    />
+                    {!previewMode && (
+                      <div className="no-print absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-slate-950/65 opacity-0 transition group-hover:opacity-100">
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={iIdx === 0}
+                            onClick={() => onMoveImage?.(iIdx, -1)}
+                            className="rounded bg-white/90 p-1 text-slate-900 disabled:opacity-30"
+                            title="Move left"
+                          >
+                            <ChevronLeft className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={iIdx === images.length - 1}
+                            onClick={() => onMoveImage?.(iIdx, 1)}
+                            className="rounded bg-white/90 p-1 text-slate-900 disabled:opacity-30"
+                            title="Move right"
+                          >
+                            <ChevronRight className="h-3 w-3" />
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onReplaceImageClick?.(img.id)}
+                          className="rounded-md bg-white px-2 py-1 text-[10px] font-bold text-slate-900 shadow hover:bg-slate-100"
+                        >
+                          Replace
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteImage?.(img.id)}
+                          className="inline-flex items-center gap-0.5 rounded-md bg-rose-600 px-2 py-1 text-[10px] font-bold text-white shadow hover:bg-rose-700"
+                        >
+                          <X className="h-3 w-3" />
+                          Delete
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+
+                {!previewMode && (
+                  <button
+                    type="button"
+                    onClick={onUploadImagesClick}
+                    className={`no-print flex ${aspectClass} flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-slate-300 bg-slate-50/70 p-2 text-center text-slate-500 transition hover:border-[#008037] hover:bg-emerald-50/50 hover:text-[#008037]`}
+                  >
+                    <ImagePlus className="h-6 w-6" />
+                    <span className="text-xs font-bold leading-tight">
+                      Upload
+                      <br />
+                      Image(s)
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );

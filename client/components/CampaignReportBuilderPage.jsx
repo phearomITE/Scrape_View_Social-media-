@@ -186,7 +186,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
   const [isExportingPng, setIsExportingPng] = useState(false);
   const [creating, setCreating] = useState(false);
   const [sourcePlatform, setSourcePlatform] = useState('all');
-  const [templateView, setTemplateView] = useState('slide'); // 'slide' | 'payment'
+  const [templateView, setTemplateView] = useState('payment'); // 'payment' (2-Table + Signature) | 'slide'
 
   const slideCanvasRef = useRef(null);
   const exportStageRef = useRef(null);
@@ -1035,6 +1035,13 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
             previewMode={previewMode}
             onUpdateReport={updateReport}
             onUpdateConfig={updateConfig}
+            onUploadImagesClick={() => fileInputRef.current?.click()}
+            onReplaceImageClick={(imgId) => {
+              setReplacingImageId(imgId);
+              replaceInputRef.current?.click();
+            }}
+            onMoveImage={handleMoveImage}
+            onDeleteImage={handleDeleteImage}
             onNotify={onNotify}
           />
         </div>
@@ -1923,11 +1930,13 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
         const t1Rows = report.rows || [];
         const sigs = Array.isArray(cfg.signoffs) && cfg.signoffs.length > 0 ? cfg.signoffs : DEFAULT_SIGNOFFS;
         const t2Rows = Array.isArray(cfg.breakdownRows) ? cfg.breakdownRows : [];
-        const compact = t1Rows.length + t2Rows.length > 8;
-        const fz1 = compact ? '10px' : '11px';
-        const fz2 = compact ? '9px' : '10px';
-        const py1 = compact ? '5px' : '8px';
-        const py2 = compact ? '4px' : '6px';
+        const payImgs = (report.images || []).slice(0, 10);
+        const hasPayImgs = payImgs.length > 0;
+        const compact = t1Rows.length + t2Rows.length > 8 || hasPayImgs;
+        const fz1 = compact ? '9.5px' : '11px';
+        const fz2 = compact ? '8.5px' : '10px';
+        const py1 = compact ? '4px' : '8px';
+        const py2 = compact ? '3px' : '6px';
 
         return (
           <div style={{ position: 'fixed', left: '-10000px', top: 0, zIndex: -1, pointerEvents: 'none' }}>
@@ -2071,6 +2080,40 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                   </tbody>
                 </table>
               </div>
+
+              {/* UPLOADED IMAGES STRIP (Included in 4480x2520 PNG export too) */}
+              {hasPayImgs && (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: `repeat(${Math.min(payImgs.length, 10)}, minmax(0, 1fr))`,
+                    gap: '10px',
+                    marginTop: '10px',
+                    height: '135px',
+                    width: '100%'
+                  }}
+                >
+                  {payImgs.map((img) => (
+                    <div
+                      key={`pimg-${img.id}`}
+                      style={{
+                        height: '100%',
+                        width: '100%',
+                        borderRadius: '6px',
+                        overflow: 'hidden',
+                        border: '1px solid #CBD5E1',
+                        backgroundColor: '#F1F5F9'
+                      }}
+                    >
+                      <img
+                        src={img.src}
+                        alt={img.caption || 'Campaign media'}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         );
