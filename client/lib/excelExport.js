@@ -950,3 +950,218 @@ export async function exportCampaignSlideExcel(report, totals) {
   const buffer = await wb.xlsx.writeBuffer();
   downloadWorkbookBuffer(buffer, `ChipMong_${safeName}.xlsx`);
 }
+
+/**
+ * Exports the KOL Payment & Contract Report (Table 1 + 4-column Sign-Off + Table 2 Breakdown)
+ * in the exact Deep Navy (#0A2463) + Bold Red (#E11D2E) Excel template.
+ */
+export async function exportKolPaymentExcel(report) {
+  const ExcelJS = await loadExcelJS();
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'Chip Mong FoodBev Social Intelligence';
+  wb.created = new Date();
+
+  const ws = wb.addWorksheet('KOL Payment & Contract');
+  const cfg = report.config || {};
+  const rows = report.rows || [];
+  const signoffs =
+    Array.isArray(cfg.signoffs) && cfg.signoffs.length > 0
+      ? cfg.signoffs
+      : [
+          { heading: 'Prepared By', name: '', role: 'Specialist, Brand' },
+          { heading: 'Reviewed by', name: '', role: 'Sr, Specialist Marketing' },
+          { heading: 'Verified By', name: '', role: 'Sr. Brand Manager' },
+          { heading: 'Acknowledged by', name: '', role: 'Sr.Manager, BP&R' }
+        ];
+  const breakdownRows = Array.isArray(cfg.breakdownRows) ? cfg.breakdownRows : [];
+
+  // TABLE 1 HEADER (Row 1)
+  const t1Headers = [
+    { label: 'KOL ID', color: '0A2463', align: 'center' },
+    { label: 'KOL Name', color: '0A2463', align: 'left' },
+    { label: 'Scope of work', color: '0A2463', align: 'left' },
+    { label: 'Contract Start', color: '0A2463', align: 'center' },
+    { label: 'Contract End', color: '0A2463', align: 'center' },
+    { label: 'Contract Unit Cost', color: '0A2463', align: 'right' },
+    { label: 'Total Budget', color: 'E11D2E', align: 'right' },
+    { label: 'Total View', color: 'E11D2E', align: 'center' },
+    { label: 'Total Engagement', color: 'E11D2E', align: 'center' },
+    { label: 'Engagement Rate', color: 'E11D2E', align: 'center' },
+    { label: 'Cost / 1K view', color: 'E11D2E', align: 'right' }
+  ];
+  const r1 = ws.getRow(1);
+  r1.height = 24;
+  t1Headers.forEach((h, i) => {
+    const c = r1.getCell(i + 1);
+    c.value = h.label;
+    c.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+    c.fill = solidFill(h.color);
+    c.alignment = { vertical: 'middle', horizontal: h.align };
+    c.border = HEADER_BORDER;
+  });
+
+  // TABLE 1 ROWS
+  rows.forEach((row, idx) => {
+    const r = ws.getRow(2 + idx);
+    r.height = 54;
+    const views = Number(row.views || 0);
+    const eng = Number(row.eng || 0);
+    const budget = Number(row.budget || 0);
+    const unitCost = Number(row.unitCost || 0);
+    const erDec = views > 0 ? eng / views : 0;
+    const cpm = views > 0 ? budget / (views / 1000) : 0;
+    const isNa = views === 0 && eng === 0 && budget > 0;
+
+    const vals = [
+      idx + 1,
+      row.kolName || '',
+      row.scopeOfWork || row.remark || '',
+      row.contractStart || '',
+      row.contractEnd || '',
+      unitCost,
+      budget,
+      isNa ? 'N/A' : views,
+      isNa ? 'N/A' : eng,
+      isNa ? 'N/A' : erDec,
+      isNa ? 'N/A' : cpm
+    ];
+    vals.forEach((v, cIdx) => {
+      const c = r.getCell(cIdx + 1);
+      c.value = v;
+      c.border = THIN_BORDER;
+      c.font = { name: 'Calibri', size: 9.5, bold: cIdx >= 6, color: { argb: 'FF0F172A' } };
+      c.alignment = {
+        vertical: 'middle',
+        horizontal:
+          cIdx === 0 || cIdx === 3 || cIdx === 4 || cIdx === 7 || cIdx === 8 || cIdx === 9
+            ? 'center'
+            : cIdx === 5 || cIdx === 6 || cIdx === 10
+              ? 'right'
+              : 'left',
+        wrapText: cIdx === 2
+      };
+      if ((cIdx === 5 || cIdx === 6 || cIdx === 10) && typeof v === 'number') c.numFmt = '$#,##0.00';
+      if ((cIdx === 7 || cIdx === 8) && typeof v === 'number') c.numFmt = '#,##0';
+      if (cIdx === 9 && typeof v === 'number') c.numFmt = '0.00%';
+    });
+  });
+
+  // SIGN-OFF BLOCK
+  const signStart = 4 + rows.length;
+  const signCols = [2, 4, 7, 10];
+  signoffs.slice(0, 4).forEach((s, idx) => {
+    const col = signCols[idx];
+    const hCell = ws.getCell(signStart, col);
+    hCell.value = s.heading || '';
+    hCell.font = { name: 'Calibri', size: 10, color: { argb: 'FF475569' } };
+    hCell.alignment = { horizontal: 'center' };
+
+    const nCell = ws.getCell(signStart + 2, col);
+    nCell.value = s.name || '';
+    nCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+    nCell.alignment = { horizontal: 'center' };
+
+    const roleCell = ws.getCell(signStart + 3, col);
+    roleCell.value = s.role || '';
+    roleCell.font = { name: 'Calibri', size: 9.5, color: { argb: 'FF475569' } };
+    roleCell.alignment = { horizontal: 'center' };
+  });
+
+  // TABLE 2: VIDEO / POST BREAKDOWN
+  const t2Start = signStart + 6;
+  const t2Headers = [
+    { label: 'No', color: '0A2463' },
+    { label: 'VDO Post Date', color: '0A2463' },
+    { label: 'Content Topic', color: '0A2463' },
+    { label: 'BUs', color: '0A2463' },
+    { label: 'Brand', color: '0A2463' },
+    { label: 'Unit cost', color: '0A2463' },
+    { label: 'Facebook Views', color: '0A2463' },
+    { label: 'FB Engagement', color: '0A2463' },
+    { label: 'Engagement Rate', color: '0A2463' },
+    { label: 'FB Link', color: '0A2463' },
+    { label: 'TikTok Views', color: '0A2463' },
+    { label: 'TikTok Engagement', color: '0A2463' },
+    { label: 'Engagement Rate', color: '0A2463' },
+    { label: 'TT Link', color: '0A2463' },
+    { label: 'Total view as 1K view', color: 'E11D2E' },
+    { label: 'Payment Due Date', color: '0A2463' },
+    { label: 'Monthly QTY', color: '0A2463' },
+    { label: 'Remark', color: '0A2463' },
+    { label: 'Travel Fee', color: '0A2463' }
+  ];
+  const r2Hdr = ws.getRow(t2Start);
+  r2Hdr.height = 26;
+  t2Headers.forEach((h, i) => {
+    const c = r2Hdr.getCell(i + 1);
+    c.value = h.label;
+    c.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } };
+    c.fill = solidFill(h.color);
+    c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    c.border = HEADER_BORDER;
+  });
+
+  breakdownRows.forEach((r, idx) => {
+    const er = ws.getRow(t2Start + 1 + idx);
+    er.height = 28;
+    const fbV = Number(r.fbViews || 0);
+    const fbE = Number(r.fbEng || 0);
+    const fbEr = fbV > 0 ? fbE / fbV : 0;
+    const ttV = Number(r.ttViews || 0);
+    const ttE = Number(r.ttEng || 0);
+    const ttEr = ttV > 0 ? ttE / ttV : 0;
+    const total1k = Math.round((fbV + ttV) / 1000);
+
+    const vals = [
+      idx + 1,
+      r.postDate || '',
+      r.topic || '',
+      r.bu || 'CMFB',
+      r.brand || '',
+      Number(r.unitCost || 0),
+      fbV,
+      fbE,
+      fbEr,
+      r.fbLink || '',
+      ttV,
+      ttE,
+      ttEr,
+      r.ttLink || '',
+      total1k,
+      r.paymentDue || '',
+      r.monthlyQty || '',
+      r.remark || '',
+      Number(r.travelFee || 0)
+    ];
+
+    vals.forEach((v, cIdx) => {
+      const c = er.getCell(cIdx + 1);
+      if ((cIdx === 9 || cIdx === 13) && v) {
+        c.value = { text: 'Link', hyperlink: v };
+        c.font = { name: 'Calibri', size: 9.5, color: { argb: 'FF1D4ED8' }, underline: true };
+      } else {
+        c.value = v;
+        c.font = { name: 'Calibri', size: 9.5, bold: cIdx === 14, color: { argb: 'FF0F172A' } };
+      }
+      c.border = THIN_BORDER;
+      c.alignment = {
+        vertical: 'middle',
+        horizontal: cIdx === 2 || cIdx === 17 ? 'left' : cIdx === 5 || cIdx === 6 || cIdx === 7 || cIdx === 10 || cIdx === 11 || cIdx === 18 ? 'right' : 'center',
+        wrapText: cIdx === 2
+      };
+      if (cIdx === 5 || cIdx === 18) c.numFmt = '$#,##0.00';
+      if (cIdx === 6 || cIdx === 7 || cIdx === 10 || cIdx === 11 || cIdx === 14) c.numFmt = '#,##0';
+      if (cIdx === 8 || cIdx === 12) c.numFmt = '0.00%';
+    });
+  });
+
+  const colWidths = [7, 16, 36, 12, 16, 14, 14, 14, 13, 10, 14, 15, 13, 10, 15, 15, 11, 18, 13];
+  colWidths.forEach((w, i) => {
+    ws.getColumn(i + 1).width = w;
+  });
+
+  const fullTitle = `${report.titleRed || ''} ${report.titleBlack || ''}`.trim() || 'KOL_Payment_Report';
+  const safeName = fullTitle.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 40) || 'KOL_Payment_Report';
+  const buffer = await wb.xlsx.writeBuffer();
+  downloadWorkbookBuffer(buffer, `ChipMong_${safeName}_Payment_Contract.xlsx`);
+}

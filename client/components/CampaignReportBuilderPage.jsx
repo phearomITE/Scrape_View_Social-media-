@@ -31,7 +31,8 @@ import {
   updateCampaignReportApi,
   deleteCampaignReportApi
 } from '../lib/api.js';
-import { exportCampaignSlideExcel } from '../lib/excelExport.js';
+import { exportCampaignSlideExcel, exportKolPaymentExcel } from '../lib/excelExport.js';
+import KolPaymentReportView, { buildBreakdownFromPosts } from './KolPaymentReportView.jsx';
 
 const DEFAULT_CONFIG = {
   kpiPostsLabel: 'TOTAL POSTS',
@@ -185,6 +186,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
   const [isExportingPng, setIsExportingPng] = useState(false);
   const [creating, setCreating] = useState(false);
   const [sourcePlatform, setSourcePlatform] = useState('all');
+  const [templateView, setTemplateView] = useState('slide'); // 'slide' | 'payment'
 
   const slideCanvasRef = useRef(null);
   const exportStageRef = useRef(null);
@@ -683,8 +685,13 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
     if (!report || isExporting) return;
     setIsExporting(true);
     try {
-      await exportCampaignSlideExcel(report, totals);
-      onNotify?.('Exported styled Campaign Report Excel (.xlsx).', 'success');
+      if (templateView === 'payment') {
+        await exportKolPaymentExcel(report);
+        onNotify?.('Exported KOL Payment & Contract Excel (.xlsx).', 'success');
+      } else {
+        await exportCampaignSlideExcel(report, totals);
+        onNotify?.('Exported styled Campaign Report Excel (.xlsx).', 'success');
+      }
     } catch (err) {
       onNotify?.(err?.message || 'Excel export failed.', 'error');
     } finally {
@@ -846,8 +853,38 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
         animate={{ opacity: 1, y: 0 }}
         className="no-print flex flex-col gap-3 rounded-2xl border border-slate-200/85 bg-white p-3.5 shadow-xs dark:border-white/[0.08] dark:bg-[#0d1411]/90 xl:flex-row xl:items-center xl:justify-between"
       >
-        {/* Left: Saved D1 Reports Switcher + Actions */}
+        {/* Left: Template Switcher + Saved D1 Reports Switcher + Actions */}
         <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl border border-slate-200/90 bg-slate-100/80 p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
+            <button
+              type="button"
+              onClick={() => setTemplateView('slide')}
+              className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                templateView === 'slide'
+                  ? 'bg-white text-[#008037] shadow-xs dark:bg-white/10 dark:text-emerald-300'
+                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+              }`}
+            >
+              Campaign Slide
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTemplateView('payment');
+                if ((!cfg.breakdownRows || cfg.breakdownRows.length === 0) && posts.length > 0) {
+                  updateConfig('breakdownRows', buildBreakdownFromPosts(posts));
+                }
+              }}
+              className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                templateView === 'payment'
+                  ? 'bg-white text-[#0A2463] shadow-xs dark:bg-white/10 dark:text-blue-300'
+                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+              }`}
+            >
+              KOL Payment &amp; Contract
+            </button>
+          </div>
+
           <select
             value={report.id}
             onChange={(e) => setActiveId(e.target.value)}
@@ -989,6 +1026,19 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
       {/* =================================================================== */}
       {/* FULLY EDITABLE CAMPAIGN SLIDE CANVAS (Production D1-Backed)         */}
       {/* =================================================================== */}
+      {templateView === 'payment' ? (
+        <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-md">
+          <KolPaymentReportView
+            report={report}
+            cfg={cfg}
+            posts={posts}
+            previewMode={previewMode}
+            onUpdateReport={updateReport}
+            onUpdateConfig={updateConfig}
+            onNotify={onNotify}
+          />
+        </div>
+      ) : (
       <div
         ref={slideCanvasRef}
         id="campaign-slide-canvas"
@@ -1862,6 +1912,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
           </div>
         </div>
       </div>
+      )}
 
       {/* =================================================================== */}
       {/* OFF-SCREEN FIXED 16:9 EXPORT STAGE (1600x900 @ 2.8x = 4480x2520 px) */}

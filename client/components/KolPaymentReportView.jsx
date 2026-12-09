@@ -1,0 +1,697 @@
+import React from 'react';
+import { Plus, Trash2, RefreshCw, ExternalLink } from 'lucide-react';
+
+export const DEFAULT_SIGNOFFS = [
+  { id: 's1', heading: 'Prepared By', name: '', role: 'Specialist, Brand' },
+  { id: 's2', heading: 'Reviewed by', name: '', role: 'Sr, Specialist Marketing' },
+  { id: 's3', heading: 'Verified By', name: '', role: 'Sr. Brand Manager' },
+  { id: 's4', heading: 'Acknowledged by', name: '', role: 'Sr.Manager, BP&R' }
+];
+
+function formatDateDmy(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  return `${dd}.${mm}.${yyyy}`;
+}
+
+function formatK(num) {
+  const n = Number(num || 0);
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2).replace(/\.00$/, '')}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(2).replace(/\.?0+$/, '')}k`;
+  return n.toLocaleString('en-US');
+}
+
+function formatMoney(num, dec = 2) {
+  return Number(num || 0).toLocaleString('en-US', {
+    minimumFractionDigits: dec,
+    maximumFractionDigits: dec
+  });
+}
+
+export function buildBreakdownFromPosts(posts = []) {
+  const monthName = new Date().toLocaleDateString('en-US', { month: 'long' });
+  return posts.map((p, idx) => {
+    const plat = String(p.platform || '').toLowerCase();
+    const views = Number(p.views || 0);
+    const eng = Number(p.likes || 0) + Number(p.comments || 0) + Number(p.shares || 0);
+    const isFb = plat === 'facebook';
+    const isTt = plat === 'tiktok';
+    const isYt = plat === 'youtube';
+    return {
+      id: `bd_${Date.now().toString(36)}_${idx}`,
+      postId: p.id || '',
+      kolName: p.creator || '',
+      postDate: formatDateDmy(p.postedAt || p.scrapedAt),
+      topic: String(p.caption || '').replace(/\s+/g, ' ').slice(0, 120),
+      bu: 'CMFB',
+      brand: '',
+      unitCost: 0,
+      fbViews: isFb ? views : 0,
+      fbEng: isFb ? eng : 0,
+      fbLink: isFb ? p.url || '' : '',
+      ttViews: isTt || isYt ? views : 0,
+      ttEng: isTt || isYt ? eng : 0,
+      ttLink: isTt || isYt ? p.url || '' : '',
+      paymentDue: monthName,
+      monthlyQty: '',
+      remark: p.creator || '',
+      travelFee: 0
+    };
+  });
+}
+
+export default function KolPaymentReportView({
+  report,
+  cfg,
+  posts = [],
+  previewMode = false,
+  onUpdateReport,
+  onUpdateConfig,
+  onNotify
+}) {
+  const curr = cfg.currency || '$';
+  const rows = report.rows || [];
+  const signoffs =
+    Array.isArray(cfg.signoffs) && cfg.signoffs.length > 0 ? cfg.signoffs : DEFAULT_SIGNOFFS;
+  const breakdownRows = Array.isArray(cfg.breakdownRows) ? cfg.breakdownRows : [];
+
+  // Table 1 row handlers
+  const handleRowEdit = (rowId, field, value) => {
+    onUpdateReport((r) => ({
+      ...r,
+      rows: (r.rows || []).map((row) => {
+        if (row.id !== rowId) return row;
+        if (['unitCost', 'budget', 'views', 'eng', 'posts'].includes(field)) {
+          return { ...row, [field]: value === '' ? 0 : Math.max(0, Number(value) || 0) };
+        }
+        return { ...row, [field]: value };
+      })
+    }));
+  };
+
+  const handleAddContractRow = () => {
+    const newRow = {
+      id: `row_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+      kolName: '',
+      platform: 'Facebook',
+      scopeOfWork: '',
+      contractStart: '',
+      contractEnd: '',
+      unitCost: 0,
+      posts: 1,
+      budget: 0,
+      views: 0,
+      eng: 0,
+      remark: '',
+      manual: true
+    };
+    onUpdateReport((r) => ({ ...r, rows: [...(r.rows || []), newRow] }));
+  };
+
+  const handleDeleteContractRow = (rowId) => {
+    onUpdateReport((r) => ({
+      ...r,
+      rows: (r.rows || []).filter((row) => row.id !== rowId)
+    }));
+  };
+
+  // Sign-off handlers
+  const handleSignoffEdit = (idx, field, value) => {
+    const next = signoffs.map((s, i) => (i === idx ? { ...s, [field]: value } : s));
+    onUpdateConfig('signoffs', next);
+  };
+
+  // Table 2 (Post Breakdown) handlers
+  const handleBreakdownEdit = (id, field, value) => {
+    const next = breakdownRows.map((row) => {
+      if (row.id !== id) return row;
+      if (['unitCost', 'fbViews', 'fbEng', 'ttViews', 'ttEng', 'travelFee'].includes(field)) {
+        return { ...row, [field]: value === '' ? 0 : Math.max(0, Number(value) || 0) };
+      }
+      return { ...row, [field]: value };
+    });
+    onUpdateConfig('breakdownRows', next);
+  };
+
+  const handleAddBreakdownRow = () => {
+    const monthName = new Date().toLocaleDateString('en-US', { month: 'long' });
+    const next = [
+      ...breakdownRows,
+      {
+        id: `bd_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+        postDate: '',
+        topic: '',
+        bu: 'CMFB',
+        brand: '',
+        unitCost: 0,
+        fbViews: 0,
+        fbEng: 0,
+        fbLink: '',
+        ttViews: 0,
+        ttEng: 0,
+        ttLink: '',
+        paymentDue: monthName,
+        monthlyQty: '',
+        remark: '',
+        travelFee: 0
+      }
+    ];
+    onUpdateConfig('breakdownRows', next);
+  };
+
+  const handleDeleteBreakdownRow = (id) => {
+    onUpdateConfig(
+      'breakdownRows',
+      breakdownRows.filter((r) => r.id !== id)
+    );
+  };
+
+  const handleAutoFillBreakdown = () => {
+    if (!posts || posts.length === 0) {
+      onNotify?.('No tracked posts in Social Link Extractor yet.', 'info');
+      return;
+    }
+    const built = buildBreakdownFromPosts(posts);
+    onUpdateConfig('breakdownRows', built);
+    onNotify?.(`Auto-filled ${built.length} video/post breakdown rows from Social Link Extractor.`, 'success');
+  };
+
+  return (
+    <div className="space-y-6 bg-white p-5 sm:p-7">
+      {/* ================================================================= */}
+      {/* TABLE 1: KOL CONTRACT & BUDGET SUMMARY (Navy Blue + Red Header)   */}
+      {/* ================================================================= */}
+      <div>
+        <div className="mb-2 flex items-center justify-between">
+          <div className="text-xs font-extrabold uppercase tracking-wider text-[#0A2463]">
+            1. KOL Contract &amp; Campaign Summary
+          </div>
+          {!previewMode && (
+            <button
+              type="button"
+              onClick={handleAddContractRow}
+              className="no-print inline-flex items-center gap-1 rounded-lg border border-dashed border-blue-400 bg-blue-50/70 px-2.5 py-1 text-[11px] font-bold text-[#0A2463] hover:bg-blue-100/70"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add Contract Row
+            </button>
+          )}
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-[11px]">
+            <thead>
+              <tr className="font-bold text-white">
+                <th className="w-12 border border-slate-300 px-2 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>
+                  KOL ID
+                </th>
+                <th className="min-w-[155px] border border-slate-300 px-2.5 py-2 text-left" style={{ backgroundColor: '#0A2463' }}>
+                  KOL Name
+                </th>
+                <th className="min-w-[230px] border border-slate-300 px-2.5 py-2 text-left" style={{ backgroundColor: '#0A2463' }}>
+                  Scope of work
+                </th>
+                <th className="w-24 border border-slate-300 px-2 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>
+                  Contract Start
+                </th>
+                <th className="w-24 border border-slate-300 px-2 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>
+                  Contract End
+                </th>
+                <th className="w-28 border border-slate-300 px-2 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>
+                  Contract Unit Cost
+                </th>
+                <th className="w-28 border border-slate-300 px-2 py-2 text-center" style={{ backgroundColor: '#E11D2E' }}>
+                  Total Budget
+                </th>
+                <th className="w-24 border border-slate-300 px-2 py-2 text-center" style={{ backgroundColor: '#E11D2E' }}>
+                  Total View
+                </th>
+                <th className="w-24 border border-slate-300 px-2 py-2 text-center" style={{ backgroundColor: '#E11D2E' }}>
+                  Total Engagement
+                </th>
+                <th className="w-24 border border-slate-300 px-2 py-2 text-center" style={{ backgroundColor: '#E11D2E' }}>
+                  Engagement Rate
+                </th>
+                <th className="w-24 border border-slate-300 px-2 py-2 text-center" style={{ backgroundColor: '#E11D2E' }}>
+                  Cost / 1K view
+                </th>
+                {!previewMode && (
+                  <th className="no-print w-10 border border-slate-300 px-1 py-2 text-center" style={{ backgroundColor: '#1E293B' }}>
+                    Del
+                  </th>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, idx) => {
+                const views = Number(row.views || 0);
+                const eng = Number(row.eng || 0);
+                const budget = Number(row.budget || 0);
+                const unitCost = Number(row.unitCost || 0);
+                const er = views > 0 ? (eng / views) * 100 : 0;
+                const cpm = views > 0 ? budget / (views / 1000) : 0;
+                const isNaRow = views === 0 && eng === 0 && budget > 0;
+
+                return (
+                  <tr key={row.id} className="bg-white text-slate-900">
+                    <td className="border border-slate-300 px-2 py-2 text-center font-mono-num font-semibold">
+                      {idx + 1}
+                    </td>
+
+                    {/* KOL Name */}
+                    <td className="border border-slate-300 px-2 py-1.5 font-semibold">
+                      {previewMode ? (
+                        row.kolName
+                      ) : (
+                        <input
+                          type="text"
+                          value={row.kolName || ''}
+                          onChange={(e) => handleRowEdit(row.id, 'kolName', e.target.value)}
+                          placeholder="KOL Name..."
+                          className="w-full bg-transparent px-1 py-0.5 font-semibold focus:bg-blue-50/70 focus:outline-none"
+                        />
+                      )}
+                    </td>
+
+                    {/* Scope of work (multi-line) */}
+                    <td className="border border-slate-300 px-2 py-1.5 align-top">
+                      {previewMode ? (
+                        <div className="whitespace-pre-line text-[11px] leading-snug text-slate-800">
+                          {row.scopeOfWork || row.remark || ''}
+                        </div>
+                      ) : (
+                        <textarea
+                          rows={3}
+                          value={row.scopeOfWork ?? row.remark ?? ''}
+                          onChange={(e) => handleRowEdit(row.id, 'scopeOfWork', e.target.value)}
+                          placeholder="- Post on Facebook & TikTok&#10;- Event / Campaign details..."
+                          className="w-full resize-y bg-transparent px-1 py-0.5 text-[11px] leading-snug text-slate-800 placeholder:text-slate-300 focus:bg-blue-50/70 focus:outline-none"
+                        />
+                      )}
+                    </td>
+
+                    {/* Contract Start */}
+                    <td className="border border-slate-300 px-1.5 py-1.5 text-center font-mono-num">
+                      {previewMode ? (
+                        row.contractStart || ''
+                      ) : (
+                        <input
+                          type="text"
+                          value={row.contractStart || ''}
+                          onChange={(e) => handleRowEdit(row.id, 'contractStart', e.target.value)}
+                          placeholder="DD.MM.YYYY"
+                          className="w-full bg-transparent text-center font-mono-num placeholder:text-slate-300 focus:bg-blue-50/70 focus:outline-none"
+                        />
+                      )}
+                    </td>
+
+                    {/* Contract End */}
+                    <td className="border border-slate-300 px-1.5 py-1.5 text-center font-mono-num">
+                      {previewMode ? (
+                        row.contractEnd || ''
+                      ) : (
+                        <input
+                          type="text"
+                          value={row.contractEnd || ''}
+                          onChange={(e) => handleRowEdit(row.id, 'contractEnd', e.target.value)}
+                          placeholder="DD.MM.YYYY"
+                          className="w-full bg-transparent text-center font-mono-num placeholder:text-slate-300 focus:bg-blue-50/70 focus:outline-none"
+                        />
+                      )}
+                    </td>
+
+                    {/* Contract Unit Cost */}
+                    <td className="border border-slate-300 px-2 py-1.5 font-mono-num">
+                      {previewMode ? (
+                        <div className="flex justify-between">
+                          <span>{curr}</span>
+                          <span>{formatMoney(unitCost, 2)}</span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1">
+                          <span className="text-slate-400">{curr}</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={unitCost}
+                            onChange={(e) => handleRowEdit(row.id, 'unitCost', e.target.value)}
+                            className="w-full bg-transparent text-right font-mono-num focus:bg-blue-50/70 focus:outline-none"
+                          />
+                        </div>
+                      )}
+                    </td>
+
+                    {/* Total Budget */}
+                    <td className="border border-slate-300 px-2 py-1.5 font-mono-num font-bold">
+                      {previewMode ? (
+                        <div className="flex justify-between">
+                          <span>{curr}</span>
+                          <span>{formatMoney(budget, 2)}</span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1">
+                          <span className="text-slate-500">{curr}</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={budget}
+                            onChange={(e) => handleRowEdit(row.id, 'budget', e.target.value)}
+                            className="w-full bg-transparent text-right font-mono-num font-bold focus:bg-blue-50/70 focus:outline-none"
+                          />
+                        </div>
+                      )}
+                    </td>
+
+                    {/* Total View */}
+                    <td className="border border-slate-300 px-2 py-1.5 text-center font-mono-num font-bold">
+                      {previewMode ? (
+                        isNaRow ? 'N/A' : formatK(views)
+                      ) : (
+                        <input
+                          type="number"
+                          min="0"
+                          value={views}
+                          onChange={(e) => handleRowEdit(row.id, 'views', e.target.value)}
+                          className="w-full bg-transparent text-right font-mono-num font-bold focus:bg-blue-50/70 focus:outline-none"
+                        />
+                      )}
+                    </td>
+
+                    {/* Total Engagement */}
+                    <td className="border border-slate-300 px-2 py-1.5 text-center font-mono-num font-bold">
+                      {previewMode ? (
+                        isNaRow ? 'N/A' : formatK(eng)
+                      ) : (
+                        <input
+                          type="number"
+                          min="0"
+                          value={eng}
+                          onChange={(e) => handleRowEdit(row.id, 'eng', e.target.value)}
+                          className="w-full bg-transparent text-right font-mono-num font-bold focus:bg-blue-50/70 focus:outline-none"
+                        />
+                      )}
+                    </td>
+
+                    {/* Engagement Rate */}
+                    <td className="border border-slate-300 px-2 py-1.5 text-center font-mono-num font-bold">
+                      {previewMode ? (
+                        row.erOverride || (isNaRow ? 'N/A' : `${er.toFixed(2)}%`)
+                      ) : (
+                        <input
+                          type="text"
+                          value={row.erOverride || ''}
+                          onChange={(e) => handleRowEdit(row.id, 'erOverride', e.target.value)}
+                          placeholder={isNaRow ? 'N/A' : `${er.toFixed(2)}%`}
+                          className="w-16 bg-transparent text-center font-mono-num font-bold placeholder:text-slate-900 focus:bg-blue-50/70 focus:outline-none"
+                        />
+                      )}
+                    </td>
+
+                    {/* Cost / 1K view */}
+                    <td className="border border-slate-300 px-2 py-1.5 font-mono-num font-bold">
+                      {previewMode ? (
+                        isNaRow && !row.cpmOverride ? (
+                          <div className="text-center">N/A</div>
+                        ) : (
+                          <div className="flex justify-between">
+                            <span>{curr}</span>
+                            <span>{row.cpmOverride || formatMoney(cpm, 2)}</span>
+                          </div>
+                        )
+                      ) : (
+                        <div className="flex items-center gap-1">
+                          <span className="text-slate-500">{curr}</span>
+                          <input
+                            type="text"
+                            value={row.cpmOverride || ''}
+                            onChange={(e) => handleRowEdit(row.id, 'cpmOverride', e.target.value)}
+                            placeholder={isNaRow ? 'N/A' : formatMoney(cpm, 2)}
+                            className="w-full bg-transparent text-right font-mono-num font-bold placeholder:text-slate-900 focus:bg-blue-50/70 focus:outline-none"
+                          />
+                        </div>
+                      )}
+                    </td>
+
+                    {!previewMode && (
+                      <td className="no-print border border-slate-300 px-1 py-1 text-center">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteContractRow(row.id)}
+                          className="rounded p-1 text-rose-400 hover:bg-rose-50 hover:text-rose-600"
+                          title="Delete row"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* ================================================================= */}
+      {/* SIGN-OFF APPROVAL BLOCK (4 Editable Approver Columns)             */}
+      {/* ================================================================= */}
+      <div className="grid grid-cols-2 gap-6 py-4 text-center sm:grid-cols-4">
+        {signoffs.map((s, idx) => (
+          <div key={s.id || idx} className="flex flex-col items-center gap-0.5">
+            {previewMode ? (
+              <>
+                <div className="text-xs font-medium text-slate-600">{s.heading}</div>
+                <div className="mt-6 text-xs font-bold text-slate-900">{s.name || '________________'}</div>
+                <div className="text-[11px] text-slate-600">{s.role}</div>
+              </>
+            ) : (
+              <>
+                <input
+                  type="text"
+                  value={s.heading}
+                  onChange={(e) => handleSignoffEdit(idx, 'heading', e.target.value)}
+                  className="w-full bg-transparent text-center text-xs font-medium text-slate-600 focus:bg-blue-50/70 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={s.name}
+                  onChange={(e) => handleSignoffEdit(idx, 'name', e.target.value)}
+                  placeholder="Approver Name..."
+                  className="mt-4 w-full border-b border-dashed border-slate-300 bg-transparent pb-0.5 text-center text-xs font-bold text-slate-900 placeholder:text-slate-300 focus:border-[#0A2463] focus:bg-blue-50/50 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={s.role}
+                  onChange={(e) => handleSignoffEdit(idx, 'role', e.target.value)}
+                  placeholder="Title / Position"
+                  className="w-full bg-transparent text-center text-[11px] text-slate-600 placeholder:text-slate-300 focus:bg-blue-50/70 focus:outline-none"
+                />
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* ================================================================= */}
+      {/* TABLE 2: VIDEO / POST PERFORMANCE BREAKDOWN (19 Columns)          */}
+      {/* ================================================================= */}
+      <div>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="text-xs font-extrabold uppercase tracking-wider text-[#0A2463]">
+            2. Video / Post Performance &amp; Payment Breakdown
+          </div>
+          {!previewMode && (
+            <div className="no-print flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleAutoFillBreakdown}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-600/25 bg-emerald-50/80 px-2.5 py-1 text-[11px] font-bold text-[#008037] hover:bg-emerald-100/70"
+              >
+                <RefreshCw className="h-3 w-3" />
+                Auto-Fill from Link Extractor ({posts.length})
+              </button>
+              <button
+                type="button"
+                onClick={handleAddBreakdownRow}
+                className="inline-flex items-center gap-1 rounded-lg border border-dashed border-blue-400 bg-blue-50/70 px-2.5 py-1 text-[11px] font-bold text-[#0A2463] hover:bg-blue-100/70"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Post Row
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-[10.5px]">
+            <thead>
+              <tr className="font-bold text-white">
+                <th className="w-9 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>No</th>
+                <th className="w-22 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>VDO Post Date</th>
+                <th className="min-w-[200px] border border-slate-300 px-2 py-2 text-left" style={{ backgroundColor: '#0A2463' }}>Content Topic</th>
+                <th className="w-16 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>BUs</th>
+                <th className="w-24 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Brand</th>
+                <th className="w-22 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Unit cost</th>
+                <th className="w-20 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Facebook Views</th>
+                <th className="w-20 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>FB Engagement</th>
+                <th className="w-20 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Engagement Rate</th>
+                <th className="w-16 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>FB Link</th>
+                <th className="w-20 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>TikTok Views</th>
+                <th className="w-20 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>TikTok Engagement</th>
+                <th className="w-20 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Engagement Rate</th>
+                <th className="w-16 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>TT Link</th>
+                <th className="w-24 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#E11D2E' }}>Total view as 1K view</th>
+                <th className="w-24 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Payment Due Date</th>
+                <th className="w-16 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Monthly QTY</th>
+                <th className="w-24 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Remark</th>
+                <th className="w-22 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Travel Fee</th>
+                {!previewMode && (
+                  <th className="no-print w-9 border border-slate-300 px-1 py-2 text-center" style={{ backgroundColor: '#1E293B' }}>Del</th>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {breakdownRows.length === 0 ? (
+                <tr>
+                  <td colSpan={previewMode ? 19 : 20} className="border border-slate-300 px-4 py-8 text-center text-xs text-slate-400">
+                    Click <strong>Auto-Fill from Link Extractor</strong> above to populate all posts automatically, or click <strong>Add Post Row</strong>.
+                  </td>
+                </tr>
+              ) : (
+                breakdownRows.map((r, idx) => {
+                  const fbV = Number(r.fbViews || 0);
+                  const fbE = Number(r.fbEng || 0);
+                  const fbEr = fbV > 0 ? (fbE / fbV) * 100 : 0;
+                  const ttV = Number(r.ttViews || 0);
+                  const ttE = Number(r.ttEng || 0);
+                  const ttEr = ttV > 0 ? (ttE / ttV) * 100 : 0;
+                  const total1k = Math.round((fbV + ttV) / 1000);
+
+                  return (
+                    <tr key={r.id} className={idx % 2 === 1 ? 'bg-slate-50/70 text-slate-900' : 'bg-white text-slate-900'}>
+                      <td className="border border-slate-300 px-1.5 py-1.5 text-center font-mono-num font-semibold">{idx + 1}</td>
+                      <td className="border border-slate-300 px-1.5 py-1 text-center font-mono-num">
+                        {previewMode ? r.postDate : (
+                          <input type="text" value={r.postDate || ''} onChange={(e) => handleBreakdownEdit(r.id, 'postDate', e.target.value)} placeholder="DD.MM.YYYY" className="w-20 bg-transparent text-center focus:bg-blue-50/70 focus:outline-none" />
+                        )}
+                      </td>
+                      <td className="border border-slate-300 px-2 py-1">
+                        {previewMode ? <span className="line-clamp-2">{r.topic}</span> : (
+                          <input type="text" value={r.topic || ''} onChange={(e) => handleBreakdownEdit(r.id, 'topic', e.target.value)} placeholder="Content topic..." className="w-full bg-transparent focus:bg-blue-50/70 focus:outline-none" />
+                        )}
+                      </td>
+                      <td className="border border-slate-300 px-1.5 py-1 text-center">
+                        {previewMode ? r.bu : (
+                          <input type="text" value={r.bu || ''} onChange={(e) => handleBreakdownEdit(r.id, 'bu', e.target.value)} className="w-14 bg-transparent text-center focus:bg-blue-50/70 focus:outline-none" />
+                        )}
+                      </td>
+                      <td className="border border-slate-300 px-1.5 py-1 text-center">
+                        {previewMode ? r.brand : (
+                          <input type="text" value={r.brand || ''} onChange={(e) => handleBreakdownEdit(r.id, 'brand', e.target.value)} placeholder="Brand" className="w-22 bg-transparent text-center focus:bg-blue-50/70 focus:outline-none" />
+                        )}
+                      </td>
+                      <td className="border border-slate-300 px-1.5 py-1 font-mono-num">
+                        {previewMode ? `${curr} ${formatMoney(r.unitCost, 2)}` : (
+                          <input type="number" min="0" step="0.01" value={r.unitCost || 0} onChange={(e) => handleBreakdownEdit(r.id, 'unitCost', e.target.value)} className="w-18 bg-transparent text-right focus:bg-blue-50/70 focus:outline-none" />
+                        )}
+                      </td>
+                      <td className="border border-slate-300 px-1.5 py-1 text-right font-mono-num">
+                        {previewMode ? (fbV > 0 ? formatK(fbV) : '0') : (
+                          <input type="number" min="0" value={fbV} onChange={(e) => handleBreakdownEdit(r.id, 'fbViews', e.target.value)} className="w-18 bg-transparent text-right focus:bg-blue-50/70 focus:outline-none" />
+                        )}
+                      </td>
+                      <td className="border border-slate-300 px-1.5 py-1 text-right font-mono-num">
+                        {previewMode ? fbE.toLocaleString() : (
+                          <input type="number" min="0" value={fbE} onChange={(e) => handleBreakdownEdit(r.id, 'fbEng', e.target.value)} className="w-16 bg-transparent text-right focus:bg-blue-50/70 focus:outline-none" />
+                        )}
+                      </td>
+                      <td className="border border-slate-300 px-1.5 py-1 text-center font-mono-num font-semibold">
+                        {fbEr.toFixed(1)}%
+                      </td>
+                      <td className="border border-slate-300 px-1.5 py-1 text-center">
+                        {previewMode ? (
+                          r.fbLink ? (
+                            <a href={r.fbLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-blue-600 underline">
+                              Link <ExternalLink className="h-2.5 w-2.5" />
+                            </a>
+                          ) : ''
+                        ) : (
+                          <input type="text" value={r.fbLink || ''} onChange={(e) => handleBreakdownEdit(r.id, 'fbLink', e.target.value)} placeholder="URL" className="w-16 bg-transparent text-center text-blue-600 focus:bg-blue-50/70 focus:outline-none" />
+                        )}
+                      </td>
+                      <td className="border border-slate-300 px-1.5 py-1 text-right font-mono-num">
+                        {previewMode ? (ttV > 0 ? formatK(ttV) : '0') : (
+                          <input type="number" min="0" value={ttV} onChange={(e) => handleBreakdownEdit(r.id, 'ttViews', e.target.value)} className="w-18 bg-transparent text-right focus:bg-blue-50/70 focus:outline-none" />
+                        )}
+                      </td>
+                      <td className="border border-slate-300 px-1.5 py-1 text-right font-mono-num">
+                        {previewMode ? ttE.toLocaleString() : (
+                          <input type="number" min="0" value={ttE} onChange={(e) => handleBreakdownEdit(r.id, 'ttEng', e.target.value)} className="w-16 bg-transparent text-right focus:bg-blue-50/70 focus:outline-none" />
+                        )}
+                      </td>
+                      <td className="border border-slate-300 px-1.5 py-1 text-center font-mono-num font-semibold">
+                        {ttEr.toFixed(2)}%
+                      </td>
+                      <td className="border border-slate-300 px-1.5 py-1 text-center">
+                        {previewMode ? (
+                          r.ttLink ? (
+                            <a href={r.ttLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-blue-600 underline">
+                              Link <ExternalLink className="h-2.5 w-2.5" />
+                            </a>
+                          ) : ''
+                        ) : (
+                          <input type="text" value={r.ttLink || ''} onChange={(e) => handleBreakdownEdit(r.id, 'ttLink', e.target.value)} placeholder="URL" className="w-16 bg-transparent text-center text-blue-600 focus:bg-blue-50/70 focus:outline-none" />
+                        )}
+                      </td>
+                      <td className="border border-slate-300 bg-rose-50/40 px-1.5 py-1 text-center font-mono-num font-extrabold text-slate-900">
+                        {total1k.toLocaleString()}
+                      </td>
+                      <td className="border border-slate-300 px-1.5 py-1 text-center">
+                        {previewMode ? r.paymentDue : (
+                          <input type="text" value={r.paymentDue || ''} onChange={(e) => handleBreakdownEdit(r.id, 'paymentDue', e.target.value)} placeholder="Month" className="w-20 bg-transparent text-center focus:bg-blue-50/70 focus:outline-none" />
+                        )}
+                      </td>
+                      <td className="border border-slate-300 px-1.5 py-1 text-center">
+                        {previewMode ? r.monthlyQty : (
+                          <input type="text" value={r.monthlyQty || ''} onChange={(e) => handleBreakdownEdit(r.id, 'monthlyQty', e.target.value)} className="w-14 bg-transparent text-center focus:bg-blue-50/70 focus:outline-none" />
+                        )}
+                      </td>
+                      <td className="border border-slate-300 px-1.5 py-1">
+                        {previewMode ? r.remark : (
+                          <input type="text" value={r.remark || ''} onChange={(e) => handleBreakdownEdit(r.id, 'remark', e.target.value)} placeholder="Remark" className="w-22 bg-transparent focus:bg-blue-50/70 focus:outline-none" />
+                        )}
+                      </td>
+                      <td className="border border-slate-300 px-1.5 py-1 font-mono-num">
+                        {previewMode ? `${curr} ${formatMoney(r.travelFee, 2)}` : (
+                          <input type="number" min="0" step="0.01" value={r.travelFee || 0} onChange={(e) => handleBreakdownEdit(r.id, 'travelFee', e.target.value)} className="w-18 bg-transparent text-right focus:bg-blue-50/70 focus:outline-none" />
+                        )}
+                      </td>
+                      {!previewMode && (
+                        <td className="no-print border border-slate-300 px-1 py-1 text-center">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteBreakdownRow(r.id)}
+                            className="rounded p-1 text-rose-400 hover:bg-rose-50 hover:text-rose-600"
+                            title="Delete row"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
