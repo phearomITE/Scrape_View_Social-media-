@@ -1,12 +1,35 @@
-import React from 'react';
-import { Plus, Trash2, RefreshCw, ExternalLink } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Plus, Trash2, RefreshCw, ExternalLink, Upload, X } from 'lucide-react';
 
 export const DEFAULT_SIGNOFFS = [
-  { id: 's1', heading: 'Prepared By', name: '', role: 'Specialist, Brand' },
-  { id: 's2', heading: 'Reviewed by', name: '', role: 'Sr, Specialist Marketing' },
-  { id: 's3', heading: 'Verified By', name: '', role: 'Sr. Brand Manager' },
-  { id: 's4', heading: 'Acknowledged by', name: '', role: 'Sr.Manager, BP&R' }
+  { id: 's1', heading: 'Prepared By', name: '', role: 'Specialist, Brand', signatureImg: '' },
+  { id: 's2', heading: 'Reviewed by', name: '', role: 'Sr, Specialist Marketing', signatureImg: '' },
+  { id: 's3', heading: 'Verified By', name: '', role: 'Sr. Brand Manager', signatureImg: '' },
+  { id: 's4', heading: 'Acknowledged by', name: '', role: 'Sr.Manager, BP&R', signatureImg: '' }
 ];
+
+function compressSigFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read signature'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Invalid signature image'));
+      img.onload = () => {
+        const maxH = 120;
+        const scale = img.height > maxH ? maxH / img.height : 1;
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * scale));
+        c.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/png'));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 function formatDateDmy(iso) {
   if (!iso) return '';
@@ -78,6 +101,23 @@ export default function KolPaymentReportView({
   const signoffs =
     Array.isArray(cfg.signoffs) && cfg.signoffs.length > 0 ? cfg.signoffs : DEFAULT_SIGNOFFS;
   const breakdownRows = Array.isArray(cfg.breakdownRows) ? cfg.breakdownRows : [];
+  const sigInputRef = useRef(null);
+  const [uploadingSigIdx, setUploadingSigIdx] = useState(null);
+
+  const handleUploadSignature = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || uploadingSigIdx === null) return;
+    try {
+      const dataUrl = await compressSigFile(file);
+      handleSignoffEdit(uploadingSigIdx, 'signatureImg', dataUrl);
+      onNotify?.('Signature uploaded.', 'success');
+    } catch (err) {
+      onNotify?.(err?.message || 'Failed to upload signature.', 'error');
+    } finally {
+      setUploadingSigIdx(null);
+      e.target.value = '';
+    }
+  };
 
   // Table 1 row handlers
   const handleRowEdit = (rowId, field, value) => {
@@ -182,6 +222,13 @@ export default function KolPaymentReportView({
 
   return (
     <div className="space-y-6 bg-white p-5 sm:p-7">
+      <input
+        ref={sigInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleUploadSignature}
+        className="hidden"
+      />
       {/* ================================================================= */}
       {/* TABLE 1: KOL CONTRACT & BUDGET SUMMARY (Navy Blue + Red Header)   */}
       {/* ================================================================= */}
@@ -459,16 +506,25 @@ export default function KolPaymentReportView({
       </div>
 
       {/* ================================================================= */}
-      {/* SIGN-OFF APPROVAL BLOCK (4 Editable Approver Columns)             */}
+      {/* SIGN-OFF APPROVAL & SIGNATURE BLOCK (4 Editable Columns)          */}
       {/* ================================================================= */}
       <div className="grid grid-cols-2 gap-6 py-4 text-center sm:grid-cols-4">
         {signoffs.map((s, idx) => (
           <div key={s.id || idx} className="flex flex-col items-center gap-0.5">
             {previewMode ? (
               <>
-                <div className="text-xs font-medium text-slate-600">{s.heading}</div>
-                <div className="mt-6 text-xs font-bold text-slate-900">{s.name || '________________'}</div>
-                <div className="text-[11px] text-slate-600">{s.role}</div>
+                <div className="text-xs font-medium text-slate-700">{s.heading}</div>
+                <div className="my-2 flex h-12 items-center justify-center">
+                  {s.signatureImg ? (
+                    <img
+                      src={s.signatureImg}
+                      alt={`${s.heading} signature`}
+                      className="max-h-12 w-auto object-contain"
+                    />
+                  ) : null}
+                </div>
+                <div className="text-xs font-bold text-slate-900">{s.name || ''}</div>
+                <div className="text-[11px] text-slate-700">{s.role}</div>
               </>
             ) : (
               <>
@@ -476,14 +532,48 @@ export default function KolPaymentReportView({
                   type="text"
                   value={s.heading}
                   onChange={(e) => handleSignoffEdit(idx, 'heading', e.target.value)}
-                  className="w-full bg-transparent text-center text-xs font-medium text-slate-600 focus:bg-blue-50/70 focus:outline-none"
+                  className="w-full bg-transparent text-center text-xs font-medium text-slate-700 focus:bg-blue-50/70 focus:outline-none"
                 />
+
+                {/* Optional Signature Image Upload / Preview */}
+                <div className="my-1.5 flex h-12 items-center justify-center gap-1">
+                  {s.signatureImg ? (
+                    <div className="group relative flex items-center">
+                      <img
+                        src={s.signatureImg}
+                        alt="Signature"
+                        className="max-h-11 w-auto object-contain"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleSignoffEdit(idx, 'signatureImg', '')}
+                        className="no-print ml-1 rounded-full bg-rose-500 p-0.5 text-white opacity-80 hover:opacity-100"
+                        title="Remove signature"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUploadingSigIdx(idx);
+                        sigInputRef.current?.click();
+                      }}
+                      className="no-print inline-flex items-center gap-1 rounded-md border border-dashed border-slate-300 px-2 py-1 text-[10px] font-semibold text-slate-400 hover:border-[#0A2463] hover:text-[#0A2463]"
+                    >
+                      <Upload className="h-3 w-3" />
+                      Signature
+                    </button>
+                  )}
+                </div>
+
                 <input
                   type="text"
                   value={s.name}
                   onChange={(e) => handleSignoffEdit(idx, 'name', e.target.value)}
                   placeholder="Approver Name..."
-                  className="mt-4 w-full border-b border-dashed border-slate-300 bg-transparent pb-0.5 text-center text-xs font-bold text-slate-900 placeholder:text-slate-300 focus:border-[#0A2463] focus:bg-blue-50/50 focus:outline-none"
+                  className="w-full border-b border-dashed border-slate-300 bg-transparent pb-0.5 text-center text-xs font-bold text-slate-900 placeholder:text-slate-300 focus:border-[#0A2463] focus:bg-blue-50/50 focus:outline-none"
                 />
                 <input
                   type="text"

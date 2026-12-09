@@ -32,7 +32,7 @@ import {
   deleteCampaignReportApi
 } from '../lib/api.js';
 import { exportCampaignSlideExcel, exportKolPaymentExcel } from '../lib/excelExport.js';
-import KolPaymentReportView, { buildBreakdownFromPosts } from './KolPaymentReportView.jsx';
+import KolPaymentReportView, { buildBreakdownFromPosts, DEFAULT_SIGNOFFS } from './KolPaymentReportView.jsx';
 
 const DEFAULT_CONFIG = {
   kpiPostsLabel: 'TOTAL POSTS',
@@ -1916,10 +1916,167 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
 
       {/* =================================================================== */}
       {/* OFF-SCREEN FIXED 16:9 EXPORT STAGE (1600x900 @ 2.8x = 4480x2520 px) */}
-      {/* Guarantees identical full-bleed 16:9 PowerPoint/Telegram PNG on     */}
-      {/* Desktop, Tablet, Android & iPhone with ZERO scrollbars or cut-off!  */}
+      {/* Supports BOTH "Campaign Slide" and "KOL Payment & Contract" (2      */}
+      {/* tables + 4-column signature block) on Desktop, Tablet & Mobile!     */}
       {/* =================================================================== */}
-      {isExportingPng && (() => {
+      {isExportingPng && templateView === 'payment' && (() => {
+        const t1Rows = report.rows || [];
+        const sigs = Array.isArray(cfg.signoffs) && cfg.signoffs.length > 0 ? cfg.signoffs : DEFAULT_SIGNOFFS;
+        const t2Rows = Array.isArray(cfg.breakdownRows) ? cfg.breakdownRows : [];
+        const compact = t1Rows.length + t2Rows.length > 8;
+        const fz1 = compact ? '10px' : '11px';
+        const fz2 = compact ? '9px' : '10px';
+        const py1 = compact ? '5px' : '8px';
+        const py2 = compact ? '4px' : '6px';
+
+        return (
+          <div style={{ position: 'fixed', left: '-10000px', top: 0, zIndex: -1, pointerEvents: 'none' }}>
+            <div
+              ref={exportStageRef}
+              style={{
+                width: '1600px',
+                height: '900px',
+                backgroundColor: '#ffffff',
+                padding: '26px 28px',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                overflow: 'hidden',
+                fontFamily: 'Inter, "Segoe UI", system-ui, -apple-system, sans-serif',
+                color: '#0f172a'
+              }}
+            >
+              {/* TABLE 1: KOL CONTRACT SUMMARY */}
+              <div>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: fz1 }}>
+                  <thead>
+                    <tr style={{ color: '#ffffff', fontWeight: 700 }}>
+                      <th style={{ width: '50px', backgroundColor: '#0A2463', border: '1px solid #334155', padding: '6px 4px', textAlign: 'center' }}>KOL ID</th>
+                      <th style={{ width: '165px', backgroundColor: '#0A2463', border: '1px solid #334155', padding: '6px 8px', textAlign: 'left' }}>KOL Name</th>
+                      <th style={{ backgroundColor: '#0A2463', border: '1px solid #334155', padding: '6px 8px', textAlign: 'left' }}>Scope of work</th>
+                      <th style={{ width: '92px', backgroundColor: '#0A2463', border: '1px solid #334155', padding: '6px 6px', textAlign: 'center' }}>Contract Start</th>
+                      <th style={{ width: '92px', backgroundColor: '#0A2463', border: '1px solid #334155', padding: '6px 6px', textAlign: 'center' }}>Contract End</th>
+                      <th style={{ width: '110px', backgroundColor: '#0A2463', border: '1px solid #334155', padding: '6px 6px', textAlign: 'center' }}>Contract Unit Cost</th>
+                      <th style={{ width: '102px', backgroundColor: '#E11D2E', border: '1px solid #334155', padding: '6px 6px', textAlign: 'center' }}>Total Budget</th>
+                      <th style={{ width: '92px', backgroundColor: '#E11D2E', border: '1px solid #334155', padding: '6px 6px', textAlign: 'center' }}>Total View</th>
+                      <th style={{ width: '105px', backgroundColor: '#E11D2E', border: '1px solid #334155', padding: '6px 6px', textAlign: 'center' }}>Total Engagement</th>
+                      <th style={{ width: '96px', backgroundColor: '#E11D2E', border: '1px solid #334155', padding: '6px 6px', textAlign: 'center' }}>Engagement Rate</th>
+                      <th style={{ width: '96px', backgroundColor: '#E11D2E', border: '1px solid #334155', padding: '6px 6px', textAlign: 'center' }}>Cost / 1K view</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {t1Rows.slice(0, 12).map((row, idx) => {
+                      const views = Number(row.views || 0);
+                      const eng = Number(row.eng || 0);
+                      const budget = Number(row.budget || 0);
+                      const unitCost = Number(row.unitCost || 0);
+                      const er = views > 0 ? (eng / views) * 100 : 0;
+                      const cpm = views > 0 ? budget / (views / 1000) : 0;
+                      const isNa = views === 0 && eng === 0 && budget > 0;
+                      return (
+                        <tr key={`p1-${row.id}`} style={{ backgroundColor: '#ffffff' }}>
+                          <td style={{ border: '1px solid #64748b', padding: `${py1} 4px`, textAlign: 'center', fontWeight: 600 }}>{idx + 1}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py1} 8px`, fontWeight: 600 }}>{row.kolName}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py1} 8px`, whiteSpace: 'pre-line', lineHeight: 1.3 }}>{row.scopeOfWork || row.remark || ''}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py1} 6px`, textAlign: 'center' }}>{row.contractStart || ''}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py1} 6px`, textAlign: 'center' }}>{row.contractEnd || ''}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py1} 8px` }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>{curr}</span><span>{formatMoney(unitCost, 2)}</span></div>
+                          </td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py1} 8px`, fontWeight: 700 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>{curr}</span><span>{formatMoney(budget, 2)}</span></div>
+                          </td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py1} 6px`, textAlign: 'center', fontWeight: 700 }}>{isNa ? 'N/A' : formatSlideK(views)}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py1} 6px`, textAlign: 'center', fontWeight: 700 }}>{isNa ? 'N/A' : formatSlideK(eng)}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py1} 6px`, textAlign: 'center', fontWeight: 700 }}>{row.erOverride || (isNa ? 'N/A' : `${er.toFixed(2)}%`)}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py1} 8px`, fontWeight: 700 }}>
+                            {isNa && !row.cpmOverride ? <div style={{ textAlign: 'center' }}>N/A</div> : <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>{curr}</span><span>{row.cpmOverride || formatMoney(cpm, 2)}</span></div>}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* 4-COLUMN SIGNATURE BLOCK */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '24px', padding: '16px 40px', textAlign: 'center' }}>
+                {sigs.slice(0, 4).map((s, idx) => (
+                  <div key={`psig-${idx}`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                    <div style={{ fontSize: '13px', fontWeight: 500, color: '#334155' }}>{s.heading}</div>
+                    <div style={{ height: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '6px 0' }}>
+                      {s.signatureImg ? (
+                        <img src={s.signatureImg} alt="Signature" style={{ maxHeight: '46px', width: 'auto', objectFit: 'contain' }} />
+                      ) : null}
+                    </div>
+                    <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>{s.name || ''}</div>
+                    <div style={{ fontSize: '12px', color: '#475569', marginTop: '2px' }}>{s.role}</div>
+                  </div>
+                ))}
+              </div>
+
+              {/* TABLE 2: 19-COLUMN VIDEO / POST PERFORMANCE BREAKDOWN */}
+              <div>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: fz2 }}>
+                  <thead>
+                    <tr style={{ color: '#ffffff', fontWeight: 700 }}>
+                      {['No', 'VDO Post Date', 'Content Topic', 'BUs', 'Brand', 'Unit cost', 'Facebook Views', 'FB Engagement', 'Engagement Rate', 'FB Link', 'TikTok Views', 'TikTok Engagement', 'Engagement Rate', 'TT Link', 'Total view as 1K view', 'Payment Due Date', 'Monthly QTY', 'Remark', 'Travel Fee'].map((lbl, i) => (
+                        <th
+                          key={`t2h-${i}`}
+                          style={{
+                            backgroundColor: i === 14 ? '#E11D2E' : '#0A2463',
+                            border: '1px solid #334155',
+                            padding: '5px 4px',
+                            textAlign: i === 2 ? 'left' : 'center'
+                          }}
+                        >
+                          {lbl}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {t2Rows.slice(0, 12).map((r, idx) => {
+                      const fbV = Number(r.fbViews || 0);
+                      const fbE = Number(r.fbEng || 0);
+                      const fbEr = fbV > 0 ? (fbE / fbV) * 100 : 0;
+                      const ttV = Number(r.ttViews || 0);
+                      const ttE = Number(r.ttEng || 0);
+                      const ttEr = ttV > 0 ? (ttE / ttV) * 100 : 0;
+                      const total1k = Math.round((fbV + ttV) / 1000);
+                      return (
+                        <tr key={`p2-${r.id}`} style={{ backgroundColor: idx % 2 === 1 ? '#F8FAFC' : '#FFFFFF' }}>
+                          <td style={{ border: '1px solid #64748b', padding: `${py2} 4px`, textAlign: 'center', fontWeight: 600 }}>{idx + 1}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py2} 4px`, textAlign: 'center' }}>{r.postDate}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py2} 6px`, maxWidth: '220px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.topic}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py2} 4px`, textAlign: 'center' }}>{r.bu}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py2} 4px`, textAlign: 'center' }}>{r.brand}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py2} 4px`, textAlign: 'right' }}>{curr} {formatMoney(r.unitCost, 2)}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py2} 4px`, textAlign: 'right' }}>{fbV > 0 ? formatSlideK(fbV) : '0'}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py2} 4px`, textAlign: 'right' }}>{fbE.toLocaleString()}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py2} 4px`, textAlign: 'center' }}>{fbEr.toFixed(1)}%</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py2} 4px`, textAlign: 'center', color: '#1D4ED8', textDecoration: 'underline' }}>{r.fbLink ? 'Link' : ''}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py2} 4px`, textAlign: 'right' }}>{ttV > 0 ? formatSlideK(ttV) : '0'}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py2} 4px`, textAlign: 'right' }}>{ttE.toLocaleString()}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py2} 4px`, textAlign: 'center' }}>{ttEr.toFixed(2)}%</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py2} 4px`, textAlign: 'center', color: '#1D4ED8', textDecoration: 'underline' }}>{r.ttLink ? 'Link' : ''}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py2} 4px`, textAlign: 'center', fontWeight: 800 }}>{total1k.toLocaleString()}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py2} 4px`, textAlign: 'center' }}>{r.paymentDue}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py2} 4px`, textAlign: 'center' }}>{r.monthlyQty}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py2} 4px` }}>{r.remark}</td>
+                          <td style={{ border: '1px solid #64748b', padding: `${py2} 4px`, textAlign: 'right' }}>{curr} {formatMoney(r.travelFee, 2)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {isExportingPng && templateView !== 'payment' && (() => {
         const expRows = report.rows || [];
         const expImgs = (report.images || []).slice(0, 10);
         const hasImgs = expImgs.length > 0;
