@@ -191,3 +191,28 @@ export function getCsvExportUrl({ platform = 'all', q = '', sort = 'newest' } = 
   const qs = params.toString();
   return `/api/export/csv${qs ? `?${qs}` : ''}`;
 }
+
+
+export async function fetchCampaignReports() {
+  return requestJson('/api/campaign-reports');
+}
+
+export async function createCampaignReportApi(payload) {
+  return requestJson('/api/campaign-reports', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function updateCampaignReportApi(id, patch) {
+  return requestJson(`/api/campaign-reports/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch)
+  });
+}
+
+export async function deleteCampaignReportApi(id) {
+  return requestJson(`/api/campaign-reports/${encodeURIComponent(id)}`, {
+    method: 'DELETE'
+  });
+}

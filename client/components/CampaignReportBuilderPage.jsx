@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Plus,
@@ -8,53 +8,75 @@ import {
   FileSpreadsheet,
   Eye,
   Pencil,
-  Download,
   Copy,
   ChevronUp,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ImagePlus,
   X,
   FolderPlus,
-  Sparkles
+  Sparkles,
+  CloudCheck,
+  Loader2,
+  RefreshCw,
+  FilePlus2,
+  Camera
 } from 'lucide-react';
 import brandLogo from '../assets/chipmong-foodbev-logo.jpg';
+import {
+  fetchCampaignReports,
+  createCampaignReportApi,
+  updateCampaignReportApi,
+  deleteCampaignReportApi
+} from '../lib/api.js';
 import { exportCampaignSlideExcel } from '../lib/excelExport.js';
 
-const STORAGE_KEY = 'chipmong_campaign_slide_reports_v1';
+const DEFAULT_CONFIG = {
+  kpiPostsLabel: 'TOTAL POSTS',
+  kpiBudgetLabel: 'TOTAL BUDGET',
+  kpiViewsLabel: 'TOTAL VIEWS',
+  kpiEngLabel: 'TOTAL ENGAGEMENT',
+  kpiErLabel: 'ENGAGEMENT RATE',
+  kpiCpmLabel: 'COST / 1K VIEWS',
+  colNo: 'NO',
+  colKol: 'KOL Name',
+  colPosts: 'Total Post',
+  colBudget: 'Total Budget',
+  colViews: 'Total View',
+  colEng: 'Total Eng',
+  colEr: 'Eng Rate',
+  colCpm: 'Cost / 1K View',
+  colRemark: 'Remark',
+  grandTotalLabel: 'Grand Total',
+  currency: '$',
+  brandTop: 'CHIP MONG',
+  brandSub: 'FoodBev',
+  customLogo: ''
+};
 
-function createDefaultReport() {
-  return {
-    id: `rpt_${Date.now().toString(36)}`,
-    titleRed: 'CAMPAIGN GIVEAWAY',
-    titleBlack: 'BTS TICKET CONCERT',
-    subtitle: 'Overall campaign results | 10 KOLs',
-    footerKhmer: 'ជីប ម៉ុង ហ៊្វូដ អេន ប៊ែវើរីជីស',
-    rows: [
-      { id: 'r1', kolName: 'Thorn Sokunthea Panha (Mami_ssi)', posts: 3, budget: 180, views: 120590, eng: 13030, remark: '' },
-      { id: 'r2', kolName: 'Jonh Kyungmin Hur (KOL John khmer)', posts: 2, budget: 200, views: 75050, eng: 12410, remark: '' },
-      { id: 'r3', kolName: 'Tray Songheng (Admin page popcornkh)', posts: 3, budget: 150, views: 25700, eng: 512, remark: '' },
-      { id: 'r4', kolName: 'Khom Sovanariya (Yaa)', posts: 1, budget: 150, views: 23000, eng: 2550, remark: '' },
-      { id: 'r5', kolName: 'Marady Kanika (aito_ryuu)', posts: 1, budget: 150, views: 14000, eng: 599, remark: '' },
-      { id: 'r6', kolName: 'Keo Sreyleak (Admin Page we purple you)', posts: 2, budget: 100, views: 8000, eng: 237, remark: '' },
-      { id: 'r7', kolName: 'Yeun Lyhour (yeunlyhour)', posts: 1, budget: 60, views: 4550, eng: 255, remark: '' },
-      { id: 'r8', kolName: 'Kang Songnam (Pammy-Tiktoker)', posts: 1, budget: 200, views: 11900, eng: 176, remark: '' },
-      { id: 'r9', kolName: 'Phal Bravid (emperor_dance)', posts: 1, budget: 300, views: 6100, eng: 680, remark: 'Group Dancer ( 3 member)' },
-      { id: 'r10', kolName: 'Keo Ratana (The GOAT official Dancer)', posts: 1, budget: 450, views: 3790, eng: 206, remark: 'On-ground dancing (3 Member) x 3 videos' }
-    ],
-    images: []
-  };
+function mergeConfig(cfg = {}) {
+  return { ...DEFAULT_CONFIG, ...(cfg || {}) };
 }
 
-function loadSavedReports() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [createDefaultReport()];
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-  } catch {
-    // ignore corrupted storage
+function buildRowsFromPosts(posts = []) {
+  const map = new Map();
+  for (const p of posts) {
+    const name = String(p.creator || 'Unknown').trim() || 'Unknown';
+    if (!map.has(name)) {
+      map.set(name, { kolName: name, posts: 0, budget: 0, views: 0, eng: 0, remark: '' });
+    }
+    const g = map.get(name);
+    g.posts += 1;
+    g.views += Number(p.views || 0);
+    g.eng += Number(p.likes || 0) + Number(p.comments || 0) + Number(p.shares || 0);
   }
-  return [createDefaultReport()];
+  return Array.from(map.values())
+    .sort((a, b) => b.views - a.views)
+    .map((item, idx) => ({
+      id: `row_${Date.now().toString(36)}_${idx}`,
+      ...item
+    }));
 }
 
 function formatSlideK(num) {
@@ -79,7 +101,7 @@ function formatMoney(num, decimals = 0) {
   });
 }
 
-function compressImageFile(file, maxHeight = 560, quality = 0.8) {
+function compressImageFile(file, maxHeight = 480, quality = 0.72) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Failed to read image'));
@@ -104,31 +126,93 @@ function compressImageFile(file, maxHeight = 560, quality = 0.8) {
 }
 
 export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
-  const [reports, setReports] = useState(loadSavedReports);
-  const [activeId, setActiveId] = useState(() => loadSavedReports()[0]?.id || '');
+  const [reports, setReports] = useState([]);
+  const [activeId, setActiveId] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saveState, setSaveState] = useState('saved'); // 'saved' | 'saving' | 'error'
   const [previewMode, setPreviewMode] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [creating, setCreating] = useState(false);
+
   const fileInputRef = useRef(null);
   const replaceInputRef = useRef(null);
+  const logoInputRef = useRef(null);
   const [replacingImageId, setReplacingImageId] = useState(null);
+  const saveTimerRef = useRef(null);
+
+  const loadReports = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetchCampaignReports();
+      const list = res.results || [];
+      setReports(list);
+      setActiveId((prev) => (prev && list.some((r) => r.id === prev) ? prev : list[0]?.id || ''));
+    } catch (err) {
+      onNotify?.(err?.message || 'Failed to load campaign reports from D1.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [onNotify]);
+
+  useEffect(() => {
+    loadReports();
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, [loadReports]);
 
   const report = useMemo(
-    () => reports.find((r) => r.id === activeId) || reports[0],
+    () => reports.find((r) => r.id === activeId) || reports[0] || null,
     [reports, activeId]
   );
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(reports));
-    } catch {
-      onNotify?.('Storage full — try uploading fewer or smaller images.', 'error');
-    }
-  }, [reports]);
+  const cfg = useMemo(() => mergeConfig(report?.config), [report]);
+
+  // Schedule auto-save to Cloudflare D1
+  const scheduleSave = useCallback(
+    (nextReport) => {
+      if (!nextReport?.id) return;
+      setSaveState('saving');
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = setTimeout(async () => {
+        try {
+          await updateCampaignReportApi(nextReport.id, {
+            titleRed: nextReport.titleRed,
+            titleBlack: nextReport.titleBlack,
+            subtitle: nextReport.subtitle,
+            footerKhmer: nextReport.footerKhmer,
+            rows: nextReport.rows,
+            config: nextReport.config,
+            images: nextReport.images
+          });
+          setSaveState('saved');
+        } catch (err) {
+          setSaveState('error');
+          onNotify?.(err?.message || 'Failed to save report to D1.', 'error');
+        }
+      }, 650);
+    },
+    [onNotify]
+  );
 
   const updateReport = (updater) => {
+    if (!report) return;
+    let updatedRef = null;
     setReports((prev) =>
-      prev.map((r) => (r.id === report.id ? (typeof updater === 'function' ? updater(r) : { ...r, ...updater }) : r))
+      prev.map((r) => {
+        if (r.id !== report.id) return r;
+        updatedRef = typeof updater === 'function' ? updater(r) : { ...r, ...updater };
+        return updatedRef;
+      })
     );
+    if (updatedRef) scheduleSave(updatedRef);
+  };
+
+  const updateConfig = (field, value) => {
+    updateReport((r) => ({
+      ...r,
+      config: { ...mergeConfig(r.config), [field]: value }
+    }));
   };
 
   // Auto-calculated totals
@@ -143,11 +227,124 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
     return { totalPosts, totalBudget, totalViews, totalEng, engRate, costPer1k };
   }, [report]);
 
+  // Create new report (blank or from live tracked posts)
+  const handleCreateReport = async (fromPosts = false) => {
+    if (creating) return;
+    setCreating(true);
+    try {
+      const monthYear = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      const rows = fromPosts
+        ? buildRowsFromPosts(posts)
+        : [{ id: `row_${Date.now().toString(36)}`, kolName: '', posts: 1, budget: 0, views: 0, eng: 0, remark: '' }];
+
+      const payload = {
+        titleRed: 'CAMPAIGN REPORT',
+        titleBlack: fromPosts ? `${monthYear.toUpperCase()} PERFORMANCE` : 'NEW CAMPAIGN TITLE',
+        subtitle: `Overall campaign results | ${rows.length} KOL${rows.length === 1 ? '' : 's'}`,
+        footerKhmer: 'ជីប ម៉ុង ហ៊្វូដ អេន ប៊ែវើរីជីស',
+        rows,
+        config: { ...DEFAULT_CONFIG },
+        images: []
+      };
+
+      const res = await createCampaignReportApi(payload);
+      if (res?.result) {
+        setReports((prev) => [res.result, ...prev]);
+        setActiveId(res.result.id);
+        setPreviewMode(false);
+        onNotify?.(
+          fromPosts
+            ? `Created report from ${rows.length} tracked KOL pages (saved to D1).`
+            : 'Created new blank campaign report (saved to D1).',
+          'success'
+        );
+      }
+    } catch (err) {
+      onNotify?.(err?.message || 'Failed to create campaign report.', 'error');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleDuplicateReport = async () => {
+    if (!report || creating) return;
+    setCreating(true);
+    try {
+      const res = await createCampaignReportApi({
+        titleRed: report.titleRed,
+        titleBlack: `${report.titleBlack} (Copy)`,
+        subtitle: report.subtitle,
+        footerKhmer: report.footerKhmer,
+        rows: (report.rows || []).map((r, i) => ({ ...r, id: `row_${Date.now()}_${i}` })),
+        config: mergeConfig(report.config),
+        images: (report.images || []).map((img, i) => ({ ...img, id: `img_${Date.now()}_${i}` }))
+      });
+      if (res?.result) {
+        setReports((prev) => [res.result, ...prev]);
+        setActiveId(res.result.id);
+        onNotify?.('Duplicated campaign report in Cloudflare D1.', 'success');
+      }
+    } catch (err) {
+      onNotify?.(err?.message || 'Failed to duplicate report.', 'error');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleDeleteReport = async () => {
+    if (!report) return;
+    const label = `${report.titleRed} ${report.titleBlack}`.trim() || 'Untitled Report';
+    if (!window.confirm(`Permanently delete "${label}" from Cloudflare D1?`)) return;
+    try {
+      await deleteCampaignReportApi(report.id);
+      const remaining = reports.filter((r) => r.id !== report.id);
+      setReports(remaining);
+      setActiveId(remaining[0]?.id || '');
+      onNotify?.('Campaign report deleted from D1.', 'info');
+    } catch (err) {
+      onNotify?.(err?.message || 'Failed to delete report.', 'error');
+    }
+  };
+
+  // Sync live scraped metrics into existing rows (preserving budgets & remarks!) or import new pages
+  const handleSyncTrackedPosts = () => {
+    if (!posts || posts.length === 0) {
+      onNotify?.('No tracked posts found. Scrape links in Link Extractor first.', 'info');
+      return;
+    }
+    const freshList = buildRowsFromPosts(posts);
+    const freshByName = new Map(freshList.map((r) => [r.kolName.toLowerCase(), r]));
+    const existingRows = report.rows || [];
+
+    const existingNames = new Set(existingRows.map((r) => String(r.kolName || '').trim().toLowerCase()));
+    const merged = existingRows
+      .filter((r) => String(r.kolName || '').trim() !== '' || r.views > 0 || r.budget > 0)
+      .map((r) => {
+        const key = String(r.kolName || '').trim().toLowerCase();
+        const match = freshByName.get(key);
+        if (!match) return r;
+        return { ...r, posts: match.posts, views: match.views, eng: match.eng };
+      });
+
+    for (const item of freshList) {
+      if (!existingNames.has(item.kolName.toLowerCase())) {
+        merged.push(item);
+      }
+    }
+
+    updateReport((r) => ({
+      ...r,
+      subtitle: `Overall campaign results | ${merged.length} KOLs`,
+      rows: merged
+    }));
+    onNotify?.(`Synced live metrics for ${merged.length} KOL pages (budgets & remarks kept).`, 'success');
+  };
+
   // Row mutations
   const handleRowChange = (rowId, field, value) => {
     updateReport((r) => ({
       ...r,
-      rows: r.rows.map((row) => {
+      rows: (r.rows || []).map((row) => {
         if (row.id !== rowId) return row;
         if (['posts', 'budget', 'views', 'eng'].includes(field)) {
           const clean = value === '' ? 0 : Math.max(0, Number(value) || 0);
@@ -160,27 +357,27 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
 
   const handleAddRow = () => {
     const newRow = {
-      id: `r_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
-      kolName: 'New KOL / Page Name',
+      id: `row_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+      kolName: '',
       posts: 1,
-      budget: 100,
+      budget: 0,
       views: 0,
       eng: 0,
       remark: ''
     };
-    updateReport((r) => ({ ...r, rows: [...r.rows, newRow] }));
+    updateReport((r) => ({ ...r, rows: [...(r.rows || []), newRow] }));
   };
 
   const handleDeleteRow = (rowId) => {
     updateReport((r) => ({
       ...r,
-      rows: r.rows.filter((row) => row.id !== rowId)
+      rows: (r.rows || []).filter((row) => row.id !== rowId)
     }));
   };
 
   const handleMoveRow = (idx, dir) => {
     updateReport((r) => {
-      const next = [...r.rows];
+      const next = [...(r.rows || [])];
       const target = idx + dir;
       if (target < 0 || target >= next.length) return r;
       [next[idx], next[target]] = [next[target], next[idx]];
@@ -188,44 +385,13 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
     });
   };
 
-  // Import from tracked posts
-  const handleImportTrackedPosts = () => {
-    if (!posts || posts.length === 0) {
-      onNotify?.('No tracked posts available to import. Scrape some links first.', 'info');
-      return;
-    }
-    const map = new Map();
-    for (const p of posts) {
-      const name = String(p.creator || 'Unknown').trim() || 'Unknown';
-      if (!map.has(name)) {
-        map.set(name, { kolName: name, posts: 0, budget: 0, views: 0, eng: 0, remark: '' });
-      }
-      const g = map.get(name);
-      g.posts += 1;
-      g.views += Number(p.views || 0);
-      g.eng += Number(p.likes || 0) + Number(p.comments || 0) + Number(p.shares || 0);
-    }
-    const importedRows = Array.from(map.values())
-      .sort((a, b) => b.views - a.views)
-      .map((item, idx) => ({
-        id: `imp_${Date.now().toString(36)}_${idx}`,
-        ...item
-      }));
-    updateReport((r) => ({
-      ...r,
-      subtitle: `Overall campaign results | ${importedRows.length} KOLs`,
-      rows: importedRows
-    }));
-    onNotify?.(`Imported ${importedRows.length} KOL pages from your tracked posts.`, 'success');
-  };
-
-  // Image upload handlers
+  // Image upload / replace / reorder / delete
   const handleUploadImages = async (e) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
     try {
       const uploaded = [];
-      for (const f of files.slice(0, 20)) {
+      for (const f of files.slice(0, 16)) {
         const dataUrl = await compressImageFile(f);
         uploaded.push({
           id: `img_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
@@ -233,8 +399,8 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
           caption: f.name.replace(/\.[^.]+$/, '').slice(0, 30)
         });
       }
-      updateReport((r) => ({ ...r, images: [...(r.images || []), ...uploaded] }));
-      onNotify?.(`Uploaded ${uploaded.length} image${uploaded.length === 1 ? '' : 's'}.`, 'success');
+      updateReport((r) => ({ ...r, images: [...(r.images || []), ...uploaded].slice(0, 24) }));
+      onNotify?.(`Uploaded ${uploaded.length} image${uploaded.length === 1 ? '' : 's'} to report.`, 'success');
     } catch (err) {
       onNotify?.(err?.message || 'Failed to upload image(s).', 'error');
     } finally {
@@ -253,13 +419,23 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
           img.id === replacingImageId ? { ...img, src: dataUrl } : img
         )
       }));
-      onNotify?.('Image updated.', 'success');
+      onNotify?.('Image replaced.', 'success');
     } catch (err) {
-      onNotify?.(err?.message || 'Failed to update image.', 'error');
+      onNotify?.(err?.message || 'Failed to replace image.', 'error');
     } finally {
       setReplacingImageId(null);
       e.target.value = '';
     }
+  };
+
+  const handleMoveImage = (idx, dir) => {
+    updateReport((r) => {
+      const next = [...(r.images || [])];
+      const target = idx + dir;
+      if (target < 0 || target >= next.length) return r;
+      [next[idx], next[target]] = [next[target], next[idx]];
+      return { ...r, images: next };
+    });
   };
 
   const handleDeleteImage = (imgId) => {
@@ -269,57 +445,26 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
     }));
   };
 
-  const handleNewReport = () => {
-    const fresh = {
-      id: `rpt_${Date.now().toString(36)}`,
-      titleRed: 'CAMPAIGN REPORT',
-      titleBlack: 'NEW CAMPAIGN TITLE',
-      subtitle: 'Overall campaign results | 0 KOLs',
-      footerKhmer: 'ជីប ម៉ុង ហ៊្វូដ អេន ប៊ែវើរីជីស',
-      rows: [
-        { id: `r_${Date.now()}`, kolName: 'KOL Name 1', posts: 1, budget: 100, views: 10000, eng: 1000, remark: '' }
-      ],
-      images: []
-    };
-    setReports((prev) => [fresh, ...prev]);
-    setActiveId(fresh.id);
-    onNotify?.('Created a new blank campaign report.', 'success');
-  };
-
-  const handleDuplicateReport = () => {
-    const copy = {
-      ...report,
-      id: `rpt_${Date.now().toString(36)}`,
-      titleBlack: `${report.titleBlack} (Copy)`,
-      rows: report.rows.map((r, i) => ({ ...r, id: `r_${Date.now()}_${i}` })),
-      images: (report.images || []).map((img, i) => ({ ...img, id: `img_${Date.now()}_${i}` }))
-    };
-    setReports((prev) => [copy, ...prev]);
-    setActiveId(copy.id);
-    onNotify?.('Duplicated campaign report.', 'success');
-  };
-
-  const handleDeleteReport = () => {
-    if (reports.length <= 1) {
-      if (!window.confirm('Reset this report to a blank template?')) return;
-      const blank = createDefaultReport();
-      setReports([blank]);
-      setActiveId(blank.id);
-      return;
+  const handleUploadLogo = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFile(file, 200, 0.85);
+      updateConfig('customLogo', dataUrl);
+      onNotify?.('Updated report logo.', 'success');
+    } catch (err) {
+      onNotify?.(err?.message || 'Failed to upload logo.', 'error');
+    } finally {
+      e.target.value = '';
     }
-    if (!window.confirm(`Delete report "${report.titleRed} ${report.titleBlack}"?`)) return;
-    const remaining = reports.filter((r) => r.id !== report.id);
-    setReports(remaining);
-    setActiveId(remaining[0].id);
-    onNotify?.('Report deleted.', 'info');
   };
 
   const handleExportExcel = async () => {
-    if (isExporting) return;
+    if (!report || isExporting) return;
     setIsExporting(true);
     try {
       await exportCampaignSlideExcel(report, totals);
-      onNotify?.('Exported Campaign Report styled Excel (.xlsx).', 'success');
+      onNotify?.('Exported styled Campaign Report Excel (.xlsx).', 'success');
     } catch (err) {
       onNotify?.(err?.message || 'Excel export failed.', 'error');
     } finally {
@@ -328,46 +473,87 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
   };
 
   const handlePrintSlide = () => {
-    const wasEditing = !previewMode;
-    if (wasEditing) setPreviewMode(true);
-    setTimeout(() => {
-      window.print();
-    }, 120);
+    if (!previewMode) setPreviewMode(true);
+    setTimeout(() => window.print(), 120);
   };
 
-  if (!report) return null;
+  // Loading state
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center rounded-2xl border border-slate-200/80 bg-white py-20 text-xs font-semibold text-slate-500 dark:border-white/10 dark:bg-[#0d1411]">
+        <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#008037]" />
+        Loading your saved campaign reports from Cloudflare D1…
+      </div>
+    );
+  }
+
+  // Production Empty State (Zero fake data!)
+  if (!report) {
+    const uniquePages = new Set(posts.map((p) => String(p.creator || 'Unknown').trim())).size;
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="rounded-2xl border border-slate-200/85 bg-white p-10 text-center shadow-xs dark:border-white/[0.08] dark:bg-[#0d1411]/90"
+      >
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-600/10 text-[#008037]">
+          <FilePlus2 className="h-7 w-7" />
+        </div>
+        <h2 className="mt-4 font-display text-lg font-extrabold text-slate-900 dark:text-white">
+          Create Your First Campaign Slide Report
+        </h2>
+        <p className="mx-auto mt-1.5 max-w-lg text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+          Every report is saved directly to your Cloudflare D1 database. You can edit all titles, KPI labels, table headers, KOL metrics, budgets, remarks, logos, and upload campaign screenshots — then export to styled Excel or PDF.
+        </p>
+
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          {posts.length > 0 && (
+            <button
+              type="button"
+              disabled={creating}
+              onClick={() => handleCreateReport(true)}
+              className="accent-btn inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold text-white transition disabled:opacity-60"
+            >
+              <Sparkles className="h-4 w-4" />
+              Generate from My Tracked Posts ({uniquePages} Pages)
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={creating}
+            onClick={() => handleCreateReport(false)}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200/90 bg-white px-4 py-2.5 text-xs font-bold text-slate-800 shadow-xs transition hover:bg-slate-50 disabled:opacity-60 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
+          >
+            <FolderPlus className="h-4 w-4 text-[#008037]" />
+            Create Blank Report
+          </button>
+        </div>
+      </motion.div>
+    );
+  }
+
+  const activeLogo = cfg.customLogo || brandLogo;
+  const curr = cfg.currency || '$';
 
   return (
     <div className="space-y-4">
       {/* Hidden file inputs */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        multiple
-        onChange={handleUploadImages}
-        className="hidden"
-      />
-      <input
-        ref={replaceInputRef}
-        type="file"
-        accept="image/*"
-        onChange={handleReplaceImage}
-        className="hidden"
-      />
+      <input ref={fileInputRef} type="file" accept="image/*" multiple onChange={handleUploadImages} className="hidden" />
+      <input ref={replaceInputRef} type="file" accept="image/*" onChange={handleReplaceImage} className="hidden" />
+      <input ref={logoInputRef} type="file" accept="image/*" onChange={handleUploadLogo} className="hidden" />
 
-      {/* Top Editor Control Toolbar (Hidden on Print) */}
+      {/* Top Production Control Bar (Hidden on Print) */}
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         className="no-print flex flex-col gap-3 rounded-2xl border border-slate-200/85 bg-white p-3.5 shadow-xs dark:border-white/[0.08] dark:bg-[#0d1411]/90 xl:flex-row xl:items-center xl:justify-between"
       >
-        {/* Left: Saved Reports Switcher */}
+        {/* Left: Saved D1 Reports Switcher + Actions */}
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={report.id}
             onChange={(e) => setActiveId(e.target.value)}
-            className="max-w-[260px] rounded-xl border border-slate-200/90 bg-slate-50/80 px-3 py-1.5 text-xs font-bold text-slate-800 focus:border-[#008037] focus:outline-none dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
+            className="max-w-[240px] rounded-xl border border-slate-200/90 bg-slate-50/80 px-3 py-1.5 text-xs font-bold text-slate-800 focus:border-[#008037] focus:outline-none dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
           >
             {reports.map((r) => (
               <option key={r.id} value={r.id} className="bg-white text-slate-900">
@@ -378,9 +564,9 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
 
           <button
             type="button"
-            onClick={handleNewReport}
+            disabled={creating}
+            onClick={() => handleCreateReport(false)}
             className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200"
-            title="Create new report"
           >
             <FolderPlus className="h-3.5 w-3.5 text-[#008037]" />
             New
@@ -388,9 +574,9 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
 
           <button
             type="button"
+            disabled={creating}
             onClick={handleDuplicateReport}
             className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200"
-            title="Duplicate current report"
           >
             <Copy className="h-3.5 w-3.5 text-slate-500" />
             Duplicate
@@ -400,7 +586,6 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
             type="button"
             onClick={handleDeleteReport}
             className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50/70 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-100/70 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-300"
-            title="Delete current report"
           >
             <Trash2 className="h-3.5 w-3.5" />
             Delete
@@ -408,17 +593,34 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
 
           <button
             type="button"
-            onClick={handleImportTrackedPosts}
+            onClick={handleSyncTrackedPosts}
             className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-600/25 bg-emerald-50/80 px-2.5 py-1.5 text-xs font-semibold text-[#008037] hover:bg-emerald-100/70 dark:border-emerald-400/25 dark:bg-emerald-500/10 dark:text-emerald-300"
-            title="Auto-fill KOL table from your scraped posts"
+            title="Sync live Views, Engagement & Post Count from your scraped posts (keeps your budgets & remarks)"
           >
-            <Sparkles className="h-3.5 w-3.5" />
-            Import Tracked Posts ({posts.length})
+            <RefreshCw className="h-3.5 w-3.5" />
+            Sync Live Posts ({posts.length})
           </button>
         </div>
 
-        {/* Right: Mode + Upload + Export */}
+        {/* Right: Cloud D1 Save Status + Mode + Upload + Export */}
         <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+              saveState === 'saving'
+                ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+                : saveState === 'error'
+                  ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
+                  : 'bg-emerald-50 text-[#008037] dark:bg-emerald-500/15 dark:text-emerald-300'
+            }`}
+          >
+            {saveState === 'saving' ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <CloudCheck className="h-3.5 w-3.5" />
+            )}
+            {saveState === 'saving' ? 'Saving to D1…' : saveState === 'error' ? 'Save Error' : 'Saved to D1'}
+          </span>
+
           <button
             type="button"
             onClick={() => setPreviewMode((v) => !v)}
@@ -429,7 +631,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
             }`}
           >
             {previewMode ? <Pencil className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            {previewMode ? 'Back to Edit' : 'Slide Preview'}
+            {previewMode ? 'Edit All' : 'Slide Preview'}
           </button>
 
           <button
@@ -438,7 +640,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200"
           >
             <Upload className="h-3.5 w-3.5 text-[#008037]" />
-            Upload Images ({(report.images || []).length})
+            Images ({(report.images || []).length})
           </button>
 
           <button
@@ -457,13 +659,13 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
             className="accent-btn inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold text-white transition"
           >
             <Printer className="h-3.5 w-3.5" />
-            Print / Save PDF
+            Print / PDF
           </button>
         </div>
       </motion.div>
 
       {/* =================================================================== */}
-      {/* CHIP MONG CAMPAIGN SLIDE CANVAS (Exact 16:9 Presentation Template)  */}
+      {/* FULLY EDITABLE CAMPAIGN SLIDE CANVAS (Production D1-Backed)         */}
       {/* =================================================================== */}
       <div
         id="campaign-slide-canvas"
@@ -471,7 +673,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
         style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
       >
         <div className="p-5 sm:p-7">
-          {/* 1. Slide Header: Red + Black Title & Chip Mong Logo */}
+          {/* 1. Slide Header: Editable Red + Black Title, Subtitle & Clickable Logo */}
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0 flex-1">
               {previewMode ? (
@@ -508,32 +710,64 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                   type="text"
                   value={report.subtitle}
                   onChange={(e) => updateReport({ subtitle: e.target.value })}
-                  placeholder="Subtitle (e.g. Overall campaign results | 20 KOLs)"
+                  placeholder="Subtitle (e.g. Overall campaign results | 14 KOLs)"
                   className="mt-1.5 w-full max-w-md rounded-md border border-dashed border-slate-300 bg-slate-50/50 px-2 py-0.5 text-xs font-medium text-slate-600 focus:border-[#008037] focus:bg-white focus:outline-none sm:text-sm"
                 />
               )}
             </div>
 
-            {/* Top-right Chip Mong Logo */}
-            <div className="flex shrink-0 flex-col items-center">
+            {/* Editable Logo (click in edit mode to upload custom brand logo) */}
+            <div className="relative flex shrink-0 flex-col items-center">
               <img
-                src={brandLogo}
-                alt="Chip Mong FoodBev"
+                src={activeLogo}
+                alt="Brand Logo"
                 className="h-14 w-auto object-contain sm:h-16"
               />
+              {!previewMode && (
+                <div className="no-print mt-1 flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => logoInputRef.current?.click()}
+                    className="inline-flex items-center gap-0.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-200"
+                    title="Upload custom logo"
+                  >
+                    <Camera className="h-2.5 w-2.5" />
+                    Logo
+                  </button>
+                  {cfg.customLogo && (
+                    <button
+                      type="button"
+                      onClick={() => updateConfig('customLogo', '')}
+                      className="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-600 hover:bg-rose-100"
+                      title="Reset to Chip Mong logo"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
-          {/* 2. Five Executive KPI Cards (Blue / Green vertical accent bars) */}
+          {/* 2. Five Executive KPI Cards (All Labels Editable + Auto-Calculated Values) */}
           <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {/* TOTAL POSTS */}
             <div
               className="rounded-lg bg-[#F1F5F9] px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
               style={{ borderLeft: '4px solid #1E5AA8' }}
             >
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                TOTAL POSTS
-              </div>
+              {previewMode ? (
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  {cfg.kpiPostsLabel}
+                </div>
+              ) : (
+                <input
+                  type="text"
+                  value={cfg.kpiPostsLabel}
+                  onChange={(e) => updateConfig('kpiPostsLabel', e.target.value)}
+                  className="w-full bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-500 focus:bg-white focus:outline-none"
+                />
+              )}
               <div className="mt-1 font-display text-2xl font-extrabold text-slate-900">
                 {totals.totalPosts.toLocaleString()}
               </div>
@@ -544,11 +778,21 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
               className="rounded-lg bg-[#F1F5F9] px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
               style={{ borderLeft: '4px solid #008037' }}
             >
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                TOTAL BUDGET
-              </div>
+              {previewMode ? (
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  {cfg.kpiBudgetLabel}
+                </div>
+              ) : (
+                <input
+                  type="text"
+                  value={cfg.kpiBudgetLabel}
+                  onChange={(e) => updateConfig('kpiBudgetLabel', e.target.value)}
+                  className="w-full bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-500 focus:bg-white focus:outline-none"
+                />
+              )}
               <div className="mt-1 font-display text-2xl font-extrabold text-slate-900">
-                ${formatMoney(totals.totalBudget, 0)}
+                {curr}
+                {formatMoney(totals.totalBudget, 0)}
               </div>
             </div>
 
@@ -557,9 +801,18 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
               className="rounded-lg bg-[#F1F5F9] px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
               style={{ borderLeft: '4px solid #1E5AA8' }}
             >
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                TOTAL VIEWS
-              </div>
+              {previewMode ? (
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  {cfg.kpiViewsLabel}
+                </div>
+              ) : (
+                <input
+                  type="text"
+                  value={cfg.kpiViewsLabel}
+                  onChange={(e) => updateConfig('kpiViewsLabel', e.target.value)}
+                  className="w-full bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-500 focus:bg-white focus:outline-none"
+                />
+              )}
               <div className="mt-1 font-display text-2xl font-extrabold text-slate-900">
                 {formatKpiK(totals.totalViews)}
               </div>
@@ -570,9 +823,18 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
               className="rounded-lg bg-[#F1F5F9] px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
               style={{ borderLeft: '4px solid #008037' }}
             >
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                TOTAL ENGAGEMENT
-              </div>
+              {previewMode ? (
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  {cfg.kpiEngLabel}
+                </div>
+              ) : (
+                <input
+                  type="text"
+                  value={cfg.kpiEngLabel}
+                  onChange={(e) => updateConfig('kpiEngLabel', e.target.value)}
+                  className="w-full bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-500 focus:bg-white focus:outline-none"
+                />
+              )}
               <div className="mt-1 font-display text-2xl font-extrabold text-slate-900">
                 {formatKpiK(totals.totalEng)}
               </div>
@@ -584,83 +846,78 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
               style={{ borderLeft: '4px solid #1E5AA8' }}
             >
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  ENGAGEMENT RATE
-                </span>
+                {previewMode ? (
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    {cfg.kpiErLabel}
+                  </span>
+                ) : (
+                  <input
+                    type="text"
+                    value={cfg.kpiErLabel}
+                    onChange={(e) => updateConfig('kpiErLabel', e.target.value)}
+                    className="w-28 bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-500 focus:bg-white focus:outline-none"
+                  />
+                )}
                 <span className="font-display text-base font-extrabold text-slate-900">
                   {totals.engRate.toFixed(2)}%
                 </span>
               </div>
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  COST / 1K VIEWS
-                </span>
+                {previewMode ? (
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    {cfg.kpiCpmLabel}
+                  </span>
+                ) : (
+                  <input
+                    type="text"
+                    value={cfg.kpiCpmLabel}
+                    onChange={(e) => updateConfig('kpiCpmLabel', e.target.value)}
+                    className="w-28 bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-500 focus:bg-white focus:outline-none"
+                  />
+                )}
                 <span className="font-display text-base font-extrabold text-slate-900">
-                  ${formatMoney(totals.costPer1k, 2)}
+                  {curr}
+                  {formatMoney(totals.costPer1k, 2)}
                 </span>
               </div>
             </div>
           </div>
 
-          {/* 3. Campaign KOL Data Table (Blue + Red Header & Grand Total) */}
+          {/* 3. Campaign KOL Data Table (Every Header & Cell Editable) */}
           <div className="mt-5 overflow-x-auto">
             <table className="w-full border-collapse text-xs">
               <thead>
                 <tr className="text-[11px] font-bold text-white">
-                  <th
-                    className="w-10 border border-white/20 px-2 py-2 text-center"
-                    style={{ backgroundColor: '#2B5EA7' }}
-                  >
-                    NO
-                  </th>
-                  <th
-                    className="min-w-[220px] border border-white/20 px-3 py-2 text-left"
-                    style={{ backgroundColor: '#2B5EA7' }}
-                  >
-                    KOL Name
-                  </th>
-                  <th
-                    className="w-20 border border-white/20 px-2 py-2 text-center"
-                    style={{ backgroundColor: '#2B5EA7' }}
-                  >
-                    Total Post
-                  </th>
-                  <th
-                    className="w-28 border border-white/20 px-2 py-2 text-center"
-                    style={{ backgroundColor: '#2B5EA7' }}
-                  >
-                    Total Budget
-                  </th>
-                  <th
-                    className="w-28 border border-white/20 px-2 py-2 text-center"
-                    style={{ backgroundColor: '#2B5EA7' }}
-                  >
-                    Total View
-                  </th>
-                  <th
-                    className="w-24 border border-white/20 px-2 py-2 text-center"
-                    style={{ backgroundColor: '#2B5EA7' }}
-                  >
-                    Total Eng
-                  </th>
-                  <th
-                    className="w-24 border border-white/20 px-2 py-2 text-center"
-                    style={{ backgroundColor: '#E11D2E' }}
-                  >
-                    Eng Rate
-                  </th>
-                  <th
-                    className="w-28 border border-white/20 px-2 py-2 text-center"
-                    style={{ backgroundColor: '#E11D2E' }}
-                  >
-                    Cost / 1K View
-                  </th>
-                  <th
-                    className="min-w-[170px] border border-white/20 px-3 py-2 text-center"
-                    style={{ backgroundColor: '#2B5EA7' }}
-                  >
-                    Remark
-                  </th>
+                  {[
+                    { key: 'colNo', bg: '#2B5EA7', cls: 'w-10 text-center' },
+                    { key: 'colKol', bg: '#2B5EA7', cls: 'min-w-[220px] text-left' },
+                    { key: 'colPosts', bg: '#2B5EA7', cls: 'w-20 text-center' },
+                    { key: 'colBudget', bg: '#2B5EA7', cls: 'w-28 text-center' },
+                    { key: 'colViews', bg: '#2B5EA7', cls: 'w-28 text-center' },
+                    { key: 'colEng', bg: '#2B5EA7', cls: 'w-24 text-center' },
+                    { key: 'colEr', bg: '#E11D2E', cls: 'w-24 text-center' },
+                    { key: 'colCpm', bg: '#E11D2E', cls: 'w-28 text-center' },
+                    { key: 'colRemark', bg: '#2B5EA7', cls: 'min-w-[170px] text-center' }
+                  ].map((col) => (
+                    <th
+                      key={col.key}
+                      className={`border border-white/20 px-2 py-2 ${col.cls}`}
+                      style={{ backgroundColor: col.bg }}
+                    >
+                      {previewMode ? (
+                        cfg[col.key]
+                      ) : (
+                        <input
+                          type="text"
+                          value={cfg[col.key]}
+                          onChange={(e) => updateConfig(col.key, e.target.value)}
+                          className={`w-full bg-transparent text-[11px] font-bold text-white focus:bg-white/15 focus:outline-none ${
+                            col.key === 'colKol' ? 'text-left' : 'text-center'
+                          }`}
+                        />
+                      )}
+                    </th>
+                  ))}
                   {!previewMode && (
                     <th
                       className="no-print w-20 border border-white/20 px-2 py-2 text-center"
@@ -673,7 +930,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
               </thead>
 
               <tbody>
-                {report.rows.map((row, idx) => {
+                {(report.rows || []).map((row, idx) => {
                   const views = Number(row.views || 0);
                   const eng = Number(row.eng || 0);
                   const budget = Number(row.budget || 0);
@@ -696,7 +953,8 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                             type="text"
                             value={row.kolName}
                             onChange={(e) => handleRowChange(row.id, 'kolName', e.target.value)}
-                            className="w-full rounded bg-transparent px-1 py-0.5 font-medium text-slate-900 focus:bg-blue-50/70 focus:outline-none"
+                            placeholder="Enter KOL / Page Name..."
+                            className="w-full rounded bg-transparent px-1 py-0.5 font-medium text-slate-900 placeholder:text-slate-300 focus:bg-blue-50/70 focus:outline-none"
                           />
                         )}
                       </td>
@@ -720,12 +978,12 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                       <td className="border border-slate-200 px-2 py-1 font-mono-num">
                         {previewMode ? (
                           <div className="flex items-center justify-between px-1">
-                            <span className="text-slate-500">$</span>
+                            <span className="text-slate-500">{curr}</span>
                             <span>{formatMoney(budget, 0)}</span>
                           </div>
                         ) : (
                           <div className="flex items-center gap-1">
-                            <span className="text-slate-400">$</span>
+                            <span className="text-slate-400">{curr}</span>
                             <input
                               type="number"
                               min="0"
@@ -748,7 +1006,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                             value={row.views}
                             onChange={(e) => handleRowChange(row.id, 'views', e.target.value)}
                             className="w-full rounded bg-transparent text-right font-mono-num focus:bg-blue-50/70 focus:outline-none"
-                            title={`Display: ${formatSlideK(views)}`}
+                            title={`Slide display: ${formatSlideK(views)}`}
                           />
                         )}
                       </td>
@@ -764,20 +1022,20 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                             value={row.eng}
                             onChange={(e) => handleRowChange(row.id, 'eng', e.target.value)}
                             className="w-full rounded bg-transparent text-right font-mono-num focus:bg-blue-50/70 focus:outline-none"
-                            title={`Display: ${formatSlideK(eng)}`}
+                            title={`Slide display: ${formatSlideK(eng)}`}
                           />
                         )}
                       </td>
 
-                      {/* Eng Rate (auto) */}
+                      {/* Eng Rate */}
                       <td className="border border-slate-200 px-2 py-1.5 text-center font-mono-num font-semibold text-slate-800">
                         {er.toFixed(2)}%
                       </td>
 
-                      {/* Cost / 1K View (auto) */}
+                      {/* Cost / 1K View */}
                       <td className="border border-slate-200 px-2 py-1.5 font-mono-num font-semibold text-slate-800">
                         <div className="flex items-center justify-between px-1">
-                          <span className="text-slate-500">$</span>
+                          <span className="text-slate-500">{curr}</span>
                           <span>{formatMoney(cpm, 2)}</span>
                         </div>
                       </td>
@@ -797,7 +1055,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                         )}
                       </td>
 
-                      {/* Row Actions (Edit mode only) */}
+                      {/* Row Actions */}
                       {!previewMode && (
                         <td className="no-print border border-slate-200 px-1 py-1 text-center">
                           <div className="inline-flex items-center gap-0.5">
@@ -813,7 +1071,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                             <button
                               type="button"
                               onClick={() => handleMoveRow(idx, 1)}
-                              disabled={idx === report.rows.length - 1}
+                              disabled={idx === (report.rows || []).length - 1}
                               className="rounded p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 disabled:opacity-30"
                               title="Move down"
                             >
@@ -843,7 +1101,16 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                     className="border border-white/20 px-3 py-2 text-center"
                     style={{ backgroundColor: '#2B5EA7' }}
                   >
-                    Grand Total
+                    {previewMode ? (
+                      cfg.grandTotalLabel
+                    ) : (
+                      <input
+                        type="text"
+                        value={cfg.grandTotalLabel}
+                        onChange={(e) => updateConfig('grandTotalLabel', e.target.value)}
+                        className="w-full bg-transparent text-center text-xs font-extrabold text-white focus:bg-white/15 focus:outline-none"
+                      />
+                    )}
                   </td>
                   <td
                     className="border border-white/20 px-2 py-2 text-center font-mono-num"
@@ -856,7 +1123,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                     style={{ backgroundColor: '#2B5EA7' }}
                   >
                     <div className="flex items-center justify-between px-1">
-                      <span>$</span>
+                      <span>{curr}</span>
                       <span>{formatMoney(totals.totalBudget, 0)}</span>
                     </div>
                   </td>
@@ -883,7 +1150,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                     style={{ backgroundColor: '#E11D2E' }}
                   >
                     <div className="flex items-center justify-between px-1">
-                      <span>$</span>
+                      <span>{curr}</span>
                       <span>{formatMoney(totals.costPer1k, 2)}</span>
                     </div>
                   </td>
@@ -911,17 +1178,28 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
             </table>
 
             {!previewMode && (
-              <div className="no-print mt-2 flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={handleAddRow}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-blue-400 bg-blue-50/60 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100/70"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Add KOL Row
-                </button>
+              <div className="no-print mt-2 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleAddRow}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-blue-400 bg-blue-50/60 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100/70"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add KOL Row
+                  </button>
+                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+                    Currency:
+                    <input
+                      type="text"
+                      value={cfg.currency}
+                      onChange={(e) => updateConfig('currency', e.target.value.slice(0, 4))}
+                      className="w-8 bg-transparent text-center font-bold text-slate-900 focus:outline-none"
+                    />
+                  </label>
+                </div>
                 <span className="text-[11px] text-slate-400">
-                  Eng Rate, Cost / 1K View, KPI Cards &amp; Grand Total calculate automatically
+                  Click any title, KPI label, header, cell, logo, or footer text to edit · Auto-saves to Cloudflare D1
                 </span>
               </div>
             )}
@@ -931,18 +1209,38 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
           <div className="mt-5">
             {(report.images || []).length === 0 && previewMode ? null : (
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-8 lg:grid-cols-10">
-                {(report.images || []).map((img) => (
+                {(report.images || []).map((img, iIdx) => (
                   <div
                     key={img.id}
                     className="group relative aspect-[9/16] overflow-hidden rounded-md border border-slate-200 bg-slate-100 shadow-xs"
                   >
                     <img
                       src={img.src}
-                      alt={img.caption || 'KOL content'}
+                      alt={img.caption || 'Campaign media'}
                       className="h-full w-full object-cover"
                     />
                     {!previewMode && (
-                      <div className="no-print absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-slate-950/60 opacity-0 transition group-hover:opacity-100">
+                      <div className="no-print absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-slate-950/65 opacity-0 transition group-hover:opacity-100">
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={iIdx === 0}
+                            onClick={() => handleMoveImage(iIdx, -1)}
+                            className="rounded bg-white/90 p-1 text-slate-900 disabled:opacity-30"
+                            title="Move left"
+                          >
+                            <ChevronLeft className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={iIdx === (report.images || []).length - 1}
+                            onClick={() => handleMoveImage(iIdx, 1)}
+                            className="rounded bg-white/90 p-1 text-slate-900 disabled:opacity-30"
+                            title="Move right"
+                          >
+                            <ChevronRight className="h-3 w-3" />
+                          </button>
+                        </div>
                         <button
                           type="button"
                           onClick={() => {
@@ -966,7 +1264,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                   </div>
                 ))}
 
-                {/* Upload Tile (Edit mode only) */}
+                {/* Upload Tile */}
                 {!previewMode && (
                   <button
                     type="button"
@@ -986,25 +1284,44 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
           </div>
         </div>
 
-        {/* 5. Chip Mong FoodBev Bottom Angled Footer Banner */}
+        {/* 5. Editable Brand Footer Ribbon */}
         <div
           className="relative flex h-12 items-center justify-between overflow-hidden"
           style={{ backgroundColor: '#008037' }}
         >
-          {/* Left: White logo badge + CHIP MONG FoodBev */}
+          {/* Left: Logo + Editable Brand Name */}
           <div className="z-10 flex items-center gap-2.5 pl-5">
             <img
-              src={brandLogo}
-              alt="Chip Mong FoodBev"
+              src={activeLogo}
+              alt="Brand Logo"
               className="h-8 w-8 rounded-full bg-white object-contain p-0.5 shadow-xs"
             />
             <div className="leading-none text-white">
-              <div className="font-display text-sm font-black tracking-wide">CHIP MONG</div>
-              <div className="text-[10px] font-bold tracking-wider opacity-95">FoodBev</div>
+              {previewMode ? (
+                <>
+                  <div className="font-display text-sm font-black tracking-wide">{cfg.brandTop}</div>
+                  <div className="text-[10px] font-bold tracking-wider opacity-95">{cfg.brandSub}</div>
+                </>
+              ) : (
+                <div className="flex flex-col">
+                  <input
+                    type="text"
+                    value={cfg.brandTop}
+                    onChange={(e) => updateConfig('brandTop', e.target.value)}
+                    className="w-32 bg-transparent font-display text-sm font-black tracking-wide text-white focus:bg-white/15 focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={cfg.brandSub}
+                    onChange={(e) => updateConfig('brandSub', e.target.value)}
+                    className="w-32 bg-transparent text-[10px] font-bold tracking-wider text-white/95 focus:bg-white/15 focus:outline-none"
+                  />
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Right: Angled Red Ribbon with Khmer Company Name */}
+          {/* Right: Angled Red Ribbon with Editable Khmer / Right Text */}
           <div
             className="flex h-full items-center justify-end pl-12 pr-6 text-white"
             style={{
@@ -1022,7 +1339,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                 type="text"
                 value={report.footerKhmer}
                 onChange={(e) => updateReport({ footerKhmer: e.target.value })}
-                className="w-full bg-transparent text-right text-base font-bold tracking-wide text-white placeholder:text-white/60 focus:outline-none sm:text-lg"
+                className="w-full bg-transparent text-right text-base font-bold tracking-wide text-white placeholder:text-white/60 focus:bg-white/10 focus:outline-none sm:text-lg"
               />
             )}
           </div>

@@ -802,11 +802,13 @@ export async function exportCampaignSlideExcel(report, totals) {
   });
 
   const fullTitle = `${report.titleRed || ''} ${report.titleBlack || ''}`.trim() || 'Campaign Report';
+  const cfg = report.config || {};
+  const brandLabel = `${cfg.brandTop || 'CHIP MONG'} ${cfg.brandSub || 'FoodBev'}`.trim();
 
   // Row 1: Campaign Title Banner
   ws.mergeCells('A1:I1');
   const tCell = ws.getCell('A1');
-  tCell.value = `CHIP MONG FoodBev — ${fullTitle}`;
+  tCell.value = `${brandLabel} — ${fullTitle}`;
   tCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
   tCell.fill = solidFill('1F4E23');
   tCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
@@ -823,17 +825,17 @@ export async function exportCampaignSlideExcel(report, totals) {
 
   ws.getRow(3).height = 8;
 
-  // Row 4: Exact Blue (#2B5EA7) + Red (#E11D2E) Header Row
+  // Row 4: Exact Blue (#2B5EA7) + Red (#E11D2E) Header Row (respects custom edited headers)
   const headers = [
-    { label: 'NO', color: '2B5EA7', align: 'center' },
-    { label: 'KOL Name', color: '2B5EA7', align: 'left' },
-    { label: 'Total Post', color: '2B5EA7', align: 'center' },
-    { label: 'Total Budget', color: '2B5EA7', align: 'right' },
-    { label: 'Total View', color: '2B5EA7', align: 'right' },
-    { label: 'Total Eng', color: '2B5EA7', align: 'right' },
-    { label: 'Eng Rate', color: 'E11D2E', align: 'center' },
-    { label: 'Cost / 1K View', color: 'E11D2E', align: 'right' },
-    { label: 'Remark', color: '2B5EA7', align: 'left' }
+    { label: cfg.colNo || 'NO', color: '2B5EA7', align: 'center' },
+    { label: cfg.colKol || 'KOL Name', color: '2B5EA7', align: 'left' },
+    { label: cfg.colPosts || 'Total Post', color: '2B5EA7', align: 'center' },
+    { label: cfg.colBudget || 'Total Budget', color: '2B5EA7', align: 'right' },
+    { label: cfg.colViews || 'Total View', color: '2B5EA7', align: 'right' },
+    { label: cfg.colEng || 'Total Eng', color: '2B5EA7', align: 'right' },
+    { label: cfg.colEr || 'Eng Rate', color: 'E11D2E', align: 'center' },
+    { label: cfg.colCpm || 'Cost / 1K View', color: 'E11D2E', align: 'right' },
+    { label: cfg.colRemark || 'Remark', color: '2B5EA7', align: 'left' }
   ];
   const hdrRow = ws.getRow(4);
   hdrRow.height = 24;

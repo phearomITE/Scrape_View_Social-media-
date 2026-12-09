@@ -621,3 +621,154 @@ export async function listDueSchedules(db, nowIso = new Date().toISOString()) {
     .all();
   return (results || []).map(mapScheduleRow);
 }
+
+// ---------------------------------------------------------------------------
+// Campaign Slide Reports (Production D1 persistence per user)
+// ---------------------------------------------------------------------------
+
+function safeJsonParse(raw, fallback) {
+  if (raw == null) return fallback;
+  if (typeof raw !== 'string') return raw;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+function mapCampaignReportRow(row) {
+  if (!row) return null;
+  const parsedRowsField = safeJsonParse(row.rows_json, []);
+  const rows = Array.isArray(parsedRowsField)
+    ? parsedRowsField
+    : Array.isArray(parsedRowsField?.rows)
+      ? parsedRowsField.rows
+      : [];
+  const config = !Array.isArray(parsedRowsField) && parsedRowsField?.config
+    ? parsedRowsField.config
+    : {};
+  const images = safeJsonParse(row.images_json, []);
+
+  return {
+    id: row.id,
+    ownerEmail: row.owner_email || '',
+    titleRed: row.title_red ?? '',
+    titleBlack: row.title_black ?? '',
+    subtitle: row.subtitle ?? '',
+    footerKhmer: row.footer_khmer ?? 'ជីប ម៉ុង ហ៊្វូដ អេន ប៊ែវើរីជីស',
+    rows,
+    config,
+    images: Array.isArray(images) ? images : [],
+    createdAt: row.created_at || '',
+    updatedAt: row.updated_at || ''
+  };
+}
+
+export async function listCampaignReports(db, ownerEmail = '') {
+  const email = String(ownerEmail || '').trim().toLowerCase();
+  const { results } = await db
+    .prepare(
+      'SELECT * FROM campaign_reports WHERE owner_email = ? ORDER BY updated_at DESC LIMIT 50'
+    )
+    .bind(email)
+    .all();
+  return (results || []).map(mapCampaignReportRow);
+}
+
+export async function getCampaignReportById(db, id, ownerEmail = '') {
+  const email = String(ownerEmail || '').trim().toLowerCase();
+  const row = await db
+    .prepare('SELECT * FROM campaign_reports WHERE id = ? AND owner_email = ?')
+    .bind(id, email)
+    .first();
+  return mapCampaignReportRow(row);
+}
+
+export async function createCampaignReport(db, ownerEmail, data = {}) {
+  const email = String(ownerEmail || '').trim().toLowerCase();
+  const id = `rpt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  const titleRed = String(data.titleRed ?? 'CAMPAIGN REPORT').slice(0, 120);
+  const titleBlack = String(data.titleBlack ?? '').slice(0, 160);
+  const subtitle = String(data.subtitle ?? '').slice(0, 200);
+  const footerKhmer = String(data.footerKhmer ?? 'ជីប ម៉ុង ហ៊្វូដ អេន ប៊ែវើរីជីស').slice(0, 160);
+  const rows = Array.isArray(data.rows) ? data.rows.slice(0, 100) : [];
+  const config = data.config && typeof data.config === 'object' ? data.config : {};
+  const images = Array.isArray(data.images) ? data.images.slice(0, 24) : [];
+  const nowIso = new Date().toISOString();
+
+  await db
+    .prepare(
+      `INSERT INTO campaign_reports (
+        id, owner_email, title_red, title_black, subtitle, footer_khmer,
+        rows_json, images_json, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      id,
+      email,
+      titleRed,
+      titleBlack,
+      subtitle,
+      footerKhmer,
+      JSON.stringify({ rows, config }),
+      JSON.stringify(images),
+      nowIso,
+      nowIso
+    )
+    .run();
+
+  return getCampaignReportById(db, id, email);
+}
+
+export async function updateCampaignReport(db, id, ownerEmail, patch = {}) {
+  const email = String(ownerEmail || '').trim().toLowerCase();
+  const existing = await getCampaignReportById(db, id, email);
+  if (!existing) return null;
+
+  const titleRed =
+    patch.titleRed !== undefined ? String(patch.titleRed).slice(0, 120) : existing.titleRed;
+  const titleBlack =
+    patch.titleBlack !== undefined ? String(patch.titleBlack).slice(0, 160) : existing.titleBlack;
+  const subtitle =
+    patch.subtitle !== undefined ? String(patch.subtitle).slice(0, 200) : existing.subtitle;
+  const footerKhmer =
+    patch.footerKhmer !== undefined ? String(patch.footerKhmer).slice(0, 160) : existing.footerKhmer;
+  const rows = Array.isArray(patch.rows) ? patch.rows.slice(0, 100) : existing.rows;
+  const config =
+    patch.config && typeof patch.config === 'object'
+      ? { ...existing.config, ...patch.config }
+      : existing.config;
+  const images = Array.isArray(patch.images) ? patch.images.slice(0, 24) : existing.images;
+  const nowIso = new Date().toISOString();
+
+  await db
+    .prepare(
+      `UPDATE campaign_reports
+       SET title_red = ?, title_black = ?, subtitle = ?, footer_khmer = ?,
+           rows_json = ?, images_json = ?, updated_at = ?
+       WHERE id = ? AND owner_email = ?`
+    )
+    .bind(
+      titleRed,
+      titleBlack,
+      subtitle,
+      footerKhmer,
+      JSON.stringify({ rows, config }),
+      JSON.stringify(images),
+      nowIso,
+      id,
+      email
+    )
+    .run();
+
+  return getCampaignReportById(db, id, email);
+}
+
+export async function deleteCampaignReport(db, id, ownerEmail = '') {
+  const email = String(ownerEmail || '').trim().toLowerCase();
+  const res = await db
+    .prepare('DELETE FROM campaign_reports WHERE id = ? AND owner_email = ?')
+    .bind(id, email)
+    .run();
+  return (res.meta?.changes || 0) > 0;
+}

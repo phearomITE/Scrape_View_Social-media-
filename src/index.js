@@ -26,7 +26,12 @@ import {
   updateSchedule,
   markScheduleRan,
   deleteSchedule,
-  listDueSchedules
+  listDueSchedules,
+  listCampaignReports,
+  getCampaignReportById,
+  createCampaignReport,
+  updateCampaignReport,
+  deleteCampaignReport
 } from './db.js';
 import {
   requestEmailCode,
@@ -555,6 +560,43 @@ export default {
           const deleted = await deleteSchedule(env.DB, scheduleId, ownerEmail);
           if (!deleted) return jsonResponse({ error: 'Schedule not found.' }, 404);
           return jsonResponse({ deleted: true, id: scheduleId });
+        }
+      }
+
+      // GET /api/campaign-reports
+      if (pathname === '/api/campaign-reports' && method === 'GET') {
+        const results = await listCampaignReports(env.DB, ownerEmail);
+        return jsonResponse({ results, count: results.length });
+      }
+
+      // POST /api/campaign-reports
+      if (pathname === '/api/campaign-reports' && method === 'POST') {
+        const body = await request.json().catch(() => null);
+        if (!body) return jsonResponse({ error: 'Invalid JSON body.' }, 400);
+        const created = await createCampaignReport(env.DB, ownerEmail, body);
+        return jsonResponse({ result: created }, 201);
+      }
+
+      // /api/campaign-reports/:id
+      const rptMatch = pathname.match(/^\/api\/campaign-reports\/([^/]+)$/);
+      if (rptMatch) {
+        const reportId = decodeURIComponent(rptMatch[1]);
+        if (method === 'GET') {
+          const found = await getCampaignReportById(env.DB, reportId, ownerEmail);
+          if (!found) return jsonResponse({ error: 'Report not found.' }, 404);
+          return jsonResponse({ result: found });
+        }
+        if (method === 'PATCH') {
+          const body = await request.json().catch(() => null);
+          if (!body) return jsonResponse({ error: 'Invalid JSON body.' }, 400);
+          const updated = await updateCampaignReport(env.DB, reportId, ownerEmail, body);
+          if (!updated) return jsonResponse({ error: 'Report not found.' }, 404);
+          return jsonResponse({ result: updated });
+        }
+        if (method === 'DELETE') {
+          const deleted = await deleteCampaignReport(env.DB, reportId, ownerEmail);
+          if (!deleted) return jsonResponse({ error: 'Report not found.' }, 404);
+          return jsonResponse({ deleted: true, id: reportId });
         }
       }
 
