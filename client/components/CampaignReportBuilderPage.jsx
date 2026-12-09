@@ -1710,118 +1710,130 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
             )}
           </div>
 
-          {/* 4. Bottom KOL Screenshot / Media Strip */}
+          {/* 4. Bottom KOL Screenshot / Media Strip (Dynamically sized so fewer images appear larger!) */}
           <div className="mt-5">
-            {(report.images || []).length === 0 && previewMode ? null : (
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-8 lg:grid-cols-10">
-                {(report.images || []).map((img, iIdx) => (
-                  <div
-                    key={img.id}
-                    className="group relative aspect-[9/16] overflow-hidden rounded-md border border-slate-200 bg-slate-100 shadow-xs"
-                  >
-                    <img
-                      src={img.src}
-                      alt={img.caption || 'Campaign media'}
-                      className="h-full w-full object-cover"
-                    />
-                    {!previewMode && (
-                      <div className="no-print absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-slate-950/65 opacity-0 transition group-hover:opacity-100">
-                        <div className="flex items-center gap-1">
+            {(report.images || []).length === 0 && previewMode ? null : (() => {
+              const imgCount = (report.images || []).length + (previewMode ? 0 : 1);
+              const gridColsClass =
+                imgCount <= 4
+                  ? 'grid-cols-2 sm:grid-cols-4'
+                  : imgCount <= 6
+                    ? 'grid-cols-3 sm:grid-cols-6'
+                    : imgCount <= 8
+                      ? 'grid-cols-4 sm:grid-cols-8'
+                      : 'grid-cols-3 sm:grid-cols-5 md:grid-cols-8 lg:grid-cols-10';
+              const aspectClass = imgCount <= 4 ? 'aspect-[4/5]' : 'aspect-[9/16]';
+              return (
+                <div className={`grid gap-3 ${gridColsClass}`}>
+                  {(report.images || []).map((img, iIdx) => (
+                    <div
+                      key={img.id}
+                      className={`group relative ${aspectClass} overflow-hidden rounded-lg border border-slate-200 bg-slate-100 shadow-xs`}
+                    >
+                      <img
+                        src={img.src}
+                        alt={img.caption || 'Campaign media'}
+                        className="h-full w-full object-cover"
+                      />
+                      {!previewMode && (
+                        <div className="no-print absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-slate-950/65 opacity-0 transition group-hover:opacity-100">
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={iIdx === 0}
+                              onClick={() => handleMoveImage(iIdx, -1)}
+                              className="rounded bg-white/90 p-1 text-slate-900 disabled:opacity-30"
+                              title="Move left"
+                            >
+                              <ChevronLeft className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={iIdx === (report.images || []).length - 1}
+                              onClick={() => handleMoveImage(iIdx, 1)}
+                              className="rounded bg-white/90 p-1 text-slate-900 disabled:opacity-30"
+                              title="Move right"
+                            >
+                              <ChevronRight className="h-3 w-3" />
+                            </button>
+                          </div>
                           <button
                             type="button"
-                            disabled={iIdx === 0}
-                            onClick={() => handleMoveImage(iIdx, -1)}
-                            className="rounded bg-white/90 p-1 text-slate-900 disabled:opacity-30"
-                            title="Move left"
+                            onClick={() => {
+                              setReplacingImageId(img.id);
+                              replaceInputRef.current?.click();
+                            }}
+                            className="rounded-md bg-white px-2 py-1 text-[10px] font-bold text-slate-900 shadow hover:bg-slate-100"
                           >
-                            <ChevronLeft className="h-3 w-3" />
+                            Replace
                           </button>
                           <button
                             type="button"
-                            disabled={iIdx === (report.images || []).length - 1}
-                            onClick={() => handleMoveImage(iIdx, 1)}
-                            className="rounded bg-white/90 p-1 text-slate-900 disabled:opacity-30"
-                            title="Move right"
+                            onClick={() => handleDeleteImage(img.id)}
+                            className="inline-flex items-center gap-0.5 rounded-md bg-rose-600 px-2 py-1 text-[10px] font-bold text-white shadow hover:bg-rose-700"
                           >
-                            <ChevronRight className="h-3 w-3" />
+                            <X className="h-3 w-3" />
+                            Delete
                           </button>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setReplacingImageId(img.id);
-                            replaceInputRef.current?.click();
-                          }}
-                          className="rounded-md bg-white px-2 py-1 text-[10px] font-bold text-slate-900 shadow hover:bg-slate-100"
-                        >
-                          Replace
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteImage(img.id)}
-                          className="inline-flex items-center gap-0.5 rounded-md bg-rose-600 px-2 py-1 text-[10px] font-bold text-white shadow hover:bg-rose-700"
-                        >
-                          <X className="h-3 w-3" />
-                          Delete
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ))}
+                      )}
+                    </div>
+                  ))}
 
-                {/* Upload Tile */}
-                {!previewMode && (
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="no-print flex aspect-[9/16] flex-col items-center justify-center gap-1.5 rounded-md border-2 border-dashed border-slate-300 bg-slate-50/70 p-2 text-center text-slate-500 transition hover:border-[#008037] hover:bg-emerald-50/50 hover:text-[#008037]"
-                  >
-                    <ImagePlus className="h-5 w-5" />
-                    <span className="text-[10px] font-bold leading-tight">
-                      Upload
-                      <br />
-                      Image(s)
-                    </span>
-                  </button>
-                )}
-              </div>
-            )}
+                  {/* Upload Tile */}
+                  {!previewMode && (
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className={`no-print flex ${aspectClass} flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-slate-300 bg-slate-50/70 p-2 text-center text-slate-500 transition hover:border-[#008037] hover:bg-emerald-50/50 hover:text-[#008037]`}
+                    >
+                      <ImagePlus className="h-6 w-6" />
+                      <span className="text-xs font-bold leading-tight">
+                        Upload
+                        <br />
+                        Image(s)
+                      </span>
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </div>
 
         {/* 5. Editable Brand Footer Ribbon */}
         <div
-          className="relative flex h-12 items-center justify-between overflow-hidden"
+          className="relative flex h-14 items-center justify-between overflow-hidden"
           style={{ backgroundColor: '#008037' }}
         >
-          {/* Left: Logo + Editable Brand Name */}
-          <div className="z-10 flex items-center gap-2.5 pl-5">
+          {/* Left: Logo + Editable Brand Name (single-line nowrap, zero overlap) */}
+          <div className="z-10 flex shrink-0 items-center gap-3 pl-5">
             <img
               src={activeLogo}
               alt="Brand Logo"
-              className="h-8 w-8 rounded-full bg-white object-contain p-0.5 shadow-xs"
+              className="h-9 w-9 shrink-0 rounded-full bg-white object-contain p-0.5 shadow-xs"
             />
-            <div className="leading-none text-white">
+            <div className="flex flex-col justify-center gap-0.5 whitespace-nowrap text-white">
               {previewMode ? (
                 <>
-                  <div className="font-display text-sm font-black tracking-wide">{cfg.brandTop}</div>
-                  <div className="text-[10px] font-bold tracking-wider opacity-95">{cfg.brandSub}</div>
+                  <div className="font-display text-sm font-black leading-none tracking-wide whitespace-nowrap">{cfg.brandTop}</div>
+                  <div className="text-[11px] font-bold leading-none tracking-wider opacity-95 whitespace-nowrap">{cfg.brandSub}</div>
                 </>
               ) : (
-                <div className="flex flex-col">
+                <>
                   <input
                     type="text"
                     value={cfg.brandTop}
                     onChange={(e) => updateConfig('brandTop', e.target.value)}
-                    className="w-32 bg-transparent font-display text-sm font-black tracking-wide text-white focus:bg-white/15 focus:outline-none"
+                    className="w-40 bg-transparent font-display text-sm font-black leading-none tracking-wide text-white focus:bg-white/15 focus:outline-none"
                   />
                   <input
                     type="text"
                     value={cfg.brandSub}
                     onChange={(e) => updateConfig('brandSub', e.target.value)}
-                    className="w-32 bg-transparent text-[10px] font-bold tracking-wider text-white/95 focus:bg-white/15 focus:outline-none"
+                    className="w-40 bg-transparent text-[11px] font-bold leading-none tracking-wider text-white/95 focus:bg-white/15 focus:outline-none"
                   />
-                </div>
+                </>
               )}
             </div>
           </div>
@@ -1862,9 +1874,9 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
         const hasImgs = expImgs.length > 0;
         const dense = expRows.length >= 12 || (expRows.length >= 9 && hasImgs);
         const ultraDense = expRows.length >= 15 && hasImgs;
-        const rowPadY = ultraDense ? '2px' : dense ? '4px' : '6px';
-        const rowFont = ultraDense ? '11px' : dense ? '12px' : '13px';
-        const imgHeight = ultraDense ? 115 : expRows.length >= 11 ? 140 : 185;
+        const rowPadY = ultraDense ? '2px' : dense ? '3px' : '5px';
+        const rowFont = ultraDense ? '11px' : dense ? '11.5px' : '12.5px';
+        const imgHeight = ultraDense ? 165 : expRows.length >= 11 ? 205 : 240;
 
         return (
           <div
@@ -2078,20 +2090,28 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                   </table>
                 </div>
 
-                {/* 4. Bottom Media Strip (Horizontal, never wraps weirdly!) */}
+                {/* 4. Bottom Media Strip (Larger, balanced across the slide!) */}
                 {hasImgs && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '12px', height: `${imgHeight}px` }}>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: `repeat(${Math.min(expImgs.length, 10)}, minmax(0, 1fr))`,
+                      gap: '12px',
+                      marginTop: '12px',
+                      height: `${imgHeight}px`,
+                      width: '100%'
+                    }}
+                  >
                     {expImgs.map((img) => (
                       <div
                         key={`exp-img-${img.id}`}
                         style={{
                           height: '100%',
-                          aspectRatio: '9 / 16',
-                          borderRadius: '6px',
+                          width: '100%',
+                          borderRadius: '8px',
                           overflow: 'hidden',
                           border: '1px solid #CBD5E1',
-                          backgroundColor: '#F1F5F9',
-                          flexShrink: 0
+                          backgroundColor: '#F1F5F9'
                         }}
                       >
                         <img
@@ -2105,10 +2125,10 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                 )}
               </div>
 
-              {/* 5. Full-Bleed Edge-to-Edge Chip Mong Footer Ribbon */}
+              {/* 5. Full-Bleed Edge-to-Edge Chip Mong Footer Ribbon (Clean nowrap brand text) */}
               <div
                 style={{
-                  height: '54px',
+                  height: '58px',
                   width: '100%',
                   backgroundColor: '#008037',
                   display: 'flex',
@@ -2117,15 +2137,30 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
                   flexShrink: 0
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', paddingLeft: '36px' }}>
-                  <img
-                    src={activeLogo}
-                    alt="Brand Logo"
-                    style={{ height: '38px', width: '38px', borderRadius: '9999px', backgroundColor: '#ffffff', objectFit: 'contain', padding: '2px' }}
-                  />
-                  <div style={{ color: '#ffffff', lineHeight: 1.1 }}>
-                    <div style={{ fontSize: '16px', fontWeight: 900, letterSpacing: '0.04em' }}>{cfg.brandTop}</div>
-                    <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.06em' }}>{cfg.brandSub}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px', paddingLeft: '36px', flexShrink: 0 }}>
+                  <div
+                    style={{
+                      height: '42px',
+                      width: '42px',
+                      borderRadius: '9999px',
+                      backgroundColor: '#ffffff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      overflow: 'hidden',
+                      flexShrink: 0,
+                      padding: '3px'
+                    }}
+                  >
+                    <img
+                      src={activeLogo}
+                      alt="Brand Logo"
+                      style={{ height: '100%', width: '100%', objectFit: 'contain', display: 'block' }}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '3px', color: '#ffffff', whiteSpace: 'nowrap' }}>
+                    <div style={{ fontSize: '18px', fontWeight: 900, lineHeight: 1, letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>{cfg.brandTop}</div>
+                    <div style={{ fontSize: '12px', fontWeight: 700, lineHeight: 1, letterSpacing: '0.06em', whiteSpace: 'nowrap', opacity: 0.95 }}>{cfg.brandSub}</div>
                   </div>
                 </div>
                 <div
