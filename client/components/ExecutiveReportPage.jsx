@@ -97,7 +97,7 @@ export default function ExecutiveReportPage({ posts, user, onExportCsv, onNotify
             Board-Ready Executive Report
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Print to PDF, copy Telegram/Email brief, or export 12-column Excel CSV
+            Print to PDF, copy Telegram/Email brief, or export styled color Excel (.xlsx) workbook
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -115,7 +115,7 @@ export default function ExecutiveReportPage({ posts, user, onExportCsv, onNotify
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200"
           >
             <FileSpreadsheet className="h-3.5 w-3.5 text-[#008037]" />
-            Excel CSV
+            Export Excel (.xlsx)
           </button>
           <button
             type="button"

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { CalendarDays, Download, Search, Sparkles } from 'lucide-react';
 import { formatCompact } from '../lib/format.js';
+import { exportMonthlyTrackerExcel } from '../lib/excelExport.js';
 
 const METRICS = [
   { id: 'views', label: 'Views' },
@@ -58,6 +59,7 @@ export default function MonthlyTrackerPage({ posts = [] }) {
   const [metric, setMetric] = useState('views');
   const [search, setSearch] = useState('');
   const [activeDaysOnly, setActiveDaysOnly] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   const [yearNum, monthNum] = useMemo(() => {
     const [y, m] = String(monthKey || '').split('-').map(Number);
@@ -149,53 +151,23 @@ export default function MonthlyTrackerPage({ posts = [] }) {
     return metric === 'posts' ? String(val) : formatCompact(val);
   };
 
-  const handleExportCsv = () => {
-    const esc = (v) => {
-      const s = String(v ?? '');
-      return s.includes(',') || s.includes('"') || s.includes('\n')
-        ? `"${s.replace(/"/g, '""')}"`
-        : s;
-    };
-
-    const row1 = ['', '', 'MTD', '', ''];
-    const row2 = ['No', 'Page Name', 'FB', 'TikTok', 'YouTube'];
-    for (const day of daysInMonth) {
-      row1.push(String(day), '', '');
-      row2.push('FB', 'TikTok', 'YouTube');
+  const handleExportExcel = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      const metricObj = METRICS.find((m) => m.id === metric) || METRICS[0];
+      await exportMonthlyTrackerExcel({
+        rows: matrix.rows,
+        totals: matrix.totals,
+        daysInMonth,
+        monthKey,
+        monthLabel,
+        metric,
+        metricLabel: metricObj.label
+      });
+    } finally {
+      setIsExporting(false);
     }
-
-    const dataRows = matrix.rows.map((r, idx) => {
-      const cols = [idx + 1, r.name, r.mtd.facebook || 0, r.mtd.tiktok || 0, r.mtd.youtube || 0];
-      for (const day of daysInMonth) {
-        const dObj = r.days[day] || { facebook: 0, tiktok: 0, youtube: 0 };
-        cols.push(dObj.facebook || '', dObj.tiktok || '', dObj.youtube || '');
-      }
-      return cols.map(esc).join(',');
-    });
-
-    const totalCols = [
-      '',
-      'GRAND TOTAL',
-      matrix.totals.mtd.facebook || 0,
-      matrix.totals.mtd.tiktok || 0,
-      matrix.totals.mtd.youtube || 0
-    ];
-    for (const day of daysInMonth) {
-      const dObj = matrix.totals.days[day] || { facebook: 0, tiktok: 0, youtube: 0 };
-      totalCols.push(dObj.facebook || '', dObj.tiktok || '', dObj.youtube || '');
-    }
-
-    const csv =
-      '\uFEFF' +
-      [row1.map(esc).join(','), row2.map(esc).join(','), ...dataRows, totalCols.map(esc).join(',')].join('\r\n');
-
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `monthly_daily_tracker_${monthKey}_${metric}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   const monthLabel = new Date(yearNum, monthNum - 1, 1).toLocaleDateString('en-US', {
@@ -284,14 +256,15 @@ export default function MonthlyTrackerPage({ posts = [] }) {
             {activeDaysOnly ? 'Active Days Only' : `All Days (1–${daysInMonth.length})`}
           </button>
 
-          {/* Export Excel / CSV */}
+          {/* Export Styled Excel (.xlsx) */}
           <button
             type="button"
-            onClick={handleExportCsv}
-            className="accent-btn inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-white transition"
+            onClick={handleExportExcel}
+            disabled={isExporting}
+            className="accent-btn inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-white transition disabled:opacity-60"
           >
             <Download className="h-3.5 w-3.5" />
-            Export Excel / CSV
+            {isExporting ? 'Exporting…' : 'Export Excel (.xlsx)'}
           </button>
         </div>
       </div>

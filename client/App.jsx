@@ -38,6 +38,7 @@ import {
   deleteRefreshSchedule,
   runRefreshScheduleNow
 } from './lib/api.js';
+import { exportDashboardExcel } from './lib/excelExport.js';
 
 const DEFAULT_PREFS = {
   accent: 'chipmong',
@@ -525,10 +526,20 @@ export default function App() {
     }
   };
 
-  const handleExportCsv = () => {
-    const url = getCsvExportUrl({ platform, q: search, sort });
-    window.open(url, '_blank', 'noopener');
-    pushToast('Exporting 12-column UTF-8 CSV report…', 'info');
+  const handleExportCsv = async () => {
+    try {
+      const filterLabel =
+        platform === 'all'
+          ? 'All Platforms'
+          : platform.charAt(0).toUpperCase() + platform.slice(1);
+      pushToast('Generating color-formatted Excel report (.xlsx)…', 'info');
+      await exportDashboardExcel({ posts, filterLabel });
+      pushToast('Exported styled Excel workbook (.xlsx) with 3 sheets.', 'success');
+    } catch (err) {
+      const url = getCsvExportUrl({ platform, q: search, sort });
+      window.open(url, '_blank', 'noopener');
+      pushToast(err?.message || 'Exported fallback CSV report.', 'info');
+    }
   };
 
   const handleCopyJson = async () => {
