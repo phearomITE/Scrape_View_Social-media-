@@ -580,8 +580,21 @@ export function parseFacebookHtml(html, url) {
     if (m) comments = Number(m[1]) || 0;
   }
   if (!shares) {
-    const m = html.match(/"share_count"\s*:\s*\{\s*"count"\s*:\s*(\d+)/);
-    if (m) shares = Number(m[1]) || 0;
+    const m =
+      html.match(/"share_count"\s*:\s*\{\s*"count"\s*:\s*(\d+)/) ||
+      html.match(/"reshares"\s*:\s*\{\s*"count"\s*:\s*(\d+)/) ||
+      html.match(/"i18n_share_count"\s*:\s*"([\d.,]+\s*[KMB]?)"/i) ||
+      html.match(/"share_count_reduced"\s*:\s*"([\d.,]+\s*[KMB]?)"/i) ||
+      html.match(/"share_count"\s*:\s*(\d+)/) ||
+      html.match(/"num_shares"\s*:\s*(\d+)/);
+    if (m) shares = parseCompactNumber(m[1]);
+  }
+  if (!saves) {
+    const m =
+      html.match(/"save_count"\s*:\s*\{\s*"count"\s*:\s*(\d+)/) ||
+      html.match(/"save_count"\s*:\s*(\d+)/) ||
+      html.match(/"bookmark_count"\s*:\s*(\d+)/);
+    if (m) saves = parseCompactNumber(m[1]);
   }
 
   // Extract creator from og:title segments ("... | Page Name") or owner JSON
@@ -866,8 +879,21 @@ export function normalizeBrightDataRecord(raw, classified) {
     'Facebook Page';
   const caption =
     rec.content || rec.description || rec.post_text || rec.text || rec.title || 'Facebook Post';
-  const views = parseCompactNumber(
-    rec.video_view_count ?? rec.play_count ?? rec.views ?? rec.video_plays ?? rec.num_views ?? 0
+  const readMetricCount = (v) => {
+    if (v == null) return 0;
+    if (typeof v === 'object') {
+      return parseCompactNumber(v.count ?? v.total_count ?? v.value ?? v.num ?? 0);
+    }
+    return parseCompactNumber(v);
+  };
+  const views = Math.max(
+    readMetricCount(rec.video_view_count),
+    readMetricCount(rec.play_count),
+    readMetricCount(rec.views),
+    readMetricCount(rec.video_plays),
+    readMetricCount(rec.num_views),
+    readMetricCount(rec.watch_count),
+    readMetricCount(rec.view_count)
   );
   // Compute total Facebook Reactions (All reactions: Like + Love + Care + Haha + Wow + Sad + Angry + ...)
   const sumReactionCollection = (col) => {
@@ -914,9 +940,29 @@ export function normalizeBrightDataRecord(raw, classified) {
     parseCompactNumber(rec.likes ?? 0)
   );
   const likes = Math.max(reactionsFromBreakdown, directReactions);
-  const comments = parseCompactNumber(rec.num_comments ?? rec.comment_count ?? rec.comments ?? 0);
-  const shares = parseCompactNumber(rec.num_shares ?? rec.share_count ?? rec.shares ?? 0);
-  const saves = parseCompactNumber(rec.saves ?? rec.num_saves ?? 0);
+  const comments = Math.max(
+    readMetricCount(rec.num_comments),
+    readMetricCount(rec.comment_count),
+    readMetricCount(rec.comments_count),
+    readMetricCount(rec.total_comments),
+    readMetricCount(rec.comments)
+  );
+  const shares = Math.max(
+    readMetricCount(rec.num_shares),
+    readMetricCount(rec.share_count),
+    readMetricCount(rec.shares_count),
+    readMetricCount(rec.total_shares),
+    readMetricCount(rec.reshares),
+    readMetricCount(rec.i18n_share_count),
+    readMetricCount(rec.shares)
+  );
+  const saves = Math.max(
+    readMetricCount(rec.saves),
+    readMetricCount(rec.num_saves),
+    readMetricCount(rec.save_count),
+    readMetricCount(rec.bookmark_count),
+    readMetricCount(rec.collect_count)
+  );
 
   const rawPostType = String(rec.post_type || '').toLowerCase();
   const hasVideo =
@@ -1397,6 +1443,39 @@ export async function enrichPostDate(record) {
   return record;
 }
 
+export async function enrichFacebookMissingMetrics(record) {
+  if (!record || record.error || record.platform !== 'facebook' || !record.url) return record;
+  if (Number(record.shares || 0) > 0 && Number(record.views || 0) > 0) return record;
+
+  try {
+    const res = await safeFetch(
+      String(record.url).trim(),
+      {
+        headers: {
+          'User-Agent': BROWSER_UA,
+          'Accept-Language': 'en-US,en;q=0.9',
+          Accept: 'text/html,application/xhtml+xml'
+        }
+      },
+      5500
+    );
+    if (res.ok) {
+      const html = await res.text();
+      const parsed = parseFacebookHtml(html, record.url);
+      record.views = Math.max(Number(record.views || 0), Number(parsed.views || 0));
+      record.likes = Math.max(Number(record.likes || 0), Number(parsed.likes || 0));
+      record.comments = Math.max(Number(record.comments || 0), Number(parsed.comments || 0));
+      record.shares = Math.max(Number(record.shares || 0), Number(parsed.shares || 0));
+      record.saves = Math.max(Number(record.saves || 0), Number(parsed.saves || 0));
+      if (!record.postedAt && parsed.postedAt) record.postedAt = parsed.postedAt;
+      record.engagementRate = calculateEngagementRate(record);
+    }
+  } catch {
+    // non-fatal enrichment
+  }
+  return record;
+}
+
 export async function pollBrightDataSnapshot(
   snapshotId,
   { env = {}, brightData = {}, platform = 'tiktok' } = {}
@@ -1454,6 +1533,7 @@ export async function pollBrightDataSnapshot(
       } else {
         const enriched = await enrichCreatorDisplayName(normalized);
         await enrichPostDate(enriched);
+        await enrichFacebookMissingMetrics(enriched);
         records.push(enriched);
       }
     }

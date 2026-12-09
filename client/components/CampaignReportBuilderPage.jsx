@@ -141,6 +141,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
   const [replacingImageId, setReplacingImageId] = useState(null);
   const saveTimerRef = useRef(null);
   const autoBootstrappedRef = useRef(false);
+  const lastSyncedKeyRef = useRef('');
 
   const filteredSourcePosts = useMemo(() => {
     if (sourcePlatform === 'all') return posts;
@@ -248,14 +249,33 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
     }
   }, [loading, creating, reports, activeId, posts, onNotify]);
 
-  // Keep matching KOL rows automatically synced when Social Link Extractor posts refresh
+  // Keep KOL rows automatically synced when Campaign Report opens OR when Social Link Extractor posts change
+  const postsSig = useMemo(
+    () =>
+      (posts || [])
+        .map(
+          (p) =>
+            `${p.id}:${p.creator}:${p.views}:${p.likes}:${p.comments}:${p.shares}`
+        )
+        .join('|'),
+    [posts]
+  );
+
   useEffect(() => {
     if (loading || !report || !posts || posts.length === 0) return;
-    const freshByName = new Map(
-      buildRowsFromPosts(posts).map((item) => [item.kolName.toLowerCase(), item])
+    const syncKey = `${report.id}::${postsSig}`;
+    if (lastSyncedKeyRef.current === syncKey) return;
+    lastSyncedKeyRef.current = syncKey;
+
+    const freshList = buildRowsFromPosts(posts);
+    const freshByName = new Map(freshList.map((item) => [item.kolName.toLowerCase(), item]));
+    const existingRows = report.rows || [];
+    const existingNames = new Set(
+      existingRows.map((r) => String(r.kolName || '').trim().toLowerCase()).filter(Boolean)
     );
+
     let changed = false;
-    const syncedRows = (report.rows || []).map((row) => {
+    const syncedRows = existingRows.map((row) => {
       const key = String(row.kolName || '').trim().toLowerCase();
       const match = freshByName.get(key);
       if (!match) return row;
@@ -269,12 +289,25 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
       }
       return row;
     });
+
+    // Also append any brand-new pages scraped in Social Link Extractor
+    for (const item of freshList) {
+      if (!existingNames.has(item.kolName.toLowerCase())) {
+        syncedRows.push(item);
+        changed = true;
+      }
+    }
+
     if (changed) {
-      const nextReport = { ...report, rows: syncedRows };
+      const nextReport = {
+        ...report,
+        subtitle: `Overall campaign results | ${syncedRows.length} KOL${syncedRows.length === 1 ? '' : 's'}`,
+        rows: syncedRows
+      };
       setReports((prev) => prev.map((r) => (r.id === report.id ? nextReport : r)));
       scheduleSave(nextReport);
     }
-  }, [posts]);
+  }, [loading, report?.id, postsSig, posts, scheduleSave]);
 
   // Schedule auto-save to Cloudflare D1
   const scheduleSave = useCallback(
