@@ -101,7 +101,7 @@ export default function KolPaymentReportView({
   report,
   cfg,
   posts = [],
-  selectedPage = 'all',
+  selectedPages = [],
   visibleRows,
   visibleBreakdownRows,
   previewMode = false,
@@ -215,7 +215,7 @@ export default function KolPaymentReportView({
       ...allBreakdownRows,
       {
         id: `bd_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
-        kolName: selectedPage !== 'all' ? selectedPage : '',
+        kolName: selectedPages.length === 1 ? selectedPages[0] : '',
         postDate: '',
         topic: '',
         bu: 'CMFB',
@@ -229,7 +229,7 @@ export default function KolPaymentReportView({
         ttLink: '',
         paymentDue: monthName,
         monthlyQty: '',
-        remark: selectedPage !== 'all' ? selectedPage : '',
+        remark: selectedPages.length === 1 ? selectedPages[0] : '',
         travelFee: 0
       }
     ];
@@ -652,30 +652,30 @@ export default function KolPaymentReportView({
         </div>
 
         <div className="overflow-x-auto rounded-lg border border-slate-200/90">
-          <table className="w-full border-collapse text-[10px]">
+          <table className="w-full table-fixed border-collapse text-[9.5px]">
             <thead>
               <tr className="font-bold leading-tight text-white">
-                <th className="w-7 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>No</th>
-                <th className="w-[74px] border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>VDO Post<br />Date</th>
-                <th className="min-w-[140px] max-w-[200px] border border-slate-300/60 px-1.5 py-2 text-left" style={{ backgroundColor: '#0A2463' }}>Content Topic</th>
-                <th className="w-11 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>BUs</th>
-                <th className="w-16 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Brand</th>
-                <th className="w-14 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Unit<br />cost</th>
-                <th className="w-14 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>FB<br />Views</th>
-                <th className="w-14 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>FB<br />Eng.</th>
-                <th className="w-12 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>ER %</th>
-                <th className="w-12 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>FB<br />Link</th>
-                <th className="w-14 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>TT<br />Views</th>
-                <th className="w-14 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>TT<br />Eng.</th>
-                <th className="w-12 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>ER %</th>
-                <th className="w-12 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>TT<br />Link</th>
-                <th className="w-16 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#E11D2E' }}>Total View<br />(1K)</th>
-                <th className="w-16 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Payment<br />Due</th>
-                <th className="w-11 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Qty</th>
-                <th className="w-20 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Remark</th>
-                <th className="w-14 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Travel<br />Fee</th>
+                <th className="w-[24px] border border-slate-300/60 px-0.5 py-1.5 text-center" style={{ backgroundColor: '#0A2463' }}>No</th>
+                <th className="w-[62px] border border-slate-300/60 px-0.5 py-1.5 text-center" style={{ backgroundColor: '#0A2463' }}>Post<br />Date</th>
+                <th className="w-[14%] border border-slate-300/60 px-1 py-1.5 text-left" style={{ backgroundColor: '#0A2463' }}>Content Topic</th>
+                <th className="w-[38px] border border-slate-300/60 px-0.5 py-1.5 text-center" style={{ backgroundColor: '#0A2463' }}>BUs</th>
+                <th className="w-[52px] border border-slate-300/60 px-0.5 py-1.5 text-center" style={{ backgroundColor: '#0A2463' }}>Brand</th>
+                <th className="w-[44px] border border-slate-300/60 px-0.5 py-1.5 text-center" style={{ backgroundColor: '#0A2463' }}>Unit<br />Cost</th>
+                <th className="w-[48px] border border-slate-300/60 px-0.5 py-1.5 text-center" style={{ backgroundColor: '#0A2463' }}>FB<br />Views</th>
+                <th className="w-[42px] border border-slate-300/60 px-0.5 py-1.5 text-center" style={{ backgroundColor: '#0A2463' }}>FB<br />Eng</th>
+                <th className="w-[38px] border border-slate-300/60 px-0.5 py-1.5 text-center" style={{ backgroundColor: '#0A2463' }}>FB<br />ER%</th>
+                <th className="w-[42px] border border-slate-300/60 px-0.5 py-1.5 text-center" style={{ backgroundColor: '#0A2463' }}>FB<br />Link</th>
+                <th className="w-[52px] border border-slate-300/60 px-0.5 py-1.5 text-center" style={{ backgroundColor: '#0A2463' }}>TT<br />Views</th>
+                <th className="w-[44px] border border-slate-300/60 px-0.5 py-1.5 text-center" style={{ backgroundColor: '#0A2463' }}>TT<br />Eng</th>
+                <th className="w-[40px] border border-slate-300/60 px-0.5 py-1.5 text-center" style={{ backgroundColor: '#0A2463' }}>TT<br />ER%</th>
+                <th className="w-[42px] border border-slate-300/60 px-0.5 py-1.5 text-center" style={{ backgroundColor: '#0A2463' }}>TT<br />Link</th>
+                <th className="w-[48px] border border-slate-300/60 px-0.5 py-1.5 text-center" style={{ backgroundColor: '#E11D2E' }}>Total<br />1K View</th>
+                <th className="w-[58px] border border-slate-300/60 px-0.5 py-1.5 text-center" style={{ backgroundColor: '#0A2463' }}>Payment<br />Due</th>
+                <th className="w-[34px] border border-slate-300/60 px-0.5 py-1.5 text-center" style={{ backgroundColor: '#0A2463' }}>Qty</th>
+                <th className="w-[64px] border border-slate-300/60 px-0.5 py-1.5 text-center" style={{ backgroundColor: '#0A2463' }}>Remark</th>
+                <th className="w-[46px] border border-slate-300/60 px-0.5 py-1.5 text-center" style={{ backgroundColor: '#0A2463' }}>Travel<br />Fee</th>
                 {!previewMode && (
-                  <th className="no-print w-7 border border-slate-300/60 px-0.5 py-2 text-center" style={{ backgroundColor: '#1E293B' }}>×</th>
+                  <th className="no-print w-[24px] border border-slate-300/60 px-0.5 py-1.5 text-center" style={{ backgroundColor: '#1E293B' }}>×</th>
                 )}
               </tr>
             </thead>
@@ -683,8 +683,8 @@ export default function KolPaymentReportView({
               {breakdownRows.length === 0 ? (
                 <tr>
                   <td colSpan={previewMode ? 19 : 20} className="border border-slate-200 px-4 py-8 text-center text-xs text-slate-400">
-                    {selectedPage !== 'all'
-                      ? `No video/post rows found for "${selectedPage}".`
+                    {selectedPages.length > 0
+                      ? `No video/post rows found for the selected page(s).`
                       : <>Click <strong>Auto-Fill from Link Extractor</strong> above to populate all posts automatically, or click <strong>Add Post Row</strong>.</>}
                   </td>
                 </tr>

@@ -186,8 +186,10 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
   const [isExportingPng, setIsExportingPng] = useState(false);
   const [creating, setCreating] = useState(false);
   const [sourcePlatform, setSourcePlatform] = useState('all');
-  const [selectedPage, setSelectedPage] = useState('all');
+  const [selectedPages, setSelectedPages] = useState([]); // [] = All Name Pages
+  const [pageMenuOpen, setPageMenuOpen] = useState(false);
   const [templateView, setTemplateView] = useState('payment'); // 'payment' (2-Table + Signature) | 'slide'
+  const pageMenuRef = useRef(null);
 
   const slideCanvasRef = useRef(null);
   const exportStageRef = useRef(null);
@@ -224,6 +226,17 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
   }, [loadReports]);
+
+  useEffect(() => {
+    if (!pageMenuOpen) return;
+    const handleOutside = (e) => {
+      if (pageMenuRef.current && !pageMenuRef.current.contains(e.target)) {
+        setPageMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [pageMenuOpen]);
 
   const report = useMemo(
     () => reports.find((r) => r.id === activeId) || reports[0] || null,
@@ -444,23 +457,32 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [report?.rows, posts]);
 
+  const selectedPageSet = useMemo(
+    () => new Set(selectedPages.map((p) => p.toLowerCase())),
+    [selectedPages]
+  );
+
+  const togglePageFilter = (page) => {
+    setSelectedPages((prev) =>
+      prev.includes(page) ? prev.filter((p) => p !== page) : [...prev, page]
+    );
+  };
+
   const visibleRows = useMemo(() => {
     const all = report?.rows || [];
-    if (selectedPage === 'all') return all;
-    const target = selectedPage.toLowerCase();
-    return all.filter((r) => String(r.kolName || '').trim().toLowerCase() === target);
-  }, [report?.rows, selectedPage]);
+    if (selectedPageSet.size === 0) return all;
+    return all.filter((r) => selectedPageSet.has(String(r.kolName || '').trim().toLowerCase()));
+  }, [report?.rows, selectedPageSet]);
 
   const visibleBreakdownRows = useMemo(() => {
     const all = Array.isArray(cfg.breakdownRows) ? cfg.breakdownRows : [];
-    if (selectedPage === 'all') return all;
-    const target = selectedPage.toLowerCase();
+    if (selectedPageSet.size === 0) return all;
     return all.filter(
       (r) =>
-        String(r.kolName || '').trim().toLowerCase() === target ||
-        String(r.remark || '').trim().toLowerCase() === target
+        selectedPageSet.has(String(r.kolName || '').trim().toLowerCase()) ||
+        selectedPageSet.has(String(r.remark || '').trim().toLowerCase())
     );
-  }, [cfg.breakdownRows, selectedPage]);
+  }, [cfg.breakdownRows, selectedPageSet]);
 
   // Auto-calculated totals (respects Name Page filter)
   const totals = useMemo(() => {
@@ -719,7 +741,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
     setIsExporting(true);
     try {
       const exportReport =
-        selectedPage === 'all'
+        selectedPages.length === 0
           ? report
           : {
               ...report,
@@ -968,21 +990,91 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
             Delete
           </button>
 
-          <select
-            value={selectedPage}
-            onChange={(e) => setSelectedPage(e.target.value)}
-            className="max-w-[200px] rounded-xl border border-slate-200/90 bg-slate-50/80 px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:border-[#008037] focus:outline-none dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-200"
-            title="Filter by Name Page"
-          >
-            <option value="all" className="bg-white text-slate-900">
-              All Name Pages ({availablePages.length})
-            </option>
-            {availablePages.map((page) => (
-              <option key={page} value={page} className="bg-white text-slate-900">
-                {page}
-              </option>
-            ))}
-          </select>
+          {/* Multi-Select Name Page Filter */}
+          <div ref={pageMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setPageMenuOpen((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+                selectedPages.length > 0
+                  ? 'border-[#008037]/50 bg-emerald-50/90 text-[#008037] dark:border-emerald-400/40 dark:bg-emerald-500/15 dark:text-emerald-300'
+                  : 'border-slate-200/90 bg-slate-50/80 text-slate-700 hover:bg-slate-100/80 dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-200'
+              }`}
+              title="Multi-select Name Pages to filter"
+            >
+              <span className="max-w-[170px] truncate">
+                {selectedPages.length === 0
+                  ? `All Name Pages (${availablePages.length})`
+                  : selectedPages.length === 1
+                    ? selectedPages[0]
+                    : `${selectedPages.length} Pages Selected`}
+              </span>
+              {selectedPages.length > 0 && (
+                <span
+                  role="button"
+                  tabIndex={0}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedPages([]);
+                  }}
+                  className="rounded-full bg-[#008037]/15 p-0.5 text-[#008037] hover:bg-[#008037]/25"
+                  title="Clear page filter"
+                >
+                  <X className="h-3 w-3" />
+                </span>
+              )}
+              <ChevronDown className="h-3.5 w-3.5 opacity-70" />
+            </button>
+
+            {pageMenuOpen && (
+              <div className="absolute left-0 z-50 mt-1.5 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-white/15 dark:bg-[#111916]">
+                <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2 text-[11px] font-bold dark:border-white/10">
+                  <span className="text-slate-600 dark:text-slate-300">
+                    Filter Name Pages ({selectedPages.length || 'All'})
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPages([...availablePages])}
+                      className="text-[#008037] hover:underline"
+                    >
+                      All
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPages([])}
+                      className="text-rose-500 hover:underline"
+                    >
+                      Reset
+                    </button>
+                  </div>
+                </div>
+                <div className="max-h-64 overflow-y-auto p-1.5">
+                  {availablePages.map((page) => {
+                    const checked = selectedPages.includes(page);
+                    return (
+                      <label
+                        key={page}
+                        className={`flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition ${
+                          checked
+                            ? 'bg-emerald-50/80 font-semibold text-[#008037] dark:bg-emerald-500/15 dark:text-emerald-300'
+                            : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-white/[0.06]'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => togglePageFilter(page)}
+                          className="h-3.5 w-3.5 rounded border-slate-300 accent-[#008037]"
+                        />
+                        <span className="truncate">{page}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
 
           <div className="inline-flex items-center overflow-hidden rounded-xl border border-emerald-600/25 bg-emerald-50/80 dark:border-emerald-400/25 dark:bg-emerald-500/10">
             <select
@@ -1089,7 +1181,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
             report={report}
             cfg={cfg}
             posts={posts}
-            selectedPage={selectedPage}
+            selectedPages={selectedPages}
             visibleRows={visibleRows}
             visibleBreakdownRows={visibleBreakdownRows}
             previewMode={previewMode}
