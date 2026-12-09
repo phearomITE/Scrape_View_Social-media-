@@ -186,6 +186,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
   const [isExportingPng, setIsExportingPng] = useState(false);
   const [creating, setCreating] = useState(false);
   const [sourcePlatform, setSourcePlatform] = useState('all');
+  const [selectedPage, setSelectedPage] = useState('all');
   const [templateView, setTemplateView] = useState('payment'); // 'payment' (2-Table + Signature) | 'slide'
 
   const slideCanvasRef = useRef(null);
@@ -429,9 +430,41 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
     }));
   };
 
-  // Auto-calculated totals
+  // Available Name Pages for filtering Campaign Report
+  const availablePages = useMemo(() => {
+    const set = new Set();
+    for (const r of report?.rows || []) {
+      const name = String(r.kolName || '').trim();
+      if (name) set.add(name);
+    }
+    for (const p of posts || []) {
+      const name = String(p.creator || '').trim();
+      if (name) set.add(name);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [report?.rows, posts]);
+
+  const visibleRows = useMemo(() => {
+    const all = report?.rows || [];
+    if (selectedPage === 'all') return all;
+    const target = selectedPage.toLowerCase();
+    return all.filter((r) => String(r.kolName || '').trim().toLowerCase() === target);
+  }, [report?.rows, selectedPage]);
+
+  const visibleBreakdownRows = useMemo(() => {
+    const all = Array.isArray(cfg.breakdownRows) ? cfg.breakdownRows : [];
+    if (selectedPage === 'all') return all;
+    const target = selectedPage.toLowerCase();
+    return all.filter(
+      (r) =>
+        String(r.kolName || '').trim().toLowerCase() === target ||
+        String(r.remark || '').trim().toLowerCase() === target
+    );
+  }, [cfg.breakdownRows, selectedPage]);
+
+  // Auto-calculated totals (respects Name Page filter)
   const totals = useMemo(() => {
-    const rows = report?.rows || [];
+    const rows = visibleRows;
     const totalPosts = rows.reduce((s, r) => s + (Number(r.posts) || 0), 0);
     const totalBudget = rows.reduce((s, r) => s + (Number(r.budget) || 0), 0);
     const totalViews = rows.reduce((s, r) => s + (Number(r.views) || 0), 0);
@@ -439,7 +472,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
     const engRate = totalViews > 0 ? (totalEng / totalViews) * 100 : 0;
     const costPer1k = totalViews > 0 ? totalBudget / (totalViews / 1000) : 0;
     return { totalPosts, totalBudget, totalViews, totalEng, engRate, costPer1k };
-  }, [report]);
+  }, [visibleRows]);
 
   // Create new report (auto-filled from Social Link Extractor by default, or blank)
   const handleCreateReport = async (fromPosts = true) => {
@@ -685,11 +718,19 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
     if (!report || isExporting) return;
     setIsExporting(true);
     try {
+      const exportReport =
+        selectedPage === 'all'
+          ? report
+          : {
+              ...report,
+              rows: visibleRows,
+              config: { ...cfg, breakdownRows: visibleBreakdownRows }
+            };
       if (templateView === 'payment') {
-        await exportKolPaymentExcel(report);
+        await exportKolPaymentExcel(exportReport);
         onNotify?.('Exported KOL Payment & Contract Excel (.xlsx).', 'success');
       } else {
-        await exportCampaignSlideExcel(report, totals);
+        await exportCampaignSlideExcel(exportReport, totals);
         onNotify?.('Exported styled Campaign Report Excel (.xlsx).', 'success');
       }
     } catch (err) {
@@ -927,6 +968,22 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
             Delete
           </button>
 
+          <select
+            value={selectedPage}
+            onChange={(e) => setSelectedPage(e.target.value)}
+            className="max-w-[200px] rounded-xl border border-slate-200/90 bg-slate-50/80 px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:border-[#008037] focus:outline-none dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-200"
+            title="Filter by Name Page"
+          >
+            <option value="all" className="bg-white text-slate-900">
+              All Name Pages ({availablePages.length})
+            </option>
+            {availablePages.map((page) => (
+              <option key={page} value={page} className="bg-white text-slate-900">
+                {page}
+              </option>
+            ))}
+          </select>
+
           <div className="inline-flex items-center overflow-hidden rounded-xl border border-emerald-600/25 bg-emerald-50/80 dark:border-emerald-400/25 dark:bg-emerald-500/10">
             <select
               value={sourcePlatform}
@@ -1032,6 +1089,9 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
             report={report}
             cfg={cfg}
             posts={posts}
+            selectedPage={selectedPage}
+            visibleRows={visibleRows}
+            visibleBreakdownRows={visibleBreakdownRows}
             previewMode={previewMode}
             onUpdateReport={updateReport}
             onUpdateConfig={updateConfig}
@@ -1369,7 +1429,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
               </thead>
 
               <tbody>
-                {(report.rows || []).map((row, idx) => {
+                {visibleRows.map((row, idx) => {
                   const views = Number(row.views || 0);
                   const eng = Number(row.eng || 0);
                   const budget = Number(row.budget || 0);
@@ -1927,9 +1987,9 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
       {/* tables + 4-column signature block) on Desktop, Tablet & Mobile!     */}
       {/* =================================================================== */}
       {isExportingPng && templateView === 'payment' && (() => {
-        const t1Rows = report.rows || [];
+        const t1Rows = visibleRows;
         const sigs = Array.isArray(cfg.signoffs) && cfg.signoffs.length > 0 ? cfg.signoffs : DEFAULT_SIGNOFFS;
-        const t2Rows = Array.isArray(cfg.breakdownRows) ? cfg.breakdownRows : [];
+        const t2Rows = visibleBreakdownRows;
         const payImgs = (report.images || []).slice(0, 10);
         const hasPayImgs = payImgs.length > 0;
         const compact = t1Rows.length + t2Rows.length > 8 || hasPayImgs;
@@ -2120,7 +2180,7 @@ export default function CampaignReportBuilderPage({ posts = [], onNotify }) {
       })()}
 
       {isExportingPng && templateView !== 'payment' && (() => {
-        const expRows = report.rows || [];
+        const expRows = visibleRows;
         const expImgs = (report.images || []).slice(0, 10);
         const hasImgs = expImgs.length > 0;
         const dense = expRows.length >= 12 || (expRows.length >= 9 && hasImgs);

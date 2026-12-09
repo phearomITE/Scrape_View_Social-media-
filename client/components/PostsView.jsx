@@ -564,19 +564,10 @@ export default function PostsView({
                         </td>
                       )}
 
-                      <td className={`px-3 ${cellPad}`}>
-                        <div className="flex flex-col gap-1">
-                          <span className="text-[11px] text-slate-600 dark:text-slate-300">
-                            {formatRelativeTime(post.scrapedAt)}
-                          </span>
-                          {visibleColumns.source && (
-                            <span
-                              className={`inline-flex w-fit items-center rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${sMeta.className}`}
-                            >
-                              {sMeta.label}
-                            </span>
-                          )}
-                        </div>
+                      <td className={`px-3 ${cellPad} whitespace-nowrap`}>
+                        <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                          {formatRelativeTime(post.scrapedAt)}
+                        </span>
                       </td>
 
                       <td className={`px-3 ${cellPad} whitespace-nowrap font-mono-num`}>
@@ -685,10 +676,8 @@ export default function PostsView({
                           {pMeta.label} · {post.contentType}
                         </span>
                       </div>
-                      <span
-                        className={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${sMeta.className}`}
-                      >
-                        {sMeta.label}
+                      <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                        {formatRelativeTime(post.scrapedAt)}
                       </span>
                     </div>
 

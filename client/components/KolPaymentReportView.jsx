@@ -101,6 +101,9 @@ export default function KolPaymentReportView({
   report,
   cfg,
   posts = [],
+  selectedPage = 'all',
+  visibleRows,
+  visibleBreakdownRows,
   previewMode = false,
   onUpdateReport,
   onUpdateConfig,
@@ -111,23 +114,27 @@ export default function KolPaymentReportView({
   onNotify
 }) {
   const curr = cfg.currency || '$';
-  const rows = report.rows || [];
+  const rows = Array.isArray(visibleRows) ? visibleRows : report.rows || [];
   const images = report.images || [];
   const signoffs =
     Array.isArray(cfg.signoffs) && cfg.signoffs.length > 0 ? cfg.signoffs : DEFAULT_SIGNOFFS;
-  const breakdownRows = Array.isArray(cfg.breakdownRows) ? cfg.breakdownRows : [];
+  const allBreakdownRows = Array.isArray(cfg.breakdownRows) ? cfg.breakdownRows : [];
+  const breakdownRows = Array.isArray(visibleBreakdownRows)
+    ? visibleBreakdownRows
+    : allBreakdownRows;
   const sigInputRef = useRef(null);
   const autoFilledBdRef = useRef('');
   const [uploadingSigIdx, setUploadingSigIdx] = useState(null);
+  const [editingLinkCell, setEditingLinkCell] = useState(null); // e.g. `${id}:fbLink`
 
   // Auto-populate Table 2 from Social Link Extractor on first open if empty
   useEffect(() => {
     if (!report?.id || !posts || posts.length === 0) return;
-    if (breakdownRows.length > 0) return;
+    if (allBreakdownRows.length > 0) return;
     if (autoFilledBdRef.current === report.id) return;
     autoFilledBdRef.current = report.id;
     onUpdateConfig('breakdownRows', buildBreakdownFromPosts(posts));
-  }, [report?.id, posts, breakdownRows.length, onUpdateConfig]);
+  }, [report?.id, posts, allBreakdownRows.length, onUpdateConfig]);
 
   const handleUploadSignature = async (e) => {
     const file = e.target.files?.[0];
@@ -192,7 +199,7 @@ export default function KolPaymentReportView({
 
   // Table 2 (Post Breakdown) handlers
   const handleBreakdownEdit = (id, field, value) => {
-    const next = breakdownRows.map((row) => {
+    const next = allBreakdownRows.map((row) => {
       if (row.id !== id) return row;
       if (['unitCost', 'fbViews', 'fbEng', 'ttViews', 'ttEng', 'travelFee'].includes(field)) {
         return { ...row, [field]: value === '' ? 0 : Math.max(0, Number(value) || 0) };
@@ -205,9 +212,10 @@ export default function KolPaymentReportView({
   const handleAddBreakdownRow = () => {
     const monthName = new Date().toLocaleDateString('en-US', { month: 'long' });
     const next = [
-      ...breakdownRows,
+      ...allBreakdownRows,
       {
         id: `bd_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+        kolName: selectedPage !== 'all' ? selectedPage : '',
         postDate: '',
         topic: '',
         bu: 'CMFB',
@@ -221,7 +229,7 @@ export default function KolPaymentReportView({
         ttLink: '',
         paymentDue: monthName,
         monthlyQty: '',
-        remark: '',
+        remark: selectedPage !== 'all' ? selectedPage : '',
         travelFee: 0
       }
     ];
@@ -231,7 +239,7 @@ export default function KolPaymentReportView({
   const handleDeleteBreakdownRow = (id) => {
     onUpdateConfig(
       'breakdownRows',
-      breakdownRows.filter((r) => r.id !== id)
+      allBreakdownRows.filter((r) => r.id !== id)
     );
   };
 
@@ -246,7 +254,7 @@ export default function KolPaymentReportView({
   };
 
   return (
-    <div className="space-y-6 bg-white p-5 sm:p-7">
+    <div className="space-y-5 bg-white p-3.5 sm:p-5">
       <input
         ref={sigInputRef}
         type="file"
@@ -643,39 +651,41 @@ export default function KolPaymentReportView({
           )}
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-[10.5px]">
+        <div className="overflow-x-auto rounded-lg border border-slate-200/90">
+          <table className="w-full border-collapse text-[10px]">
             <thead>
-              <tr className="font-bold text-white">
-                <th className="w-9 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>No</th>
-                <th className="w-22 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>VDO Post Date</th>
-                <th className="min-w-[200px] border border-slate-300 px-2 py-2 text-left" style={{ backgroundColor: '#0A2463' }}>Content Topic</th>
-                <th className="w-16 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>BUs</th>
-                <th className="w-24 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Brand</th>
-                <th className="w-22 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Unit cost</th>
-                <th className="w-20 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Facebook Views</th>
-                <th className="w-20 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>FB Engagement</th>
-                <th className="w-20 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Engagement Rate</th>
-                <th className="w-16 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>FB Link</th>
-                <th className="w-20 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>TikTok Views</th>
-                <th className="w-20 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>TikTok Engagement</th>
-                <th className="w-20 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Engagement Rate</th>
-                <th className="w-16 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>TT Link</th>
-                <th className="w-24 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#E11D2E' }}>Total view as 1K view</th>
-                <th className="w-24 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Payment Due Date</th>
-                <th className="w-16 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Monthly QTY</th>
-                <th className="w-24 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Remark</th>
-                <th className="w-22 border border-slate-300 px-1.5 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Travel Fee</th>
+              <tr className="font-bold leading-tight text-white">
+                <th className="w-7 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>No</th>
+                <th className="w-[74px] border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>VDO Post<br />Date</th>
+                <th className="min-w-[140px] max-w-[200px] border border-slate-300/60 px-1.5 py-2 text-left" style={{ backgroundColor: '#0A2463' }}>Content Topic</th>
+                <th className="w-11 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>BUs</th>
+                <th className="w-16 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Brand</th>
+                <th className="w-14 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Unit<br />cost</th>
+                <th className="w-14 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>FB<br />Views</th>
+                <th className="w-14 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>FB<br />Eng.</th>
+                <th className="w-12 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>ER %</th>
+                <th className="w-12 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>FB<br />Link</th>
+                <th className="w-14 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>TT<br />Views</th>
+                <th className="w-14 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>TT<br />Eng.</th>
+                <th className="w-12 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>ER %</th>
+                <th className="w-12 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>TT<br />Link</th>
+                <th className="w-16 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#E11D2E' }}>Total View<br />(1K)</th>
+                <th className="w-16 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Payment<br />Due</th>
+                <th className="w-11 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Qty</th>
+                <th className="w-20 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Remark</th>
+                <th className="w-14 border border-slate-300/60 px-1 py-2 text-center" style={{ backgroundColor: '#0A2463' }}>Travel<br />Fee</th>
                 {!previewMode && (
-                  <th className="no-print w-9 border border-slate-300 px-1 py-2 text-center" style={{ backgroundColor: '#1E293B' }}>Del</th>
+                  <th className="no-print w-7 border border-slate-300/60 px-0.5 py-2 text-center" style={{ backgroundColor: '#1E293B' }}>×</th>
                 )}
               </tr>
             </thead>
             <tbody>
               {breakdownRows.length === 0 ? (
                 <tr>
-                  <td colSpan={previewMode ? 19 : 20} className="border border-slate-300 px-4 py-8 text-center text-xs text-slate-400">
-                    Click <strong>Auto-Fill from Link Extractor</strong> above to populate all posts automatically, or click <strong>Add Post Row</strong>.
+                  <td colSpan={previewMode ? 19 : 20} className="border border-slate-200 px-4 py-8 text-center text-xs text-slate-400">
+                    {selectedPage !== 'all'
+                      ? `No video/post rows found for "${selectedPage}".`
+                      : <>Click <strong>Auto-Fill from Link Extractor</strong> above to populate all posts automatically, or click <strong>Add Post Row</strong>.</>}
                   </td>
                 </tr>
               ) : (
@@ -687,115 +697,157 @@ export default function KolPaymentReportView({
                   const ttE = Number(r.ttEng || 0);
                   const ttEr = ttV > 0 ? (ttE / ttV) * 100 : 0;
                   const total1k = Math.round((fbV + ttV) / 1000);
+                  const fbKey = `${r.id}:fbLink`;
+                  const ttKey = `${r.id}:ttLink`;
 
                   return (
                     <tr key={r.id} className={idx % 2 === 1 ? 'bg-slate-50/70 text-slate-900' : 'bg-white text-slate-900'}>
-                      <td className="border border-slate-300 px-1.5 py-1.5 text-center font-mono-num font-semibold">{idx + 1}</td>
-                      <td className="border border-slate-300 px-1.5 py-1 text-center font-mono-num">
+                      <td className="border border-slate-200 px-1 py-1 text-center font-mono-num font-semibold text-slate-500">{idx + 1}</td>
+                      <td className="border border-slate-200 px-1 py-1 text-center font-mono-num">
                         {previewMode ? r.postDate : (
-                          <input type="text" value={r.postDate || ''} onChange={(e) => handleBreakdownEdit(r.id, 'postDate', e.target.value)} placeholder="DD.MM.YYYY" className="w-20 bg-transparent text-center focus:bg-blue-50/70 focus:outline-none" />
+                          <input type="text" value={r.postDate || ''} onChange={(e) => handleBreakdownEdit(r.id, 'postDate', e.target.value)} placeholder="DD.MM.YYYY" className="w-full bg-transparent text-center focus:bg-blue-50/70 focus:outline-none" />
                         )}
                       </td>
-                      <td className="border border-slate-300 px-2 py-1">
-                        {previewMode ? <span className="line-clamp-2">{r.topic}</span> : (
-                          <input type="text" value={r.topic || ''} onChange={(e) => handleBreakdownEdit(r.id, 'topic', e.target.value)} placeholder="Content topic..." className="w-full bg-transparent focus:bg-blue-50/70 focus:outline-none" />
+                      <td className="max-w-[200px] border border-slate-200 px-1.5 py-1">
+                        {previewMode ? <span className="line-clamp-1">{r.topic}</span> : (
+                          <input type="text" value={r.topic || ''} onChange={(e) => handleBreakdownEdit(r.id, 'topic', e.target.value)} placeholder="Content topic..." title={r.topic || ''} className="w-full truncate bg-transparent focus:bg-blue-50/70 focus:outline-none" />
                         )}
                       </td>
-                      <td className="border border-slate-300 px-1.5 py-1 text-center">
+                      <td className="border border-slate-200 px-1 py-1 text-center">
                         {previewMode ? r.bu : (
-                          <input type="text" value={r.bu || ''} onChange={(e) => handleBreakdownEdit(r.id, 'bu', e.target.value)} className="w-14 bg-transparent text-center focus:bg-blue-50/70 focus:outline-none" />
+                          <input type="text" value={r.bu || ''} onChange={(e) => handleBreakdownEdit(r.id, 'bu', e.target.value)} className="w-full bg-transparent text-center focus:bg-blue-50/70 focus:outline-none" />
                         )}
                       </td>
-                      <td className="border border-slate-300 px-1.5 py-1 text-center">
+                      <td className="border border-slate-200 px-1 py-1 text-center">
                         {previewMode ? r.brand : (
-                          <input type="text" value={r.brand || ''} onChange={(e) => handleBreakdownEdit(r.id, 'brand', e.target.value)} placeholder="Brand" className="w-22 bg-transparent text-center focus:bg-blue-50/70 focus:outline-none" />
+                          <input type="text" value={r.brand || ''} onChange={(e) => handleBreakdownEdit(r.id, 'brand', e.target.value)} placeholder="Brand" className="w-full bg-transparent text-center focus:bg-blue-50/70 focus:outline-none" />
                         )}
                       </td>
-                      <td className="border border-slate-300 px-1.5 py-1 font-mono-num">
-                        {previewMode ? `${curr} ${formatMoney(r.unitCost, 2)}` : (
-                          <input type="number" min="0" step="0.01" value={r.unitCost || 0} onChange={(e) => handleBreakdownEdit(r.id, 'unitCost', e.target.value)} className="w-18 bg-transparent text-right focus:bg-blue-50/70 focus:outline-none" />
+                      <td className="border border-slate-200 px-1 py-1 text-right font-mono-num">
+                        {previewMode ? `${curr}${formatMoney(r.unitCost, 0)}` : (
+                          <input type="number" min="0" step="0.01" value={r.unitCost || 0} onChange={(e) => handleBreakdownEdit(r.id, 'unitCost', e.target.value)} className="w-full bg-transparent text-right focus:bg-blue-50/70 focus:outline-none" />
                         )}
                       </td>
-                      <td className="border border-slate-300 px-1.5 py-1 text-right font-mono-num">
+                      <td className="border border-slate-200 px-1 py-1 text-right font-mono-num">
                         {previewMode ? (fbV > 0 ? formatK(fbV) : '0') : (
-                          <input type="number" min="0" value={fbV} onChange={(e) => handleBreakdownEdit(r.id, 'fbViews', e.target.value)} className="w-18 bg-transparent text-right focus:bg-blue-50/70 focus:outline-none" />
+                          <input type="number" min="0" value={fbV} onChange={(e) => handleBreakdownEdit(r.id, 'fbViews', e.target.value)} className="w-full bg-transparent text-right focus:bg-blue-50/70 focus:outline-none" />
                         )}
                       </td>
-                      <td className="border border-slate-300 px-1.5 py-1 text-right font-mono-num">
+                      <td className="border border-slate-200 px-1 py-1 text-right font-mono-num">
                         {previewMode ? fbE.toLocaleString() : (
-                          <input type="number" min="0" value={fbE} onChange={(e) => handleBreakdownEdit(r.id, 'fbEng', e.target.value)} className="w-16 bg-transparent text-right focus:bg-blue-50/70 focus:outline-none" />
+                          <input type="number" min="0" value={fbE} onChange={(e) => handleBreakdownEdit(r.id, 'fbEng', e.target.value)} className="w-full bg-transparent text-right focus:bg-blue-50/70 focus:outline-none" />
                         )}
                       </td>
-                      <td className="border border-slate-300 px-1.5 py-1 text-center font-mono-num font-semibold">
+                      <td className="border border-slate-200 px-1 py-1 text-center font-mono-num font-semibold text-slate-700">
                         {fbEr.toFixed(1)}%
                       </td>
-                      <td className="border border-slate-300 px-1.5 py-1 text-center">
+                      <td className="border border-slate-200 px-1 py-1 text-center">
                         {previewMode ? (
                           r.fbLink ? (
-                            <a href={r.fbLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-blue-600 underline">
-                              Link <ExternalLink className="h-2.5 w-2.5" />
+                            <a href={r.fbLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 font-semibold text-blue-600 hover:underline">
+                              Link<ExternalLink className="h-2.5 w-2.5" />
                             </a>
-                          ) : ''
+                          ) : <span className="text-slate-300">—</span>
+                        ) : editingLinkCell === fbKey ? (
+                          <input
+                            autoFocus
+                            type="text"
+                            value={r.fbLink || ''}
+                            onChange={(e) => handleBreakdownEdit(r.id, 'fbLink', e.target.value)}
+                            onBlur={() => setEditingLinkCell(null)}
+                            onKeyDown={(e) => e.key === 'Enter' && setEditingLinkCell(null)}
+                            placeholder="https://..."
+                            className="w-24 rounded bg-blue-50 px-1 py-0.5 text-[10px] text-blue-700 focus:outline-none"
+                          />
+                        ) : r.fbLink ? (
+                          <div className="inline-flex items-center gap-1">
+                            <a href={r.fbLink} target="_blank" rel="noreferrer" className="font-semibold text-blue-600 hover:underline" title={r.fbLink}>
+                              Link
+                            </a>
+                            <button type="button" onClick={() => setEditingLinkCell(fbKey)} className="text-[9px] text-slate-400 hover:text-blue-600" title="Edit URL">✎</button>
+                          </div>
                         ) : (
-                          <input type="text" value={r.fbLink || ''} onChange={(e) => handleBreakdownEdit(r.id, 'fbLink', e.target.value)} placeholder="URL" className="w-16 bg-transparent text-center text-blue-600 focus:bg-blue-50/70 focus:outline-none" />
+                          <button type="button" onClick={() => setEditingLinkCell(fbKey)} className="text-[10px] text-slate-300 hover:text-blue-600">
+                            + URL
+                          </button>
                         )}
                       </td>
-                      <td className="border border-slate-300 px-1.5 py-1 text-right font-mono-num">
+                      <td className="border border-slate-200 px-1 py-1 text-right font-mono-num">
                         {previewMode ? (ttV > 0 ? formatK(ttV) : '0') : (
-                          <input type="number" min="0" value={ttV} onChange={(e) => handleBreakdownEdit(r.id, 'ttViews', e.target.value)} className="w-18 bg-transparent text-right focus:bg-blue-50/70 focus:outline-none" />
+                          <input type="number" min="0" value={ttV} onChange={(e) => handleBreakdownEdit(r.id, 'ttViews', e.target.value)} className="w-full bg-transparent text-right focus:bg-blue-50/70 focus:outline-none" />
                         )}
                       </td>
-                      <td className="border border-slate-300 px-1.5 py-1 text-right font-mono-num">
+                      <td className="border border-slate-200 px-1 py-1 text-right font-mono-num">
                         {previewMode ? ttE.toLocaleString() : (
-                          <input type="number" min="0" value={ttE} onChange={(e) => handleBreakdownEdit(r.id, 'ttEng', e.target.value)} className="w-16 bg-transparent text-right focus:bg-blue-50/70 focus:outline-none" />
+                          <input type="number" min="0" value={ttE} onChange={(e) => handleBreakdownEdit(r.id, 'ttEng', e.target.value)} className="w-full bg-transparent text-right focus:bg-blue-50/70 focus:outline-none" />
                         )}
                       </td>
-                      <td className="border border-slate-300 px-1.5 py-1 text-center font-mono-num font-semibold">
-                        {ttEr.toFixed(2)}%
+                      <td className="border border-slate-200 px-1 py-1 text-center font-mono-num font-semibold text-slate-700">
+                        {ttEr.toFixed(1)}%
                       </td>
-                      <td className="border border-slate-300 px-1.5 py-1 text-center">
+                      <td className="border border-slate-200 px-1 py-1 text-center">
                         {previewMode ? (
                           r.ttLink ? (
-                            <a href={r.ttLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-blue-600 underline">
-                              Link <ExternalLink className="h-2.5 w-2.5" />
+                            <a href={r.ttLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 font-semibold text-blue-600 hover:underline">
+                              Link<ExternalLink className="h-2.5 w-2.5" />
                             </a>
-                          ) : ''
+                          ) : <span className="text-slate-300">—</span>
+                        ) : editingLinkCell === ttKey ? (
+                          <input
+                            autoFocus
+                            type="text"
+                            value={r.ttLink || ''}
+                            onChange={(e) => handleBreakdownEdit(r.id, 'ttLink', e.target.value)}
+                            onBlur={() => setEditingLinkCell(null)}
+                            onKeyDown={(e) => e.key === 'Enter' && setEditingLinkCell(null)}
+                            placeholder="https://..."
+                            className="w-24 rounded bg-blue-50 px-1 py-0.5 text-[10px] text-blue-700 focus:outline-none"
+                          />
+                        ) : r.ttLink ? (
+                          <div className="inline-flex items-center gap-1">
+                            <a href={r.ttLink} target="_blank" rel="noreferrer" className="font-semibold text-blue-600 hover:underline" title={r.ttLink}>
+                              Link
+                            </a>
+                            <button type="button" onClick={() => setEditingLinkCell(ttKey)} className="text-[9px] text-slate-400 hover:text-blue-600" title="Edit URL">✎</button>
+                          </div>
                         ) : (
-                          <input type="text" value={r.ttLink || ''} onChange={(e) => handleBreakdownEdit(r.id, 'ttLink', e.target.value)} placeholder="URL" className="w-16 bg-transparent text-center text-blue-600 focus:bg-blue-50/70 focus:outline-none" />
+                          <button type="button" onClick={() => setEditingLinkCell(ttKey)} className="text-[10px] text-slate-300 hover:text-blue-600">
+                            + URL
+                          </button>
                         )}
                       </td>
-                      <td className="border border-slate-300 bg-rose-50/40 px-1.5 py-1 text-center font-mono-num font-extrabold text-slate-900">
+                      <td className="border border-slate-200 bg-rose-50/50 px-1 py-1 text-center font-mono-num font-extrabold text-slate-900">
                         {total1k.toLocaleString()}
                       </td>
-                      <td className="border border-slate-300 px-1.5 py-1 text-center">
+                      <td className="border border-slate-200 px-1 py-1 text-center">
                         {previewMode ? r.paymentDue : (
-                          <input type="text" value={r.paymentDue || ''} onChange={(e) => handleBreakdownEdit(r.id, 'paymentDue', e.target.value)} placeholder="Month" className="w-20 bg-transparent text-center focus:bg-blue-50/70 focus:outline-none" />
+                          <input type="text" value={r.paymentDue || ''} onChange={(e) => handleBreakdownEdit(r.id, 'paymentDue', e.target.value)} placeholder="Month" className="w-full bg-transparent text-center focus:bg-blue-50/70 focus:outline-none" />
                         )}
                       </td>
-                      <td className="border border-slate-300 px-1.5 py-1 text-center">
+                      <td className="border border-slate-200 px-1 py-1 text-center">
                         {previewMode ? r.monthlyQty : (
-                          <input type="text" value={r.monthlyQty || ''} onChange={(e) => handleBreakdownEdit(r.id, 'monthlyQty', e.target.value)} className="w-14 bg-transparent text-center focus:bg-blue-50/70 focus:outline-none" />
+                          <input type="text" value={r.monthlyQty || ''} onChange={(e) => handleBreakdownEdit(r.id, 'monthlyQty', e.target.value)} className="w-full bg-transparent text-center focus:bg-blue-50/70 focus:outline-none" />
                         )}
                       </td>
-                      <td className="border border-slate-300 px-1.5 py-1">
-                        {previewMode ? r.remark : (
-                          <input type="text" value={r.remark || ''} onChange={(e) => handleBreakdownEdit(r.id, 'remark', e.target.value)} placeholder="Remark" className="w-22 bg-transparent focus:bg-blue-50/70 focus:outline-none" />
+                      <td className="border border-slate-200 px-1 py-1">
+                        {previewMode ? <span className="line-clamp-1">{r.remark}</span> : (
+                          <input type="text" value={r.remark || ''} onChange={(e) => handleBreakdownEdit(r.id, 'remark', e.target.value)} placeholder="Remark" className="w-full truncate bg-transparent focus:bg-blue-50/70 focus:outline-none" />
                         )}
                       </td>
-                      <td className="border border-slate-300 px-1.5 py-1 font-mono-num">
-                        {previewMode ? `${curr} ${formatMoney(r.travelFee, 2)}` : (
-                          <input type="number" min="0" step="0.01" value={r.travelFee || 0} onChange={(e) => handleBreakdownEdit(r.id, 'travelFee', e.target.value)} className="w-18 bg-transparent text-right focus:bg-blue-50/70 focus:outline-none" />
+                      <td className="border border-slate-200 px-1 py-1 text-right font-mono-num">
+                        {previewMode ? `${curr}${formatMoney(r.travelFee, 0)}` : (
+                          <input type="number" min="0" step="0.01" value={r.travelFee || 0} onChange={(e) => handleBreakdownEdit(r.id, 'travelFee', e.target.value)} className="w-full bg-transparent text-right focus:bg-blue-50/70 focus:outline-none" />
                         )}
                       </td>
                       {!previewMode && (
-                        <td className="no-print border border-slate-300 px-1 py-1 text-center">
+                        <td className="no-print border border-slate-200 px-0.5 py-1 text-center">
                           <button
                             type="button"
                             onClick={() => handleDeleteBreakdownRow(r.id)}
-                            className="rounded p-1 text-rose-400 hover:bg-rose-50 hover:text-rose-600"
+                            className="rounded p-0.5 text-rose-400 hover:bg-rose-50 hover:text-rose-600"
                             title="Delete row"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Trash2 className="h-3 w-3" />
                           </button>
                         </td>
                       )}
@@ -846,11 +898,11 @@ export default function KolPaymentReportView({
                     key={img.id}
                     className={`group relative ${aspectClass} overflow-hidden rounded-lg border border-slate-200 bg-slate-100 shadow-xs`}
                   >
-                    <img
-                      src={img.src}
-                      alt={img.caption || 'Campaign media'}
-                      className="h-full w-full object-cover"
-                    />
+                      <img
+                        src={img.src}
+                        alt={img.caption || 'Campaign media'}
+                        className="h-full w-full bg-slate-50 object-contain p-0.5"
+                      />
                     {!previewMode && (
                       <div className="no-print absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-slate-950/65 opacity-0 transition group-hover:opacity-100">
                         <div className="flex items-center gap-1">
