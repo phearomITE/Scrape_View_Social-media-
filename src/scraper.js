@@ -1579,7 +1579,7 @@ export async function scrapeViaScrapeCreators(classified, { apiKey } = {}) {
           Accept: 'application/json'
         }
       },
-      15000
+      30000
     );
 
     if (!res.ok) {
@@ -1604,12 +1604,10 @@ export async function scrapeViaScrapeCreators(classified, { apiKey } = {}) {
 
     if (classified.platform === 'facebook') {
       const postObj = data.post || data.data || data;
+      const reactionObj = postObj.reaction_counts || postObj.reaction_breakdown;
       const reactionSum =
-        postObj.reaction_breakdown && typeof postObj.reaction_breakdown === 'object'
-          ? Object.values(postObj.reaction_breakdown).reduce(
-              (acc, v) => acc + parseCompactNumber(v),
-              0
-            )
+        reactionObj && typeof reactionObj === 'object'
+          ? Object.values(reactionObj).reduce((acc, v) => acc + parseCompactNumber(v), 0)
           : 0;
       const views = parseCompactNumber(
         postObj.view_count ??
