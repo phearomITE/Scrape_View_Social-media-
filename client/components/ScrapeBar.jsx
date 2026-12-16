@@ -26,10 +26,10 @@ const PLACEHOLDERS = {
 };
 
 const HINTS = {
-  all: 'Smart Fast Mode: TikTok scrapes in 1–2s (0 credits) · YouTube & Facebook via Bright Data',
-  tiktok: 'Fast TikTok Mode: 1–2s direct extraction (auto-fallback to Bright Data if restricted)',
-  youtube: 'YouTube Mode: extracts Views, Reactions, Comments & Channel Name for Videos and Shorts',
-  facebook: 'Facebook Mode: extracts full Reactions (Like+Love+Care+Haha+Wow+Sad+Angry), Views, Comments & Shares'
+  all: 'Smart Fast Mode: TikTok scrapes in 1–2s (0 credits) · YouTube & Facebook in 1–3s via ScrapeCreators',
+  tiktok: 'Fast TikTok Mode: 1–2s direct extraction (auto-fallback to ScrapeCreators / Bright Data if restricted)',
+  youtube: 'YouTube Mode: 1–2s extraction of Views, Reactions, Comments & Channel Name for Videos and Shorts',
+  facebook: 'Facebook Mode: 1–3s extraction of Reactions, Views, Comments & Shares via ScrapeCreators'
 };
 
 export default function ScrapeBar({

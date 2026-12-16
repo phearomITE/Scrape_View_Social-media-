@@ -1548,6 +1548,270 @@ export async function pollBrightDataSnapshot(
   }
 }
 
+export async function scrapeViaScrapeCreators(classified, { apiKey } = {}) {
+  const key = String(apiKey || '').trim();
+  if (!key) {
+    return {
+      error: true,
+      url: classified.url,
+      message: 'ScrapeCreators API key is not configured.'
+    };
+  }
+
+  const endpointMap = {
+    facebook: 'https://api.scrapecreators.com/v1/facebook/post',
+    tiktok: 'https://api.scrapecreators.com/v1/tiktok/video',
+    youtube: 'https://api.scrapecreators.com/v1/youtube/video'
+  };
+  const baseEndpoint = endpointMap[classified.platform];
+  if (!baseEndpoint) {
+    return { error: true, url: classified.url, message: 'Unsupported platform for ScrapeCreators.' };
+  }
+
+  try {
+    const reqUrl = `${baseEndpoint}?url=${encodeURIComponent(classified.url)}`;
+    const res = await safeFetch(
+      reqUrl,
+      {
+        method: 'GET',
+        headers: {
+          'x-api-key': key,
+          Accept: 'application/json'
+        }
+      },
+      15000
+    );
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      return {
+        error: true,
+        url: classified.url,
+        message: `ScrapeCreators error (${res.status}): ${errText.slice(0, 180) || res.statusText}`
+      };
+    }
+
+    const data = await res.json();
+    if (!data || data.success === false || data.error) {
+      return {
+        error: true,
+        url: classified.url,
+        message: data?.message || data?.error || 'ScrapeCreators returned no data.'
+      };
+    }
+
+    let result = null;
+
+    if (classified.platform === 'facebook') {
+      const postObj = data.post || data.data || data;
+      const reactionSum =
+        postObj.reaction_breakdown && typeof postObj.reaction_breakdown === 'object'
+          ? Object.values(postObj.reaction_breakdown).reduce(
+              (acc, v) => acc + parseCompactNumber(v),
+              0
+            )
+          : 0;
+      const views = parseCompactNumber(
+        postObj.view_count ??
+          postObj.video_view_count ??
+          postObj.play_count ??
+          postObj.views ??
+          data.view_count ??
+          0
+      );
+      const likes =
+        parseCompactNumber(
+          postObj.like_count ??
+            postObj.reaction_count ??
+            postObj.reactions_count ??
+            postObj.likes ??
+            data.like_count ??
+            0
+        ) || reactionSum;
+      const comments = parseCompactNumber(
+        postObj.comment_count ??
+          postObj.comments_count ??
+          postObj.comments ??
+          data.comment_count ??
+          0
+      );
+      const shares = parseCompactNumber(
+        postObj.share_count ??
+          postObj.shares_count ??
+          postObj.shares ??
+          data.share_count ??
+          0
+      );
+      const saves = parseCompactNumber(postObj.save_count ?? postObj.saves ?? 0);
+      const creator =
+        postObj.author?.name ||
+        postObj.user?.name ||
+        postObj.page?.name ||
+        postObj.owner?.name ||
+        postObj.author_name ||
+        postObj.page_name ||
+        data.author?.name ||
+        data.page?.name ||
+        'Facebook Page';
+      const caption = decodeHtmlEntities(
+        postObj.description || postObj.text || postObj.message || postObj.title || data.description || ''
+      ).slice(0, 220);
+      const postedAt = normalizePostedAt(
+        postObj.created_time ??
+          postObj.creation_time ??
+          postObj.publish_time ??
+          postObj.published_at ??
+          postObj.timestamp ??
+          data.created_time ??
+          ''
+      );
+      const lowerUrl = classified.url.toLowerCase();
+      const contentType =
+        lowerUrl.includes('/reel') || lowerUrl.includes('/share/r/')
+          ? 'Reel'
+          : lowerUrl.includes('/video') || lowerUrl.includes('/watch') || lowerUrl.includes('/share/v/') || views > 0
+            ? 'Video'
+            : lowerUrl.includes('/photo')
+              ? 'Photo Post'
+              : 'Post';
+
+      result = {
+        id: makeStableId('facebook', classified.url),
+        platform: 'facebook',
+        contentType,
+        url: classified.url,
+        creator: String(creator).trim() || 'Facebook Page',
+        caption: caption || `Facebook ${contentType}`,
+        thumbnail:
+          postObj.thumbnail ||
+          postObj.image ||
+          postObj.attachments?.[0]?.media?.image?.src ||
+          '',
+        views,
+        likes,
+        comments,
+        shares,
+        saves,
+        engagementRate: calculateEngagementRate({ views, likes, comments, shares }),
+        scrapeSource: 'scrapecreators',
+        postedAt,
+        scrapedAt: new Date().toISOString()
+      };
+
+      result = await enrichCreatorDisplayName(result);
+      await enrichPostDate(result);
+      await enrichFacebookMissingMetrics(result);
+    } else if (classified.platform === 'youtube') {
+      const yt = data.video || data.data || data;
+      const views = parseCompactNumber(
+        yt.viewCountInt ?? yt.view_count ?? yt.views ?? yt.viewCountText ?? 0
+      );
+      const likes = parseCompactNumber(
+        yt.likeCountInt ?? yt.like_count ?? yt.likes ?? yt.likeCountText ?? 0
+      );
+      const comments = parseCompactNumber(
+        yt.commentCountInt ?? yt.comment_count ?? yt.comments ?? yt.commentCountText ?? 0
+      );
+      const creator =
+        yt.channel?.title ||
+        yt.channel?.name ||
+        yt.channelTitle ||
+        yt.channelName ||
+        yt.author?.name ||
+        (typeof yt.author === 'string' ? yt.author : '') ||
+        'YouTube Creator';
+      const caption = decodeHtmlEntities(yt.title || yt.description || '').slice(0, 220);
+      const postedAt = normalizePostedAt(
+        yt.publishDate ?? yt.uploadDate ?? yt.publishedAt ?? yt.published_at ?? ''
+      );
+      const isShort = classified.url.toLowerCase().includes('/shorts/');
+
+      result = {
+        id: makeStableId('youtube', classified.url),
+        platform: 'youtube',
+        contentType: isShort ? 'Short' : 'Video',
+        url: classified.url,
+        creator: String(creator).trim() || 'YouTube Creator',
+        caption: caption || (isShort ? 'YouTube Short' : 'YouTube Video'),
+        thumbnail: yt.thumbnail || yt.thumbnails?.[0]?.url || '',
+        views,
+        likes,
+        comments,
+        shares: 0,
+        saves: 0,
+        engagementRate: calculateEngagementRate({ views, likes, comments, shares: 0 }),
+        scrapeSource: 'scrapecreators',
+        postedAt,
+        scrapedAt: new Date().toISOString()
+      };
+    } else {
+      // TikTok
+      const item = data.aweme_detail || data.video || data.data || data;
+      const stats = item.statistics || item.stats || item;
+      const views = parseCompactNumber(
+        stats.play_count ?? stats.playCount ?? item.play_count ?? item.views ?? 0
+      );
+      const likes = parseCompactNumber(
+        stats.digg_count ?? stats.diggCount ?? item.like_count ?? item.likes ?? 0
+      );
+      const comments = parseCompactNumber(
+        stats.comment_count ?? stats.commentCount ?? item.comment_count ?? item.comments ?? 0
+      );
+      const shares = parseCompactNumber(
+        stats.share_count ?? stats.shareCount ?? item.share_count ?? item.shares ?? 0
+      );
+      const saves = parseCompactNumber(
+        stats.collect_count ?? stats.collectCount ?? item.save_count ?? item.saves ?? 0
+      );
+      const creator =
+        item.author?.nickname ||
+        item.author?.unique_id ||
+        item.author?.uniqueId ||
+        item.author_name ||
+        'TikTok Creator';
+      const caption = decodeHtmlEntities(item.desc || item.description || item.title || '').slice(
+        0,
+        220
+      );
+      const postedAt = normalizePostedAt(
+        item.create_time ?? item.createTime ?? item.created_at ?? ''
+      );
+      const isPhoto = classified.url.toLowerCase().includes('/photo/');
+
+      result = {
+        id: makeStableId('tiktok', classified.url),
+        platform: 'tiktok',
+        contentType: isPhoto ? 'Photo' : 'Video',
+        url: classified.url,
+        creator: String(creator).trim() || 'TikTok Creator',
+        caption: caption || 'TikTok Video',
+        thumbnail:
+          item.video?.cover?.url_list?.[0] ||
+          item.video?.origin_cover?.url_list?.[0] ||
+          item.thumbnail ||
+          '',
+        views,
+        likes,
+        comments,
+        shares,
+        saves,
+        engagementRate: calculateEngagementRate({ views, likes, comments, shares }),
+        scrapeSource: 'scrapecreators',
+        postedAt,
+        scrapedAt: new Date().toISOString()
+      };
+    }
+
+    return result;
+  } catch (err) {
+    return {
+      error: true,
+      url: classified.url,
+      message: `ScrapeCreators request failed: ${err?.message || String(err)}`
+    };
+  }
+}
+
 export async function scrapeUrl(rawUrl, { env = {}, provider = 'live', brightData = {} } = {}) {
   const classified = classifyUrl(rawUrl);
   if (!classified || !classified.valid) {
@@ -1556,6 +1820,18 @@ export async function scrapeUrl(rawUrl, { env = {}, provider = 'live', brightDat
       url: rawUrl,
       message: 'Unsupported URL. Only TikTok, Facebook, and YouTube links are supported.'
     };
+  }
+
+  const scKey = String(env.SCRAPECREATORS_API_KEY || '').trim();
+  if (provider === 'scrapecreators') {
+    if (!scKey) {
+      return {
+        error: true,
+        url: rawUrl,
+        message: 'ScrapeCreators API key is not configured.'
+      };
+    }
+    return scrapeViaScrapeCreators(classified, { apiKey: scKey });
   }
 
   const bdKey = (brightData?.apiKey || env.BRIGHTDATA_API_KEY || '').trim();

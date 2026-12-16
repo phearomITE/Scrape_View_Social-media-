@@ -132,6 +132,7 @@ export default {
           database: dbOk ? 'd1_connected' : 'missing_binding',
           totalPosts,
           brightDataConfigured: Boolean(env.BRIGHTDATA_API_KEY),
+          scrapeCreatorsConfigured: Boolean(env.SCRAPECREATORS_API_KEY),
           emailProvider: env.BREVO_API_KEY ? 'brevo' : env.RESEND_API_KEY ? 'resend' : 'instant',
           timestamp: new Date().toISOString()
         });
@@ -285,73 +286,15 @@ export default {
         const batch = urls.slice(0, 15);
 
         if (provider === 'smart') {
-          const hasBdKey = Boolean((brightData?.apiKey || env.BRIGHTDATA_API_KEY || '').trim());
-          const fastCandidates = [];
-          const bdQueue = [];
-          const errors = [];
-
-          for (const rawUrl of batch) {
-            const info = classifyUrl(rawUrl);
-            if (!info || !info.valid) {
-              errors.push({
-                error: true,
-                url: rawUrl,
-                message: 'Unsupported URL. Only TikTok, Facebook, and YouTube links are supported.'
-              });
-              continue;
-            }
-            // TikTok scrapes in ~1-2s on Live Edge with full stats & 0 credits; YouTube uses 0.3s API if key set
-            if (info.platform === 'tiktok' || (info.platform === 'youtube' && env.YOUTUBE_API_KEY) || !hasBdKey) {
-              fastCandidates.push({ rawUrl, platform: info.platform });
-            } else {
-              bdQueue.push(rawUrl);
-            }
-          }
-
-          const results = [];
-          if (fastCandidates.length > 0) {
-            const settled = await Promise.all(
-              fastCandidates.map(async ({ rawUrl, platform }) => {
-                const t0 = Date.now();
-                const scraped = await scrapeUrl(rawUrl, { env, provider: 'live', brightData });
-                const durationMs = Date.now() - t0;
-                return { rawUrl, platform, scraped, durationMs };
-              })
-            );
-
-            for (const item of settled) {
-              const { rawUrl, scraped, durationMs } = item;
-              const hasMetrics = !scraped.error && (Number(scraped.views || 0) > 0 || Number(scraped.likes || 0) > 0);
-              if (hasMetrics || !hasBdKey) {
-                if (scraped.error) {
-                  errors.push(scraped);
-                } else {
-                  scraped.scrapeDurationMs = durationMs;
-                  const saved = await upsertPost(env.DB, scraped, ownerEmail);
-                  results.push(saved);
-                }
-              } else {
-                // Restricted/0-view TikTok or YouTube fallback -> Bright Data
-                bdQueue.push(rawUrl);
-              }
-            }
-          }
-
-          let jobs = [];
-          if (bdQueue.length > 0 && hasBdKey) {
-            const triggered = await triggerBrightDataBatch(bdQueue, { env, brightData });
-            jobs = triggered.jobs || [];
-            if (triggered.errors?.length) errors.push(...triggered.errors);
-          }
-
+          const runRes = await runSmartScrapeBatch(env, ownerEmail, batch, brightData);
           return jsonResponse({
             mode: 'smart',
-            status: jobs.length > 0 ? 'pending' : 'done',
-            processed: results.length,
-            failed: errors.length,
-            results,
-            jobs,
-            errors
+            status: runRes.jobs.length > 0 ? 'pending' : 'done',
+            processed: runRes.results.length,
+            failed: runRes.errors.length,
+            results: runRes.results,
+            jobs: runRes.jobs,
+            errors: runRes.errors
           });
         }
 
@@ -654,6 +597,7 @@ export default {
 
 async function runSmartScrapeBatch(env, ownerEmail, urls, brightData = {}) {
   const batch = urls.slice(0, 15);
+  const hasScKey = Boolean((env.SCRAPECREATORS_API_KEY || '').trim());
   const hasBdKey = Boolean((brightData?.apiKey || env.BRIGHTDATA_API_KEY || '').trim());
   const fastCandidates = [];
   const bdQueue = [];
@@ -669,8 +613,16 @@ async function runSmartScrapeBatch(env, ownerEmail, urls, brightData = {}) {
       });
       continue;
     }
-    if (info.platform === 'tiktok' || (info.platform === 'youtube' && env.YOUTUBE_API_KEY) || !hasBdKey) {
-      fastCandidates.push({ rawUrl, platform: info.platform });
+    if (info.platform === 'tiktok') {
+      // TikTok: Live Edge first (0 credits, 1-2s), auto-fallback to ScrapeCreators -> Bright Data
+      fastCandidates.push({ rawUrl, platform: info.platform, primary: 'live' });
+    } else if (info.platform === 'youtube' && env.YOUTUBE_API_KEY) {
+      fastCandidates.push({ rawUrl, platform: info.platform, primary: 'live' });
+    } else if (hasScKey) {
+      // Facebook & YouTube: ScrapeCreators (1-3s instant!), auto-fallback to Bright Data if needed
+      fastCandidates.push({ rawUrl, platform: info.platform, primary: 'scrapecreators' });
+    } else if (!hasBdKey) {
+      fastCandidates.push({ rawUrl, platform: info.platform, primary: 'live' });
     } else {
       bdQueue.push(rawUrl);
     }
@@ -679,16 +631,31 @@ async function runSmartScrapeBatch(env, ownerEmail, urls, brightData = {}) {
   const results = [];
   if (fastCandidates.length > 0) {
     const settled = await Promise.all(
-      fastCandidates.map(async ({ rawUrl, platform }) => {
+      fastCandidates.map(async ({ rawUrl, platform, primary }) => {
         const t0 = Date.now();
-        const scraped = await scrapeUrl(rawUrl, { env, provider: 'live', brightData });
+        let scraped = await scrapeUrl(rawUrl, { env, provider: primary, brightData });
+        const hasMetrics =
+          !scraped.error &&
+          (Number(scraped.views || 0) > 0 ||
+            Number(scraped.likes || 0) > 0 ||
+            Number(scraped.comments || 0) > 0);
+        // If TikTok Live Edge returned 0/error and ScrapeCreators is available, try ScrapeCreators in 1-2s!
+        if (!hasMetrics && primary === 'live' && hasScKey) {
+          const scAttempt = await scrapeUrl(rawUrl, { env, provider: 'scrapecreators', brightData });
+          if (!scAttempt.error) {
+            scraped = scAttempt;
+          }
+        }
         return { rawUrl, platform, scraped, durationMs: Date.now() - t0 };
       })
     );
     for (const item of settled) {
       const { rawUrl, scraped, durationMs } = item;
       const hasMetrics =
-        !scraped.error && (Number(scraped.views || 0) > 0 || Number(scraped.likes || 0) > 0);
+        !scraped.error &&
+        (Number(scraped.views || 0) > 0 ||
+          Number(scraped.likes || 0) > 0 ||
+          Number(scraped.comments || 0) > 0);
       if (hasMetrics || !hasBdKey) {
         if (scraped.error) {
           errors.push(scraped);
@@ -719,7 +686,31 @@ async function refreshOnePost(
   { provider = 'live', brightData = {}, ownerEmail = '' } = {}
 ) {
   const t0 = Date.now();
-  const scraped = await scrapeUrl(post.url, { env, provider, brightData });
+  const hasScKey = Boolean((env.SCRAPECREATORS_API_KEY || '').trim());
+  const useScFirst =
+    hasScKey &&
+    provider !== 'brightdata' &&
+    (post.platform === 'facebook' || post.platform === 'youtube');
+
+  let scraped = await scrapeUrl(post.url, {
+    env,
+    provider: useScFirst ? 'scrapecreators' : provider,
+    brightData
+  });
+
+  if (scraped.error && useScFirst) {
+    scraped = await scrapeUrl(post.url, { env, provider: 'live', brightData });
+  } else if (
+    !scraped.error &&
+    post.platform === 'tiktok' &&
+    hasScKey &&
+    Number(scraped.views || 0) === 0 &&
+    Number(scraped.likes || 0) === 0
+  ) {
+    const scFallback = await scrapeUrl(post.url, { env, provider: 'scrapecreators', brightData });
+    if (!scFallback.error) scraped = scFallback;
+  }
+
   if (scraped.error) {
     return post;
   }
