@@ -548,6 +548,8 @@ export default function App() {
                 ownerEmail={user.email}
                 view={contentPulseView}
                 onViewChange={setContentPulseView}
+                brightData={brightDataConfig}
+                onPostTracked={loadPosts}
               />
             )}
             {activeTab === 'overview' && (

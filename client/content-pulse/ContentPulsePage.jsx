@@ -3,8 +3,9 @@ import { isContentPulseView } from './views.js';
 import { fetchContentPulseVideoMetrics } from '../lib/api.js';
 import dashboardHtml from './content-pulse.html?raw';
 
-export default function ContentPulsePage({ view, onViewChange, ownerEmail }) {
+export default function ContentPulsePage({ view, onViewChange, ownerEmail, brightData, onPostTracked }) {
   const frameRef = useRef(null);
+  const videoLookupRef = useRef(null);
   const storageKey = `content-pulse:${ownerEmail}`;
   const [storageError, setStorageError] = useState(false);
   const [documentHtml] = useState(() => {
@@ -26,10 +27,27 @@ export default function ContentPulsePage({ view, onViewChange, ownerEmail }) {
       if (event.data?.type === 'content-pulse:video-metrics' &&
           typeof event.data.url === 'string' && event.ports.length === 1) {
         const [port] = event.ports;
-        fetchContentPulseVideoMetrics(event.data.url)
-          .then(metrics => port.postMessage({ metrics }))
+        if (videoLookupRef.current) {
+          port.postMessage({ error: 'A video lookup is already running. Try again when it finishes.' });
+          port.close();
+          return;
+        }
+        const controller = new AbortController();
+        videoLookupRef.current = controller;
+        fetchContentPulseVideoMetrics(event.data.url, {
+          brightData,
+          signal: controller.signal,
+          onPending: () => port.postMessage({ pending: true })
+        })
+          .then(metrics => {
+            port.postMessage({ metrics });
+            if (metrics.id) onPostTracked();
+          })
           .catch(error => port.postMessage({ error: error.message }))
-          .finally(() => port.close());
+          .finally(() => {
+            videoLookupRef.current = null;
+            port.close();
+          });
         return;
       }
 
@@ -49,7 +67,9 @@ export default function ContentPulsePage({ view, onViewChange, ownerEmail }) {
 
     window.addEventListener('message', receiveMessage);
     return () => window.removeEventListener('message', receiveMessage);
-  }, [onViewChange, storageKey]);
+  }, [brightData, onPostTracked, onViewChange, storageKey]);
+
+  useEffect(() => () => videoLookupRef.current?.abort(), []);
 
   function showSelectedView() {
     frameRef.current?.contentWindow?.postMessage({ type: 'content-pulse:select-view', view }, '*');

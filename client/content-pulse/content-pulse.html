@@ -930,7 +930,7 @@
             </div>
             <div class="flex flex-wrap gap-2 sm:self-end">
               <button type="button" id="btn-fetch-video" onclick="fillVideoMetrics()" class="rounded-xl border border-blue-200 bg-white px-3 py-2 text-xs font-bold text-blue-800 disabled:opacity-50">
-                Fetch with ScrapeCreators
+                Scrape Video Metrics
               </button>
               <button type="submit" id="btn-submit-video" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-[#1e40af] hover:bg-[#172554] text-white text-xs font-bold shadow-xs transition cursor-pointer">
                 + បញ្ចូលវីដេអូ
@@ -2733,15 +2733,19 @@
 
       const version = videoFormVersion;
       setVideoLookupPending(true);
-      status.textContent = 'Fetching metrics from ScrapeCreators…';
+      status.textContent = 'Scraping video metrics…';
       try {
         const metrics = await new Promise((resolve, reject) => {
           const channel = new MessageChannel();
           const timer = setTimeout(() => {
             channel.port1.close();
             reject(new Error('The lookup timed out. Try again or enter the metrics manually.'));
-          }, 40_000);
+          }, 240_000);
           channel.port1.onmessage = ({ data }) => {
+            if (data.pending) {
+              if (version === videoFormVersion) status.textContent = 'Collecting metrics in the background…';
+              return;
+            }
             clearTimeout(timer);
             channel.port1.close();
             if (data.error) reject(new Error(data.error));
@@ -2753,7 +2757,7 @@
 
         const platforms = { facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', instagram: 'Instagram' };
         if (!Object.hasOwn(platforms, metrics?.platform) || !Number.isSafeInteger(metrics.views) || metrics.views < 0) {
-          throw new Error('ScrapeCreators did not return a usable view count.');
+          throw new Error('The scraper did not return a usable view count.');
         }
 
         const name = document.getElementById('video-name');
@@ -2763,7 +2767,7 @@
         document.getElementById('video-platform').value = platforms[metrics.platform];
         fetchedVideoMetrics = { url, ...metrics };
         status.textContent = name.value.trim()
-          ? 'Metrics loaded from ScrapeCreators.'
+          ? 'Video metrics loaded.'
           : 'Views loaded. Enter the creator or page name to save.';
         return true;
       } catch (error) {
@@ -2807,8 +2811,9 @@
         url
       };
       if (fetchedVideoMetrics?.url === url && fetchedVideoMetrics.views === videoData.views) {
-        videoData.scrapeSource = 'scrapecreators';
+        videoData.scrapeSource = fetchedVideoMetrics.scrapeSource || 'scrapecreators';
         videoData.scrapedAt = fetchedVideoMetrics.scrapedAt;
+        if (fetchedVideoMetrics.id) videoData.trackedPostId = fetchedVideoMetrics.id;
       }
 
       const editIdx = Number(document.getElementById('video-edit-index').value);
@@ -2832,8 +2837,14 @@
       if (!v) return;
 
       resetVideoForm();
-      if (v.scrapeSource === 'scrapecreators') {
-        fetchedVideoMetrics = { url: publicVideoUrl(v.url), views: v.views, scrapedAt: v.scrapedAt };
+      if (v.scrapedAt) {
+        fetchedVideoMetrics = {
+          id: v.trackedPostId,
+          url: publicVideoUrl(v.url),
+          views: v.views,
+          scrapeSource: v.scrapeSource,
+          scrapedAt: v.scrapedAt
+        };
       }
       document.getElementById('video-edit-index').value = index;
       document.getElementById('video-name').value = v.name;

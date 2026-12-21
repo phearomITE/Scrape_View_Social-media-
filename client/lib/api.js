@@ -24,7 +24,9 @@ async function requestJson(url, options = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.message || data.error || `Request failed (${res.status})`);
+    const error = new Error(data.message || data.error || `Request failed (${res.status})`);
+    error.status = res.status;
+    throw error;
   }
   return data;
 }
@@ -61,11 +63,42 @@ export async function fetchHealth() {
   return requestJson('/api/health');
 }
 
-export function fetchContentPulseVideoMetrics(url) {
-  return requestJson('/api/content-pulse/video-metrics', {
-    method: 'POST',
-    body: JSON.stringify({ url })
-  });
+export async function fetchContentPulseVideoMetrics(url, { brightData = {}, signal, onPending } = {}) {
+  const host = new URL(url).hostname;
+  if (host === 'instagram.com' || host.endsWith('.instagram.com')) {
+    try {
+      return await requestJson('/api/content-pulse/video-metrics', {
+        method: 'POST',
+        signal,
+        body: JSON.stringify({ url })
+      });
+    } catch (error) {
+      if (error.status === 404) {
+        throw new Error('Instagram lookup is unavailable on this Worker. Enter the metrics manually.');
+      }
+      throw error;
+    }
+  }
+
+  const startedAt = Date.now();
+  let result = await scrapeUrls({ urls: [url], mode: 'smart', brightData, signal });
+  const job = result.jobs?.[0];
+  if (!result.results?.length && job?.snapshotId) {
+    onPending?.();
+    for (let attempt = 0; attempt < 45; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 4_000));
+      signal?.throwIfAborted();
+      result = await pollBrightDataJob({ ...job, startedAt, brightData, signal });
+      if (result.status !== 'running') break;
+    }
+  }
+  const post = result.results?.[0];
+  if (post) return post;
+  if (result.status === 'running') {
+    throw new Error('The scrape is taking longer than expected. You can try again or enter the metrics manually.');
+  }
+  throw new Error(result.errors?.[0]?.message || result.message ||
+    'Smart Fast could not read this link. Check that the video is public, or enter the metrics manually.');
 }
 
 export async function fetchPosts({ platform = 'all', q = '', sort = 'newest' } = {}) {
@@ -81,7 +114,8 @@ export async function scrapeUrls({
   urls,
   mode = 'all',
   customApiUrl = '',
-  brightData = {}
+  brightData = {},
+  signal
 }) {
   if (mode === 'custom' && customApiUrl.trim()) {
     return requestJson(customApiUrl.trim(), {
@@ -93,6 +127,7 @@ export async function scrapeUrls({
     mode === 'live' ? 'live' : mode === 'brightdata' ? 'brightdata' : 'smart';
   return requestJson('/api/scrape', {
     method: 'POST',
+    signal,
     body: JSON.stringify({
       urls,
       provider,
@@ -106,10 +141,12 @@ export async function pollBrightDataJob({
   platform,
   urls = [],
   startedAt = 0,
-  brightData = {}
+  brightData = {},
+  signal
 }) {
   return requestJson('/api/brightdata/poll', {
     method: 'POST',
+    signal,
     body: JSON.stringify({ snapshotId, platform, urls, startedAt, brightData })
   });
 }
