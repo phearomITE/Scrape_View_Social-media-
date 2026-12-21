@@ -197,14 +197,14 @@ function SidebarContent({
             <ChartNoAxesCombined className="h-3.5 w-3.5 shrink-0" />
             {!collapsed && <span>ContentPulse</span>}
           </button>
-          {contentPulseActive && !collapsed && (
+          {!collapsed && (
             <div className="ml-4 space-y-0.5 border-l border-slate-200 pl-2 dark:border-white/10">
               {CONTENT_PULSE_VIEWS.map(({ id, label }) => (
                 <button
                   key={id}
                   type="button"
                   onClick={() => openContentPulse(id)}
-                  aria-current={contentPulseView === id ? 'page' : undefined}
+                  aria-current={contentPulseActive && contentPulseView === id ? 'page' : undefined}
                   className="block w-full rounded-md px-2 py-1.5 text-left text-[11px] font-semibold text-slate-600 hover:bg-blue-600/10 aria-[current=page]:bg-blue-600/10 aria-[current=page]:text-blue-800 dark:text-slate-300 dark:aria-[current=page]:text-blue-300"
                 >
                   {label}
