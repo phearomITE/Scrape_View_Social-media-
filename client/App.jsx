@@ -66,7 +66,7 @@ export default function App() {
     }
   });
 
-  const [activeTab, setActiveTab] = useState('scraper');
+  const [activeTab, setActiveTab] = useState('contentPulse');
   const [contentPulseView, setContentPulseView] = useState('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
@@ -471,7 +471,8 @@ export default function App() {
         onAuthenticated={(signedInUser, meta = {}) => {
           setPosts([]);
           setLoading(true);
-          setActiveTab('scraper');
+          setContentPulseView('overview');
+          setActiveTab('contentPulse');
           setUser(signedInUser);
           pushToast(
             meta.signInAlertSent
