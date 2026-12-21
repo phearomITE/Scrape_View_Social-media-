@@ -265,14 +265,17 @@
               <div id="weekly-picker-popover" class="hidden absolute right-0 mt-2 w-96 max-w-[92vw] bg-white rounded-2xl shadow-2xl border border-slate-200/90 p-3 z-50">
                 <div class="px-2.5 py-1.5 flex items-center justify-between border-b border-slate-100 mb-2">
                   <span class="text-xs font-bold text-slate-800">ជ្រើសរើសសប្តាហ៍ (Sun – Sat)</span>
-                  <span class="text-[11px] font-semibold text-[#1e40af]">2026 – 2027</span>
+                  <select id="weekly-picker-year" aria-label="Calendar year" onchange="renderWeeklyPicker(); window.lucide?.createIcons()" class="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-[#1e40af]">
+                    <option value="2026">2026</option>
+                    <option value="2027">2027</option>
+                  </select>
                 </div>
 
                 <!-- All Weeks Option -->
                 <button onclick="selectWeekFromPicker('ALL')" id="picker-opt-ALL" class="w-full flex items-center justify-between px-3 py-2.5 rounded-2xl text-xs font-semibold mb-1.5 transition cursor-pointer hover:bg-slate-50">
                   <div class="flex items-center gap-2">
                     <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-                    <span>សរុបគ្រប់សប្តាហ៍ (All Active Weeks)</span>
+                    <span>សរុបគ្រប់សប្តាហ៍ (All Weeks)</span>
                   </div>
                   <span id="picker-count-ALL" class="text-[11px] text-slate-500 tabular-nums">0 Events</span>
                 </button>
@@ -1130,6 +1133,14 @@
     // Week key format: "YYYY-W" (e.g., "2026-51", "2027-1")
     // Year 2026 Week 1 starts Sunday, December 28, 2025 to Saturday, January 3, 2026 (52 weeks -> ends Sat Dec 26, 2026)
     // Year 2027 Week 1 starts Sunday, December 27, 2026 to Saturday, January 2, 2027 (52 weeks -> ends Sat Dec 25, 2027)
+    const CALENDAR_WEEK_KEYS = [2026, 2027].flatMap(year =>
+      Array.from({ length: 52 }, (_, index) => `${year}-${index + 1}`)
+    );
+
+    function getAvailableWeeks() {
+      return [...new Set([...CALENDAR_WEEK_KEYS, ...appState.activeWeeks])].sort(compareWeekKeys);
+    }
+
     function parseWeekKey(weekKey) {
       if (!weekKey || weekKey === 'ALL') return { year: 2026, weekNum: 51, key: '2026-51' };
       const str = String(weekKey);
@@ -1412,25 +1423,31 @@
 
     function selectWeekFromPicker(weekVal) {
       appState.selectedWeek = weekVal === 'ALL' ? 'ALL' : parseWeekKey(weekVal).key;
+      if (appState.selectedWeek !== 'ALL') {
+        document.getElementById('weekly-picker-year').value = parseWeekKey(weekVal).year;
+      }
       saveState();
       document.getElementById('weekly-picker-popover').classList.add('hidden');
       renderAll();
     }
 
     function stepWeek(direction) {
-      const sortedWeeks = [...appState.activeWeeks].sort(compareWeekKeys);
+      const sortedWeeks = getAvailableWeeks();
       const order = ['ALL', ...sortedWeeks];
       const idx = order.indexOf(appState.selectedWeek);
       const nextIdx = idx + direction;
       if (nextIdx >= 0 && nextIdx < order.length) {
         appState.selectedWeek = order[nextIdx];
+        if (appState.selectedWeek !== 'ALL') {
+          document.getElementById('weekly-picker-year').value = parseWeekKey(appState.selectedWeek).year;
+        }
         saveState();
         renderAll();
       }
     }
 
     function renderWeeklyPicker() {
-      const sortedWeeks = [...appState.activeWeeks].sort(compareWeekKeys);
+      const sortedWeeks = getAvailableWeeks();
 
       const pickerLabel = document.getElementById('weekly-picker-label');
       const pickerSublabel = document.getElementById('weekly-picker-sublabel');
@@ -1438,10 +1455,10 @@
       const sidebarRange = document.getElementById('sidebar-active-daterange');
 
       if (appState.selectedWeek === 'ALL') {
-        if (pickerLabel) pickerLabel.textContent = 'All Active Weeks (សរុបគ្រប់សប្តាហ៍)';
-        if (pickerSublabel) pickerSublabel.textContent = `${sortedWeeks.length} សប្តាហ៍សកម្ម • 2026 – 2027`;
+        if (pickerLabel) pickerLabel.textContent = 'All Weeks (សរុបគ្រប់សប្តាហ៍)';
+        if (pickerSublabel) pickerSublabel.textContent = `${sortedWeeks.length} សប្តាហ៍ • 2026 – 2027`;
         if (sidebarWeek) sidebarWeek.textContent = 'All Weeks';
-        if (sidebarRange) sidebarRange.textContent = `${sortedWeeks.length} Active Weeks`;
+        if (sidebarRange) sidebarRange.textContent = `${sortedWeeks.length} Weeks`;
       } else {
         const meta = getWeekMetadata(appState.selectedWeek);
         if (pickerLabel) pickerLabel.textContent = `${meta.label} • ${meta.year}`;
@@ -1470,10 +1487,13 @@
 
       const listEl = document.getElementById('weekly-picker-list');
       if (!listEl) return;
-      listEl.innerHTML = sortedWeeks.map(wKey => {
+      const year = Number(document.getElementById('weekly-picker-year').value);
+      const eventCounts = new Map();
+      appState.events.forEach(({ weekKey }) => eventCounts.set(weekKey, (eventCounts.get(weekKey) || 0) + 1));
+      listEl.innerHTML = sortedWeeks.filter(wKey => parseWeekKey(wKey).year === year).map(wKey => {
         const meta = getWeekMetadata(wKey);
         const isSelected = appState.selectedWeek === wKey;
-        const evCount = appState.events.filter(e => e.weekKey === wKey).length;
+        const evCount = eventCounts.get(wKey) || 0;
         return `
           <button onclick="selectWeekFromPicker('${wKey}')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-2xl text-left transition cursor-pointer ${
             isSelected
@@ -2017,7 +2037,7 @@
       const tfoot = document.getElementById('matrix-table-footer');
 
       if (appState.selectedWeek === 'ALL') {
-        document.getElementById('matrix-week-pill').textContent = 'គ្រប់សប្តាហ៍ (All Active Weeks)';
+        document.getElementById('matrix-week-pill').textContent = 'គ្រប់សប្តាហ៍ (All Weeks)';
       } else {
         const wMeta = getWeekMetadata(appState.selectedWeek);
         document.getElementById('matrix-week-pill').textContent = `${wMeta.label} (${wMeta.year}) • ${wMeta.shortRange}`;
@@ -2724,7 +2744,7 @@
     function openEventModal(editId = null) {
       const modal = document.getElementById('event-modal');
       const weekSelect = document.getElementById('entry-week');
-      const sortedWeeks = [...appState.activeWeeks].sort(compareWeekKeys);
+      const sortedWeeks = getAvailableWeeks();
 
       weekSelect.innerHTML = sortedWeeks.map(wKey => {
         const meta = getWeekMetadata(wKey);
@@ -2834,7 +2854,7 @@
     function openCompetitorModal() {
       const modal = document.getElementById('competitor-modal');
       const weekSelect = document.getElementById('comp-week');
-      const sortedWeeks = [...appState.activeWeeks].sort(compareWeekKeys);
+      const sortedWeeks = getAvailableWeeks();
 
       weekSelect.innerHTML = sortedWeeks.map(wKey => {
         const meta = getWeekMetadata(wKey);
@@ -2955,6 +2975,7 @@
       }
 
       appState.selectedWeek = meta.key;
+      document.getElementById('weekly-picker-year').value = meta.year;
       saveState();
       closeNewWeekModal();
       renderAll();
@@ -3036,6 +3057,9 @@
     }
 
     function mountDashboard() {
+      if (appState.selectedWeek !== 'ALL') {
+        document.getElementById('weekly-picker-year').value = parseWeekKey(appState.selectedWeek).year;
+      }
       switchView(initialState.view, false);
       window.addEventListener('message', (event) => {
         if (event.source !== window.parent || event.data?.type !== 'content-pulse:select-view') return;
