@@ -58,7 +58,7 @@ export default function ContentPulsePage({ view, onViewChange, ownerEmail }) {
       <iframe
         ref={frameRef}
         title="ContentPulse weekly content and competitor analytics"
-        sandbox="allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox"
+        sandbox="allow-scripts allow-forms allow-downloads allow-popups allow-popups-to-escape-sandbox"
         srcDoc={documentHtml}
         onLoad={showSelectedView}
         className="h-[calc(100dvh-8rem)] min-h-[32rem] w-full rounded-xl border border-slate-200 dark:border-white/10"
