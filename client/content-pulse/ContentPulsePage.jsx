@@ -1,0 +1,68 @@
+import { useEffect, useRef, useState } from 'react';
+import { isContentPulseView } from './views.js';
+import dashboardHtml from './content-pulse.html?raw';
+
+export default function ContentPulsePage({ view, onViewChange, ownerEmail }) {
+  const frameRef = useRef(null);
+  const storageKey = `content-pulse:${ownerEmail}`;
+  const [storageError, setStorageError] = useState(false);
+  const [documentHtml] = useState(() => {
+    let savedState = null;
+    try {
+      savedState = localStorage.getItem(storageKey);
+    } catch {
+      // The analytics page can still run with demo data.
+    }
+
+    const initialState = JSON.stringify({ savedState, view }).replace(/</g, '\\u003c');
+    return dashboardHtml.replace('/* Dashboard state */', () => `const initialState = ${initialState};`);
+  });
+
+  useEffect(() => {
+    function receiveMessage(event) {
+      if (event.source !== frameRef.current?.contentWindow || event.origin !== 'null') return;
+
+      if (event.data?.type === 'content-pulse:view-change' && isContentPulseView(event.data.view)) {
+        onViewChange(event.data.view);
+      }
+
+      if (event.data?.type === 'content-pulse:save' && typeof event.data.state === 'string') {
+        try {
+          localStorage.setItem(storageKey, event.data.state);
+          setStorageError(false);
+        } catch {
+          setStorageError(true);
+        }
+      }
+    }
+
+    window.addEventListener('message', receiveMessage);
+    return () => window.removeEventListener('message', receiveMessage);
+  }, [onViewChange, storageKey]);
+
+  function showSelectedView() {
+    frameRef.current?.contentWindow?.postMessage({ type: 'content-pulse:select-view', view }, '*');
+  }
+
+  useEffect(() => {
+    frameRef.current?.contentWindow?.postMessage({ type: 'content-pulse:select-view', view }, '*');
+  }, [view]);
+
+  return (
+    <div>
+      {storageError && (
+        <p role="alert" className="mb-2 text-sm text-rose-600">
+          ContentPulse could not save your changes to this browser.
+        </p>
+      )}
+      <iframe
+        ref={frameRef}
+        title="ContentPulse weekly content and competitor analytics"
+        sandbox="allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox"
+        srcDoc={documentHtml}
+        onLoad={showSelectedView}
+        className="h-[calc(100dvh-8rem)] min-h-[32rem] w-full rounded-xl border border-slate-200 dark:border-white/10"
+      />
+    </div>
+  );
+}

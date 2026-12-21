@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Sidebar from './components/Sidebar.jsx';
+import ContentPulsePage from './content-pulse/ContentPulsePage.jsx';
 import Header from './components/Header.jsx';
 import AuthGate from './components/AuthGate.jsx';
 import KpiCards from './components/KpiCards.jsx';
@@ -66,6 +67,7 @@ export default function App() {
   });
 
   const [activeTab, setActiveTab] = useState('scraper');
+  const [contentPulseView, setContentPulseView] = useState('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
 
@@ -512,6 +514,11 @@ export default function App() {
       <Sidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
+        contentPulseView={contentPulseView}
+        onSelectContentPulse={(view) => {
+          setContentPulseView(view);
+          setActiveTab('contentPulse');
+        }}
         posts={posts}
         user={user}
         onLogout={handleLogout}
@@ -535,6 +542,14 @@ export default function App() {
 
         <main className="w-full flex-1 px-4 py-5 sm:px-6">
           <AnimatePresence mode="wait">
+            {activeTab === 'contentPulse' && (
+              <ContentPulsePage
+                key={user.email}
+                ownerEmail={user.email}
+                view={contentPulseView}
+                onViewChange={setContentPulseView}
+              />
+            )}
             {activeTab === 'overview' && (
               <motion.div
                 key="overview"

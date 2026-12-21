@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Radar,
   CalendarDays,
+  ChartNoAxesCombined,
   Presentation,
   FileText,
   X,
@@ -11,6 +12,7 @@ import {
   PanelLeftOpen
 } from 'lucide-react';
 import brandLogo from '../assets/chipmong-foodbev-logo.jpg';
+import { CONTENT_PULSE_VIEWS } from '../content-pulse/views.js';
 
 const NAV_GROUPS = [
   {
@@ -27,6 +29,8 @@ const NAV_GROUPS = [
 function SidebarContent({
   activeTab,
   onSelectTab,
+  contentPulseView,
+  onSelectContentPulse,
   posts,
   user,
   onLogout,
@@ -39,6 +43,13 @@ function SidebarContent({
   const ytCount = posts.filter((p) => p.platform === 'youtube').length;
   const fbCount = posts.filter((p) => p.platform === 'facebook').length;
   const denom = Math.max(1, totalPosts);
+  const contentPulseActive = activeTab === 'contentPulse';
+
+  function openContentPulse(view) {
+    onSelectContentPulse(view);
+    if (collapsed) onToggleCollapse?.();
+    onCloseMobile?.();
+  }
   const initials = (user?.displayName || user?.email || 'SA')
     .split(/\s+/)
     .map((w) => w[0])
@@ -176,6 +187,32 @@ function SidebarContent({
             </div>
           </div>
         )}
+        <nav aria-label="ContentPulse" className="mt-3 space-y-1">
+          <button
+            type="button"
+            onClick={() => openContentPulse('overview')}
+            title="ContentPulse · Overview & Analytics"
+            className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-slate-600 hover:bg-emerald-600/10 dark:text-slate-300 ${collapsed ? 'justify-center' : ''} ${contentPulseActive ? 'bg-emerald-600/10 text-emerald-800 dark:text-emerald-300' : ''}`}
+          >
+            <ChartNoAxesCombined className="h-3.5 w-3.5 shrink-0" />
+            {!collapsed && <span>ContentPulse</span>}
+          </button>
+          {contentPulseActive && !collapsed && (
+            <div className="ml-4 space-y-0.5 border-l border-slate-200 pl-2 dark:border-white/10">
+              {CONTENT_PULSE_VIEWS.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => openContentPulse(id)}
+                  aria-current={contentPulseView === id ? 'page' : undefined}
+                  className="block w-full rounded-md px-2 py-1.5 text-left text-[11px] font-semibold text-slate-600 hover:bg-emerald-600/10 aria-[current=page]:bg-emerald-600/10 aria-[current=page]:text-emerald-800 dark:text-slate-300 dark:aria-[current=page]:text-emerald-300"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+        </nav>
       </div>
 
       {/* Compact Bottom User Session */}
@@ -214,6 +251,8 @@ function SidebarContent({
 export default function Sidebar({
   activeTab,
   onSelectTab,
+  contentPulseView,
+  onSelectContentPulse,
   posts,
   user,
   onLogout,
@@ -233,6 +272,8 @@ export default function Sidebar({
           <SidebarContent
             activeTab={activeTab}
             onSelectTab={onSelectTab}
+            contentPulseView={contentPulseView}
+            onSelectContentPulse={onSelectContentPulse}
             posts={posts}
             user={user}
             onLogout={onLogout}
@@ -257,11 +298,13 @@ export default function Sidebar({
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-              className="fixed inset-y-0 left-0 z-50 w-56 border-r border-slate-200 bg-[#f8faf8] shadow-2xl dark:border-white/10 dark:bg-[#0a100d] lg:hidden"
+              className="fixed inset-y-0 left-0 z-50 w-56 overflow-y-auto border-r border-slate-200 bg-[#f8faf8] shadow-2xl dark:border-white/10 dark:bg-[#0a100d] lg:hidden"
             >
               <SidebarContent
                 activeTab={activeTab}
                 onSelectTab={onSelectTab}
+                contentPulseView={contentPulseView}
+                onSelectContentPulse={onSelectContentPulse}
                 posts={posts}
                 user={user}
                 onLogout={onLogout}

@@ -44,6 +44,10 @@ const TAB_TITLES = {
   reports: {
     title: 'Executive Reports & Briefs',
     subtitle: 'Board-ready PDF reports, share-of-voice tables, and strategic recommendations'
+  },
+  contentPulse: {
+    title: 'ContentPulse',
+    subtitle: 'Weekly content and competitor analytics'
   }
 };
 
@@ -85,7 +89,7 @@ export default function Header({
               <h1 className="truncate font-display text-base font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-xl">
                 {meta.title}
               </h1>
-              {autoRefreshSec > 0 && (
+              {activeTab !== 'contentPulse' && autoRefreshSec > 0 && (
                 <span className="hidden items-center gap-1 rounded-full border accent-soft px-2 py-0.5 font-mono-num text-[10px] font-semibold sm:inline-flex">
                   <Clock className="h-2.5 w-2.5" />
                   Auto {autoRefreshSec >= 60 ? `${autoRefreshSec / 60}m` : `${autoRefreshSec}s`}
@@ -99,6 +103,8 @@ export default function Header({
         </div>
 
         <div className="flex items-center gap-2">
+          {activeTab !== 'contentPulse' && (
+            <>
           <motion.button
             whileTap={{ scale: 0.96 }}
             onClick={onRefreshAll}
@@ -131,6 +137,8 @@ export default function Header({
             <Download className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Export Excel</span>
           </motion.button>
+            </>
+          )}
 
           <motion.button
             whileTap={{ scale: 0.94 }}
