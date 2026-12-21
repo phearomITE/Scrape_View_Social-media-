@@ -933,7 +933,7 @@
                 Scrape Video Metrics
               </button>
               <button type="submit" id="btn-submit-video" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-[#1e40af] hover:bg-[#172554] text-white text-xs font-bold shadow-xs transition cursor-pointer">
-                + បញ្ចូលវីដេអូ
+                បញ្ចូលវីដេអូ (Add Video)
               </button>
             </div>
           </div>
@@ -2766,8 +2766,12 @@
         if (overwrite || views.value === '') views.value = metrics.views;
         document.getElementById('video-platform').value = platforms[metrics.platform];
         fetchedVideoMetrics = { url, ...metrics };
+        const editing = Number(document.getElementById('video-edit-index').value) >= 0;
+        document.getElementById('btn-submit-video').textContent = editing
+          ? 'រក្សាទុកការកែប្រែ (Save Changes)'
+          : 'រក្សាទុកវីដេអូ (Save Video)';
         status.textContent = name.value.trim()
-          ? 'Video metrics loaded.'
+          ? `Metrics loaded. Click ${editing ? 'Save Changes' : 'Save Video'} to apply them to this event.`
           : 'Views loaded. Enter the creator or page name to save.';
         return true;
       } catch (error) {
@@ -2827,7 +2831,9 @@
 
       saveState();
       resetVideoForm();
+      renderAll();
       renderVideoDrawer();
+      document.getElementById('video-metrics-status').textContent = 'Video saved. The event totals are updated.';
     }
 
     function editVideoItem(index) {
@@ -2873,7 +2879,7 @@
       document.getElementById('video-metrics-status').textContent = 'Paste a public video link. Leave the name or views blank to fetch them when saving.';
       document.getElementById('video-item-form').reset();
       document.getElementById('video-edit-index').value = '-1';
-      document.getElementById('btn-submit-video').textContent = '+ បញ្ចូលវីដេអូ';
+      document.getElementById('btn-submit-video').textContent = 'បញ្ចូលវីដេអូ (Add Video)';
       document.getElementById('btn-cancel-video-edit').classList.add('hidden');
     }
 
