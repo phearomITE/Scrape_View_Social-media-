@@ -11,7 +11,7 @@ export default function ContentPulsePage({ view, onViewChange, ownerEmail }) {
     try {
       savedState = localStorage.getItem(storageKey);
     } catch {
-      // The analytics page can still run with demo data.
+      // The analytics page can still start with an empty account.
     }
 
     const initialState = JSON.stringify({ savedState, view }).replace(/</g, '\\u003c');
