@@ -1548,7 +1548,7 @@ export async function pollBrightDataSnapshot(
   }
 }
 
-export async function scrapeViaScrapeCreators(classified, { apiKey } = {}) {
+export async function scrapeViaScrapeCreators(classified, { apiKey, videoMetricsOnly = false } = {}) {
   const key = String(apiKey || '').trim();
   if (!key) {
     return {
@@ -1560,8 +1560,11 @@ export async function scrapeViaScrapeCreators(classified, { apiKey } = {}) {
 
   const endpointMap = {
     facebook: 'https://api.scrapecreators.com/v1/facebook/post',
-    tiktok: 'https://api.scrapecreators.com/v1/tiktok/video',
-    youtube: 'https://api.scrapecreators.com/v1/youtube/video'
+    tiktok: videoMetricsOnly
+      ? 'https://api.scrapecreators.com/v2/tiktok/video'
+      : 'https://api.scrapecreators.com/v1/tiktok/video',
+    youtube: 'https://api.scrapecreators.com/v1/youtube/video',
+    instagram: 'https://api.scrapecreators.com/v1/instagram/post'
   };
   const baseEndpoint = endpointMap[classified.platform];
   if (!baseEndpoint) {
@@ -1583,6 +1586,12 @@ export async function scrapeViaScrapeCreators(classified, { apiKey } = {}) {
     );
 
     if (!res.ok) {
+      if (videoMetricsOnly) {
+        const message = res.status === 402
+          ? 'ScrapeCreators is out of credits.'
+          : 'ScrapeCreators could not read this video. Check that the link is public and try again.';
+        return { error: true, message };
+      }
       const errText = await res.text().catch(() => '');
       return {
         error: true,
@@ -1596,7 +1605,45 @@ export async function scrapeViaScrapeCreators(classified, { apiKey } = {}) {
       return {
         error: true,
         url: classified.url,
-        message: data?.message || data?.error || 'ScrapeCreators returned no data.'
+        message: videoMetricsOnly
+          ? 'ScrapeCreators returned no video metrics for this link.'
+          : data?.message || data?.error || 'ScrapeCreators returned no data.'
+      };
+    }
+
+    if (videoMetricsOnly) {
+      const platform = classified.platform;
+      let views;
+      let creator;
+      if (platform === 'instagram') {
+        const media = data.data?.xdt_shortcode_media;
+        views = media?.video_play_count ?? media?.video_view_count;
+        creator = media?.owner?.full_name || media?.owner?.username;
+      } else if (platform === 'facebook') {
+        const post = data.post || data.data || data;
+        views = post.view_count ?? post.video_view_count ?? post.play_count ?? post.views ?? data.view_count;
+        creator = post.author?.name || post.user?.name || post.page?.name || post.owner?.name ||
+          post.author_name || post.page_name || data.author?.name || data.page?.name;
+      } else if (platform === 'youtube') {
+        const video = data.video || data.data || data;
+        views = video.viewCountInt ?? video.view_count ?? video.views ?? video.viewCountText;
+        creator = video.channel?.title || video.channel?.name || video.channelTitle || video.channelName ||
+          video.channel?.handle || video.ownerBroadcaster?.channelName || video.uploader?.author;
+      } else {
+        const video = data.aweme_detail || data.video || data.data || data;
+        const stats = video.statistics || video.stats || video;
+        views = stats.play_count ?? stats.playCount ?? video.views;
+        creator = video.author?.nickname || video.author?.unique_id || video.author?.uniqueId;
+      }
+      const count = String(views ?? '').trim();
+      if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?(?:\s*[KMB])?$/i.test(count)) {
+        return { error: true, message: 'ScrapeCreators did not return a public view count. You can enter it manually.' };
+      }
+      return {
+        platform,
+        views: parseCompactNumber(count),
+        creator: typeof creator === 'string' ? creator.trim().slice(0, 160) : '',
+        scrapedAt: new Date().toISOString()
       };
     }
 
@@ -1805,7 +1852,9 @@ export async function scrapeViaScrapeCreators(classified, { apiKey } = {}) {
     return {
       error: true,
       url: classified.url,
-      message: `ScrapeCreators request failed: ${err?.message || String(err)}`
+      message: videoMetricsOnly
+        ? 'ScrapeCreators is temporarily unavailable. Try again or enter the metrics manually.'
+        : `ScrapeCreators request failed: ${err?.message || String(err)}`
     };
   }
 }

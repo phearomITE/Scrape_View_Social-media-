@@ -6,6 +6,7 @@
 import {
   classifyUrl,
   scrapeUrl,
+  scrapeViaScrapeCreators,
   triggerBrightDataBatch,
   pollBrightDataSnapshot,
   enrichCreatorDisplayName,
@@ -181,6 +182,35 @@ export default {
         return jsonResponse({ error: 'Authentication required. Please sign in with your email.' }, 401);
       }
       const ownerEmail = sessionUser.email;
+
+      if (pathname === '/api/content-pulse/video-metrics' && method === 'POST') {
+        const body = await request.json().catch(() => null);
+        if (typeof body?.url !== 'string' || body.url.length > 2048) {
+          return jsonResponse({ error: 'Enter a public video URL.' }, 400);
+        }
+
+        let video = classifyUrl(body.url);
+        if (!video?.valid) {
+          const url = URL.parse(body.url.trim());
+          if (['instagram.com', 'www.instagram.com'].includes(url?.hostname) &&
+              /^\/(?:reel|reels|p)\/[\w-]+\/?$/.test(url.pathname)) {
+            video = { valid: true, platform: 'instagram', url: url.href, parsed: url };
+          }
+        }
+        if (!video?.valid || !['http:', 'https:'].includes(video.parsed.protocol) ||
+            video.parsed.username || video.parsed.password || video.parsed.port) {
+          return jsonResponse({ error: 'Enter a public Facebook, TikTok, YouTube, or Instagram link.' }, 400);
+        }
+
+        const apiKey = env.SCRAPECREATORS_API_KEY?.trim();
+        if (!apiKey) {
+          return jsonResponse({ error: 'ScrapeCreators is not configured on this Worker.' }, 503);
+        }
+        const metrics = await scrapeViaScrapeCreators(video, { apiKey, videoMetricsOnly: true });
+        return metrics.error
+          ? jsonResponse({ error: typeof metrics.message === 'string' ? metrics.message : 'ScrapeCreators returned no data.' }, 502)
+          : jsonResponse(metrics);
+      }
 
       // 3. List or Clear Tracked Posts (scoped to signed-in email)
       if (pathname === '/api/posts' && method === 'GET') {

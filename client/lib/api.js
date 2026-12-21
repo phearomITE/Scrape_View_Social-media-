@@ -61,6 +61,13 @@ export async function fetchHealth() {
   return requestJson('/api/health');
 }
 
+export function fetchContentPulseVideoMetrics(url) {
+  return requestJson('/api/content-pulse/video-metrics', {
+    method: 'POST',
+    body: JSON.stringify({ url })
+  });
+}
+
 export async function fetchPosts({ platform = 'all', q = '', sort = 'newest' } = {}) {
   const params = new URLSearchParams();
   if (platform && platform !== 'all') params.set('platform', platform);

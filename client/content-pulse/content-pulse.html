@@ -903,13 +903,13 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
             <div class="sm:col-span-5">
-              <label class="block text-[11px] font-semibold text-slate-700 mb-1">ឈ្មោះផេក / ម្ចាស់វីដេអូ *</label>
-              <input type="text" id="video-name" required placeholder="ឧ. Cambodia Beer Official ឬ ឈ្មោះ KOL..." class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af]" />
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">ឈ្មោះផេក / ម្ចាស់វីដេអូ</label>
+              <input type="text" id="video-name" placeholder="ឧ. Cambodia Beer Official ឬ ឈ្មោះ KOL..." class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af]" />
             </div>
 
             <div class="sm:col-span-4">
-              <label class="block text-[11px] font-semibold text-slate-700 mb-1">ចំនួនអ្នកមើល (Views) *</label>
-              <input type="number" id="video-views" required min="0" placeholder="ឧ. 125000" class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af] tabular-nums" />
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">ចំនួនអ្នកមើល (Views)</label>
+              <input type="number" id="video-views" min="0" placeholder="ឧ. 125000" class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af] tabular-nums" />
             </div>
 
             <div class="sm:col-span-3">
@@ -928,12 +928,16 @@
               <label class="block text-[11px] font-semibold text-slate-700 mb-1">តំណភ្ជាប់វីដេអូ (Video URL Link) *</label>
               <input type="url" id="video-url" required placeholder="https://www.facebook.com/... ឬ https://www.tiktok.com/..." class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af]" />
             </div>
-            <div class="sm:self-end">
+            <div class="flex flex-wrap gap-2 sm:self-end">
+              <button type="button" id="btn-fetch-video" onclick="fillVideoMetrics()" class="rounded-xl border border-blue-200 bg-white px-3 py-2 text-xs font-bold text-blue-800 disabled:opacity-50">
+                Fetch with ScrapeCreators
+              </button>
               <button type="submit" id="btn-submit-video" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-[#1e40af] hover:bg-[#172554] text-white text-xs font-bold shadow-xs transition cursor-pointer">
                 + បញ្ចូលវីដេអូ
               </button>
             </div>
           </div>
+          <p id="video-metrics-status" role="status" class="text-xs text-slate-600">Paste a public video link. Leave the name or views blank to fetch them when saving.</p>
         </form>
 
         <!-- List of All Videos in Active Channel -->
@@ -1696,7 +1700,7 @@
             </span>
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="text-xs sm:text-[13px] font-bold text-slate-900 truncate">${v.name}</span>
+                <span class="text-xs sm:text-[13px] font-bold text-slate-900 truncate">${escapeVideoText(v.name)}</span>
                 <span class="px-2 py-0.2 rounded-md text-[10px] font-semibold border ${v.channelBadge}">${v.channelLabel}</span>
               </div>
               <p class="text-[11px] text-slate-500 truncate">${v.eventName} • [${brandCodes}]</p>
@@ -1708,7 +1712,7 @@
               <span class="text-xs sm:text-sm font-bold ${isTop ? 'text-[#1e40af]' : 'text-rose-700'} block">${formatExact(v.views)}</span>
               <span class="text-[10px] text-slate-400">Views</span>
             </div>
-            <a href="${v.url}" target="_blank" rel="noopener noreferrer" title="បើកមើលវីដេអូ" class="p-2 rounded-xl bg-white hover:bg-[#1e40af] text-slate-600 hover:text-white border border-slate-200 transition">
+            <a href="${escapeVideoText(publicVideoUrl(v.url))}" target="_blank" rel="noopener noreferrer" title="បើកមើលវីដេអូ" class="p-2 rounded-xl bg-white hover:bg-[#1e40af] text-slate-600 hover:text-white border border-slate-200 transition">
               <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
             </a>
           </div>
@@ -2022,14 +2026,14 @@
                     <div class="min-w-0 flex items-center gap-1">
                       <span class="text-[10px] font-bold text-slate-400 tabular-nums">${idx + 1}.</span>
                       ${badgeHtml}
-                      <span class="text-slate-800 font-semibold truncate" title="${v.name}">${v.name}</span>
+                      <span class="text-slate-800 font-semibold truncate" title="${escapeVideoText(v.name)}">${escapeVideoText(v.name)}</span>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0 tabular-nums">
                       <span class="inline-flex items-center gap-0.5 text-[10px] font-bold ${viewsTextClass}">
                         <i data-lucide="eye" class="w-2.5 h-2.5 opacity-70"></i>
                         ${formatExact(v.views)}
                       </span>
-                      <a href="${v.url}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="បើកតំណភ្ជាប់វីដេអូ (${v.name})" class="p-1 rounded-md bg-white hover:bg-[#1e40af] text-[#1e40af] hover:text-white border border-slate-200/80 transition">
+                      <a href="${escapeVideoText(publicVideoUrl(v.url))}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="បើកតំណភ្ជាប់វីដេអូ (${escapeVideoText(v.name)})" class="p-1 rounded-md bg-white hover:bg-[#1e40af] text-[#1e40af] hover:text-white border border-slate-200/80 transition">
                         <i data-lucide="external-link" class="w-2.5 h-2.5"></i>
                       </a>
                     </div>
@@ -2575,6 +2579,7 @@
     }
 
     function closeVideoDrawer() {
+      resetVideoForm();
       const overlay = document.getElementById('video-drawer-overlay');
       overlay.classList.add('hidden');
       overlay.classList.remove('flex');
@@ -2658,7 +2663,7 @@
             <div class="min-w-0 space-y-1">
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="w-5 h-5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-bold flex items-center justify-center tabular-nums">${idx + 1}</span>
-                <span class="font-bold text-slate-900 text-xs sm:text-sm">${v.name}</span>
+                <span class="font-bold text-slate-900 text-xs sm:text-sm">${escapeVideoText(v.name)}</span>
                 <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600">${v.platform || 'Facebook'}</span>
               </div>
               <div class="flex items-center gap-3 text-xs pl-7">
@@ -2666,15 +2671,15 @@
                   <i data-lucide="eye" class="w-3.5 h-3.5"></i>
                   ${formatExact(v.views)} Views
                 </span>
-                <a href="${v.url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-sky-600 hover:underline truncate max-w-[260px]">
+                <a href="${escapeVideoText(publicVideoUrl(v.url))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-sky-600 hover:underline truncate max-w-[260px]">
                   <i data-lucide="link" class="w-3 h-3 shrink-0"></i>
-                  <span class="truncate">${v.url}</span>
+                  <span class="truncate">${escapeVideoText(v.url)}</span>
                 </a>
               </div>
             </div>
 
             <div class="flex items-center gap-1 shrink-0">
-              <a href="${v.url}" target="_blank" rel="noopener noreferrer" title="បើកមើលវីដេអូ" class="p-1.5 rounded-xl bg-emerald-50 hover:bg-[#1e40af] text-[#1e40af] hover:text-white transition">
+              <a href="${escapeVideoText(publicVideoUrl(v.url))}" target="_blank" rel="noopener noreferrer" title="បើកមើលវីដេអូ" class="p-1.5 rounded-xl bg-emerald-50 hover:bg-[#1e40af] text-[#1e40af] hover:text-white transition">
                 <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
               </a>
               <button onclick="editVideoItem(${idx})" title="កែប្រែ" class="p-1.5 rounded-xl bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-800 transition cursor-pointer">
@@ -2691,8 +2696,100 @@
       if (window.lucide) lucide.createIcons();
     }
 
-    function saveVideoItem(e) {
+    let videoFormVersion = 0;
+    let videoLookupPending = false;
+    let fetchedVideoMetrics = null;
+
+    function escapeVideoText(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[char]);
+    }
+
+    function publicVideoUrl(value) {
+      try {
+        const url = new URL(value);
+        return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : '';
+      } catch {
+        return '';
+      }
+    }
+
+    function setVideoLookupPending(pending) {
+      videoLookupPending = pending;
+      ['btn-fetch-video', 'btn-submit-video', 'video-url', 'video-name', 'video-views', 'video-platform']
+        .forEach(id => { document.getElementById(id).disabled = pending; });
+    }
+
+    async function fillVideoMetrics({ overwrite = true } = {}) {
+      if (videoLookupPending) return false;
+      const urlInput = document.getElementById('video-url');
+      const status = document.getElementById('video-metrics-status');
+      const url = publicVideoUrl(urlInput.value.trim());
+      if (!url) {
+        status.textContent = 'Enter a valid public video link.';
+        return false;
+      }
+
+      const version = videoFormVersion;
+      setVideoLookupPending(true);
+      status.textContent = 'Fetching metrics from ScrapeCreators…';
+      try {
+        const metrics = await new Promise((resolve, reject) => {
+          const channel = new MessageChannel();
+          const timer = setTimeout(() => {
+            channel.port1.close();
+            reject(new Error('The lookup timed out. Try again or enter the metrics manually.'));
+          }, 40_000);
+          channel.port1.onmessage = ({ data }) => {
+            clearTimeout(timer);
+            channel.port1.close();
+            if (data.error) reject(new Error(data.error));
+            else resolve(data.metrics);
+          };
+          window.parent.postMessage({ type: 'content-pulse:video-metrics', url }, '*', [channel.port2]);
+        });
+        if (version !== videoFormVersion) return false;
+
+        const platforms = { facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', instagram: 'Instagram' };
+        if (!Object.hasOwn(platforms, metrics?.platform) || !Number.isSafeInteger(metrics.views) || metrics.views < 0) {
+          throw new Error('ScrapeCreators did not return a usable view count.');
+        }
+
+        const name = document.getElementById('video-name');
+        const views = document.getElementById('video-views');
+        if (overwrite || !name.value.trim()) name.value = metrics.creator || name.value;
+        if (overwrite || views.value === '') views.value = metrics.views;
+        document.getElementById('video-platform').value = platforms[metrics.platform];
+        fetchedVideoMetrics = { url, ...metrics };
+        status.textContent = name.value.trim()
+          ? 'Metrics loaded from ScrapeCreators.'
+          : 'Views loaded. Enter the creator or page name to save.';
+        return true;
+      } catch (error) {
+        if (version === videoFormVersion) status.textContent = error.message;
+        return false;
+      } finally {
+        if (version === videoFormVersion) setVideoLookupPending(false);
+      }
+    }
+
+    async function saveVideoItem(e) {
       e.preventDefault();
+      if (videoLookupPending) return;
+      const version = videoFormVersion;
+      const name = document.getElementById('video-name');
+      const views = document.getElementById('video-views');
+      const status = document.getElementById('video-metrics-status');
+      const url = publicVideoUrl(document.getElementById('video-url').value.trim());
+      if (!url) {
+        status.textContent = 'Enter a valid public video link.';
+        return;
+      }
+      if (!name.value.trim() || views.value === '') {
+        const loaded = await fillVideoMetrics({ overwrite: false });
+        if (!loaded || version !== videoFormVersion || !name.value.trim()) return;
+      }
       const entity = getActiveDrawerEntity();
       if (!entity) return;
 
@@ -2707,8 +2804,12 @@
         name: document.getElementById('video-name').value.trim(),
         views: Math.max(0, Number(document.getElementById('video-views').value) || 0),
         platform: document.getElementById('video-platform').value,
-        url: document.getElementById('video-url').value.trim()
+        url
       };
+      if (fetchedVideoMetrics?.url === url && fetchedVideoMetrics.views === videoData.views) {
+        videoData.scrapeSource = 'scrapecreators';
+        videoData.scrapedAt = fetchedVideoMetrics.scrapedAt;
+      }
 
       const editIdx = Number(document.getElementById('video-edit-index').value);
       if (editIdx >= 0) {
@@ -2730,6 +2831,10 @@
       const v = entity.videos[drawerContext.channel][index];
       if (!v) return;
 
+      resetVideoForm();
+      if (v.scrapeSource === 'scrapecreators') {
+        fetchedVideoMetrics = { url: publicVideoUrl(v.url), views: v.views, scrapedAt: v.scrapedAt };
+      }
       document.getElementById('video-edit-index').value = index;
       document.getElementById('video-name').value = v.name;
       document.getElementById('video-views').value = v.views;
@@ -2751,6 +2856,10 @@
     }
 
     function resetVideoForm() {
+      videoFormVersion++;
+      fetchedVideoMetrics = null;
+      setVideoLookupPending(false);
+      document.getElementById('video-metrics-status').textContent = 'Paste a public video link. Leave the name or views blank to fetch them when saving.';
       document.getElementById('video-item-form').reset();
       document.getElementById('video-edit-index').value = '-1';
       document.getElementById('btn-submit-video').textContent = '+ បញ្ចូលវីដេអូ';

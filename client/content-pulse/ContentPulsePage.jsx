@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { isContentPulseView } from './views.js';
+import { fetchContentPulseVideoMetrics } from '../lib/api.js';
 import dashboardHtml from './content-pulse.html?raw';
 
 export default function ContentPulsePage({ view, onViewChange, ownerEmail }) {
@@ -21,6 +22,16 @@ export default function ContentPulsePage({ view, onViewChange, ownerEmail }) {
   useEffect(() => {
     function receiveMessage(event) {
       if (event.source !== frameRef.current?.contentWindow || event.origin !== 'null') return;
+
+      if (event.data?.type === 'content-pulse:video-metrics' &&
+          typeof event.data.url === 'string' && event.ports.length === 1) {
+        const [port] = event.ports;
+        fetchContentPulseVideoMetrics(event.data.url)
+          .then(metrics => port.postMessage({ metrics }))
+          .catch(error => port.postMessage({ error: error.message }))
+          .finally(() => port.close());
+        return;
+      }
 
       if (event.data?.type === 'content-pulse:view-change' && isContentPulseView(event.data.view)) {
         onViewChange(event.data.view);
