@@ -301,8 +301,8 @@
           </div>
         </div>
 
-        <!-- Dual Shortcuts Navigation Bar (Row 1: Internal Brands, Row 2: Competitor Brands + Search) -->
-        <div class="pt-2 border-t border-slate-100 space-y-2">
+        <!-- Overview filters -->
+        <div id="overview-filters" class="pt-2 border-t border-slate-100 space-y-2">
           
           <!-- Shortcut Bar 1: Internal Brands -->
           <div class="flex items-center justify-between gap-3">
@@ -554,17 +554,6 @@
       <!-- ===================================================================== -->
       <section id="view-matrix" class="hidden space-y-4">
         
-        <!-- Internal Brands Shortcut Bar for Matrix -->
-        <div class="apple-card rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-2 flex-wrap" id="matrix-brand-shortcuts">
-            <!-- Populated dynamically -->
-          </div>
-          <button onclick="switchView('settings')" class="text-xs font-bold text-[#1e40af] hover:text-amber-700 inline-flex items-center gap-1 cursor-pointer shrink-0">
-            <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
-            <span>កែសម្រួល Brands</span>
-          </button>
-        </div>
-
         <div class="apple-card rounded-2xl overflow-hidden">
           <!-- Table Header Banner -->
           <div class="p-4 sm:p-5 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 bg-white">
@@ -665,14 +654,6 @@
               <span>កត់ត្រាសកម្មភាពដៃគូ</span>
             </button>
           </div>
-        </div>
-
-        <!-- Competitor Brands Shortcut Bar -->
-        <div class="apple-card rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-2 flex-wrap" id="competitor-brand-shortcuts">
-            <!-- Populated dynamically -->
-          </div>
-          <span class="text-[11px] text-slate-400">ចុចលើ Shortcut ដើម្បីត្រងមើលតាម Brand ដៃគូ</span>
         </div>
 
         <!-- Competitor KPI Comparison Strip -->
@@ -1370,6 +1351,7 @@
 
     function switchView(viewName, notifyParent = true) {
       currentView = viewName;
+      document.getElementById('overview-filters').hidden = viewName !== 'overview';
       if (notifyParent) {
         window.parent.postMessage({ type: 'content-pulse:view-change', view: viewName }, '*');
       }
@@ -1382,7 +1364,7 @@
         },
         matrix: {
           title: 'តារាងតាមដានកម្មវិធី (Weekly Event Content Matrix)',
-          subtitle: 'បង្ហាញបញ្ជីវីដេអូទាំងអស់ជាមួយ Highlight TOP / BELOW និង Brand Shortcuts'
+          subtitle: 'បង្ហាញបញ្ជីវីដេអូទាំងអស់ជាមួយ Highlight TOP / BELOW'
         },
         competitor: {
           title: 'វិភាគសកម្មភាពដៃគូប្រកួតប្រជែង (Competitor Intelligence)',
@@ -1590,63 +1572,17 @@
       }).join('');
 
       if (headerCompContainer) headerCompContainer.innerHTML = allCompBtn + compHeaderPills;
-
-      // 3. Matrix View Shortcut Bar
-      const matrixShortcuts = document.getElementById('matrix-brand-shortcuts');
-      if (matrixShortcuts) {
-        matrixShortcuts.innerHTML = `
-          <span class="text-xs font-bold text-slate-700 mr-1">Internal Shortcuts:</span>
-          <button onclick="selectBrandFilter('ALL')" class="px-3 py-1 rounded-xl text-xs font-bold cursor-pointer border transition ${
-            allActive ? 'bg-[#1e40af] text-white border-[#1e40af]' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-          }">គ្រប់ Brands</button>
-          ${appState.internalBrands.map(b => {
-            const active = appState.selectedBrand === b.name;
-            return `
-              <button onclick="selectBrandFilter('${b.name.replace(/'/g, "\\'")}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold cursor-pointer border transition ${
-                active ? 'bg-[#1e40af] text-white border-[#1e40af] shadow-2xs' : 'bg-white text-slate-700 border-slate-200 hover:border-[#1e40af]/40'
-              }">
-                <span class="w-2 h-2 rounded-full" style="background-color: ${active ? '#fbbf24' : b.color}"></span>
-                <span class="font-bold">[${b.code}]</span>
-                <span class="hidden sm:inline">${b.name}</span>
-              </button>
-            `;
-          }).join('')}
-        `;
-      }
-
-      // 4. Competitor View Shortcut Bar
-      const compShortcuts = document.getElementById('competitor-brand-shortcuts');
-      if (compShortcuts) {
-        compShortcuts.innerHTML = `
-          <span class="text-xs font-bold text-slate-700 mr-1">Competitor Shortcuts:</span>
-          <button onclick="selectCompBrandFilter('ALL')" class="px-3 py-1 rounded-xl text-xs font-bold cursor-pointer border transition ${
-            allCompActive ? 'bg-amber-600 text-white border-amber-600' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-          }">គ្រប់ដៃគូ (All)</button>
-          ${appState.competitorBrands.map(cb => {
-            const active = appState.selectedCompBrand === cb.name;
-            return `
-              <button onclick="selectCompBrandFilter('${cb.name.replace(/'/g, "\\'")}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold cursor-pointer border transition ${
-                active ? 'bg-amber-600 text-white border-amber-600 shadow-2xs' : 'bg-white text-slate-700 border-slate-200 hover:border-amber-400'
-              }">
-                <span class="w-2 h-2 rounded-full" style="background-color: ${active ? '#ffffff' : cb.color}"></span>
-                <span class="font-bold">[${cb.code}]</span>
-                <span>${cb.name}</span>
-              </button>
-            `;
-          }).join('')}
-        `;
-      }
     }
 
-    function getFilteredEvents() {
+    function getFilteredEvents(useOverviewFilters = false) {
       const searchEl = document.getElementById('filter-search');
       const catEl = document.getElementById('filter-category');
-      const search = searchEl ? searchEl.value.trim().toLowerCase() : '';
-      const category = catEl ? catEl.value : 'ALL';
+      const search = useOverviewFilters ? searchEl.value.trim().toLowerCase() : '';
+      const category = useOverviewFilters ? catEl.value : 'ALL';
 
       return appState.events.filter(ev => {
         if (appState.selectedWeek !== 'ALL' && ev.weekKey !== appState.selectedWeek) return false;
-        if (appState.selectedBrand !== 'ALL' && !(ev.brands || []).includes(appState.selectedBrand)) return false;
+        if (useOverviewFilters && appState.selectedBrand !== 'ALL' && !(ev.brands || []).includes(appState.selectedBrand)) return false;
         if (category !== 'ALL' && ev.category !== category) return false;
         if (search) {
           const hay = `${ev.event} ${ev.location} ${(ev.brands || []).join(' ')} ${ev.pic} ${ev.remark || ''}`.toLowerCase();
@@ -1656,10 +1592,10 @@
       });
     }
 
-    function getFilteredCompetitors() {
+    function getFilteredCompetitors(useOverviewFilters = false) {
       return appState.competitors.filter(c => {
         if (appState.selectedWeek !== 'ALL' && c.weekKey !== appState.selectedWeek) return false;
-        if (appState.selectedCompBrand !== 'ALL' && c.brand !== appState.selectedCompBrand) return false;
+        if (useOverviewFilters && appState.selectedCompBrand !== 'ALL' && c.brand !== appState.selectedCompBrand) return false;
         return true;
       });
     }
@@ -1700,7 +1636,7 @@
         btnVideos.className = 'px-3 py-1 rounded-lg bg-[#1e40af] text-white cursor-pointer transition';
         btnViews.className = 'px-3 py-1 rounded-lg text-slate-600 cursor-pointer transition';
       }
-      renderOverviewCharts(getFilteredEvents());
+      renderOverviewCharts(getFilteredEvents(true));
     }
 
     function renderVideoLeaderboardRow(v, rankNumber, isTop) {
@@ -1744,8 +1680,8 @@
     }
 
     function renderOverview() {
-      const events = getFilteredEvents();
-      const comps = getFilteredCompetitors();
+      const events = getFilteredEvents(true);
+      const comps = getFilteredCompetitors(true);
 
       document.getElementById('sidebar-event-badge').textContent = events.length;
       document.getElementById('sidebar-comp-badge').textContent = comps.length;
@@ -3027,7 +2963,7 @@
 
     // ==================== EXPORT CSV (DETAILED ITEMIZED VIDEOS) ====================
     function exportCurrentCSV() {
-      const events = getFilteredEvents();
+      const events = getFilteredEvents(currentView === 'overview');
       const headers = [
         'Year', 'Week Number', 'Date Range (Sun-Sat)', 'Brands', 'Event', 'Category', 'PIC', 'Location',
         'Channel', 'Page/Creator Name', 'Views', 'Platform', 'Video Link', 'Remark'
