@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   Radar,
   CalendarDays,
@@ -44,6 +44,7 @@ function SidebarContent({
   const fbCount = posts.filter((p) => p.platform === 'facebook').length;
   const denom = Math.max(1, totalPosts);
   const contentPulseActive = activeTab === 'contentPulse';
+  const reduceMotion = useReducedMotion();
 
   function openContentPulse(view) {
     onSelectContentPulse(view);
@@ -193,28 +194,38 @@ function SidebarContent({
               onClick={onToggleCollapse}
               title="Show ContentPulse pages"
               aria-label="Show ContentPulse pages"
-              className="flex w-full justify-center rounded-lg py-2 text-blue-700 hover:bg-blue-600/10 dark:text-blue-300"
+              className="flex w-full justify-center rounded-lg py-2 text-emerald-800 hover:bg-emerald-600/10 dark:text-emerald-300"
             >
               <ChartNoAxesCombined className="h-3.5 w-3.5" />
             </button>
           ) : (
             <>
-              <h2 className="flex items-center gap-2 rounded-lg bg-blue-600/10 px-2.5 py-2 text-xs font-semibold text-blue-800 dark:text-blue-300">
+              <h2 className="flex items-center gap-2 px-2.5 py-2 text-xs font-bold text-emerald-900 dark:text-emerald-300">
                 <ChartNoAxesCombined className="h-3.5 w-3.5 shrink-0" />
                 ContentPulse
               </h2>
               <div className="ml-4 space-y-0.5 border-l border-slate-200 pl-2 dark:border-white/10">
-                {CONTENT_PULSE_VIEWS.map(({ id, label }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => openContentPulse(id)}
-                    aria-current={contentPulseActive && contentPulseView === id ? 'page' : undefined}
-                    className="block w-full rounded-md px-2 py-1.5 text-left text-[11px] font-semibold text-slate-600 hover:bg-blue-600/10 aria-[current=page]:bg-blue-600/10 aria-[current=page]:text-blue-800 dark:text-slate-300 dark:aria-[current=page]:text-blue-300"
-                  >
-                    {label}
-                  </button>
-                ))}
+                {CONTENT_PULSE_VIEWS.map(({ id, label }) => {
+                  const selected = contentPulseActive && contentPulseView === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => openContentPulse(id)}
+                      aria-current={selected ? 'page' : undefined}
+                      className="relative block w-full rounded-lg px-2 py-2 text-left text-[11px] font-semibold text-slate-600 hover:bg-emerald-600/10 aria-[current=page]:text-emerald-900 dark:text-slate-300 dark:aria-[current=page]:text-emerald-300"
+                    >
+                      {selected && (
+                        <motion.span
+                          layoutId={reduceMotion ? undefined : `content-pulse-selection-${onCloseMobile ? 'mobile' : 'desktop'}`}
+                          transition={{ duration: reduceMotion ? 0 : 0.2 }}
+                          className="absolute inset-0 rounded-lg border border-emerald-700/15 bg-emerald-600/10"
+                        />
+                      )}
+                      <span className="relative">{label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </>
           )}

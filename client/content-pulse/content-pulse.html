@@ -20,40 +20,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet" />
 
   <style>
-    body {
-      font-family: 'Kantumruy Pro', sans-serif;
-      background-color: #f5f7fc;
-      color: #0f172a;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    .tabular-nums {
-      font-variant-numeric: tabular-nums;
-    }
-
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
-    }
-    .no-scrollbar {
-      -ms-overflow-style: none;
-      scrollbar-width: none;
-    }
-
-    .apple-card {
-      background: #ffffff;
-      border: 1px solid rgba(226, 232, 240, 0.85);
-      box-shadow: 0 2px 10px -3px rgba(15, 23, 42, 0.04);
-      transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
-    }
-
     [hidden] { display: none !important; }
-
-    #overview-metrics .apple-card { min-height: 130px; }
-    #overview-metrics .apple-card > div:first-child > div:last-child {
-      background: #eff6ff;
-      color: #1d4ed8;
-      border-radius: 12px;
-    }
 
     .cp-empty {
       display: grid;
@@ -99,15 +66,16 @@
     .drawer-slide-in {
       animation: slideInRight 0.22s ease-out forwards;
     }
+    /* ContentPulse styles */
   </style>
 </head>
-<body class="min-h-screen flex bg-[#f5f7fc] text-slate-900 overflow-x-hidden">
+<body class="cp-dashboard min-h-screen flex overflow-x-hidden">
 
   <!-- ==================== MOBILE SIDEBAR BACKDROP ==================== -->
   <div id="mobile-sidebar-backdrop" onclick="toggleMobileSidebar(false)" class="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-xs hidden lg:hidden"></div>
 
   <!-- ==================== LEFT SIDEBAR NAVIGATION ==================== -->
-  <aside id="app-sidebar" style="display: none" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-72 shrink-0 bg-gradient-to-b from-[#1e40af] via-[#1e3a8a] to-[#172554] text-white flex flex-col justify-between border-r border-emerald-900/60 transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+  <aside id="app-sidebar" style="display: none" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-72 shrink-0 bg-gradient-to-b from-[#116149] via-[#145641] to-[#103d30] text-white flex flex-col justify-between border-r border-emerald-900/60 transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
     
     <!-- Top Brand & Navigation -->
     <div class="p-5 space-y-6 overflow-y-auto no-scrollbar">
@@ -198,7 +166,7 @@
     </div>
 
     <!-- Bottom Sidebar Quick Actions -->
-    <div class="p-4 border-t border-emerald-900/70 space-y-2 bg-[#172554]/60">
+    <div class="p-4 border-t border-emerald-900/70 space-y-2 bg-[#103d30]/60">
       <button onclick="openEventModal()" class="w-full py-2.5 px-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition cursor-pointer">
         <i data-lucide="plus-circle" class="w-4 h-4"></i>
         <span>បន្ថែមកម្មវិធីថ្មី</span>
@@ -214,11 +182,11 @@
   <div class="flex-1 flex flex-col min-w-0">
 
     <!-- ==================== TOP TRANSLUCENT HEADER WITH WEEKLY PICKER & SHORTCUTS ==================== -->
-    <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-slate-200/80">
-      <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 space-y-2.5">
+    <header class="cp-header sticky top-0 z-30">
+      <div class="cp-container cp-header-inner">
         
         <!-- Top Row: Mobile Menu Button + Current View Title + Weekly Picker -->
-        <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="cp-heading-row">
           
           <!-- Left: Mobile Sidebar Toggle & View Heading -->
           <div class="flex items-center gap-3 min-w-0">
@@ -226,39 +194,39 @@
               <i data-lucide="menu" class="w-5 h-5"></i>
             </button>
             <div class="min-w-0">
-              <h2 id="header-view-title" class="text-base sm:text-lg font-bold text-slate-900 truncate">
+              <h2 id="header-view-title">
                 ទិដ្ឋភាពទូទៅ & វិភាគ (Overview & Analytics)
               </h2>
-              <p id="header-view-subtitle" class="text-[11px] sm:text-xs text-slate-500 truncate">
+              <p id="header-view-subtitle">
                 តាមដានចំនួនវីដេអូ និងចំនួនអ្នកទស្សនា (Views) ព្រមទាំង Top 10 និង Below 10 Videos
               </p>
             </div>
           </div>
 
           <!-- Right: Weekly Picker Navigation + Add Week Button -->
-          <div class="flex items-center gap-2">
+          <div id="reporting-controls" class="cp-week-controls">
             <!-- Weekly Picker Component -->
-            <button type="button" onclick="stepReportingWeek(-1)" title="Previous week" aria-label="Previous week" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-700 hover:bg-blue-50">‹</button>
-            <div class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2" aria-live="polite">
+            <button type="button" onclick="stepReportingWeek(-1)" title="Previous week" aria-label="Previous week" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-700 hover:bg-emerald-50">‹</button>
+            <div class="cp-week-summary" aria-live="polite">
               <span id="weekly-picker-label" class="block text-sm font-bold"></span>
               <span id="weekly-picker-sublabel" class="block text-xs text-slate-500"></span>
             </div>
-            <button type="button" id="next-reporting-week" onclick="stepReportingWeek(1)" title="Next week" aria-label="Next week" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-700 hover:bg-blue-50 disabled:opacity-40">›</button>
-            <button type="button" id="current-reporting-week" onclick="returnToCurrentWeek()" hidden class="rounded-xl bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800">Current week</button>
+            <button type="button" id="next-reporting-week" onclick="stepReportingWeek(1)" title="Next week" aria-label="Next week" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-700 hover:bg-emerald-50 disabled:opacity-40">›</button>
+            <button type="button" id="current-reporting-week" onclick="returnToCurrentWeek()" hidden class="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">Current week</button>
 
-            <button onclick="switchView('settings')" title="ការកំណត់ Brands" class="p-2 rounded-2xl text-slate-600 hover:text-[#1e40af] bg-slate-100 hover:bg-emerald-50 border border-slate-200/80 transition cursor-pointer">
+            <button onclick="switchView('settings')" aria-label="Brand settings" title="ការកំណត់ Brands" class="p-2 rounded-2xl text-slate-600 hover:text-[#116149] bg-slate-100 hover:bg-emerald-50 border border-slate-200/80 transition cursor-pointer">
               <i data-lucide="settings-2" class="w-4 h-4"></i>
             </button>
           </div>
         </div>
 
         <!-- Overview filters -->
-        <div id="overview-filters" class="pt-2 border-t border-slate-100 space-y-2">
+        <div id="overview-filters" class="cp-filters">
           
           <!-- Shortcut Bar 1: Internal Brands -->
-          <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2 min-w-0 flex-1">
-              <span class="inline-flex items-center gap-1 text-[11px] font-bold text-[#1e40af] bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-lg shrink-0">
+          <div class="cp-filter-row">
+            <div class="cp-brand-filter">
+              <span class="inline-flex items-center gap-1 text-[11px] font-bold text-[#116149] bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-lg shrink-0">
                 <i data-lucide="shield-check" class="w-3 h-3"></i>
                 <span>Internal Brands:</span>
               </span>
@@ -268,18 +236,18 @@
             </div>
 
             <!-- Search & Event Category Filter -->
-            <div class="hidden md:flex items-center gap-2 shrink-0">
+            <div class="cp-filter-controls">
               <div class="relative w-44">
                 <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-                <input type="text" id="filter-search" oninput="renderAll()" placeholder="ស្វែងរកកម្មវិធី / Search events" class="w-full pl-8 pr-3 py-1 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af] focus:bg-white transition" />
+                <input type="text" id="filter-search" aria-label="Search events" oninput="renderAll()" placeholder="ស្វែងរកកម្មវិធី / Search events" class="w-full pl-8 pr-3 py-1 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#116149] focus:bg-white transition" />
               </div>
-              <select id="filter-category" onchange="renderAll()" class="px-2.5 py-1 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af] cursor-pointer">
+              <select id="filter-category" aria-label="Filter by category" onchange="renderAll()" class="px-2.5 py-1 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#116149] cursor-pointer">
                 <option value="ALL">គ្រប់ Category</option>
                 <option value="Regular">Regular</option>
                 <option value="Sponsor">Sponsor</option>
                 <option value="One-time off">One-time off</option>
               </select>
-              <button type="button" onclick="openCategoryManager()" class="rounded-xl border border-slate-200 px-2.5 py-1 text-xs font-semibold text-blue-800">Manage Categories</button>
+              <button type="button" onclick="openCategoryManager()" class="rounded-xl border border-slate-200 px-2.5 py-1 text-xs font-semibold text-emerald-800">Manage Categories</button>
             </div>
           </div>
 
@@ -289,12 +257,12 @@
     </header>
 
     <!-- ==================== MAIN WORKSPACE AREA ==================== -->
-    <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <main class="cp-container cp-main flex-1 w-full">
 
       <!-- ===================================================================== -->
       <!-- VIEW 1: OVERVIEW & ANALYTICS (ទិដ្ឋភាពទូទៅ & វិភាគ + TOP/BELOW 10)    -->
       <!-- ===================================================================== -->
-      <section id="view-overview" class="space-y-4">
+      <section id="view-overview" class="cp-view space-y-4">
         
         <!-- Overview metrics -->
         <div id="overview-metrics" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -305,11 +273,14 @@
                 <p class="text-xs font-semibold text-slate-500">កម្មវិធីសរុប (Total Events)</p>
                 <h3 id="kpi-events-count" class="text-3xl font-bold text-slate-900 mt-1 tabular-nums">0</h3>
               </div>
-              <div class="w-10 h-10 rounded-2xl bg-emerald-50 text-[#1e40af] flex items-center justify-center">
+              <div class="w-10 h-10 rounded-2xl bg-emerald-50 text-[#116149] flex items-center justify-center">
                 <i data-lucide="calendar-check-2" class="w-5 h-5"></i>
               </div>
             </div>
-            <div id="kpi-events-breakdown" class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap gap-1.5 text-[11px]"></div>
+            <details class="cp-category-breakdown">
+              <summary>Category breakdown</summary>
+              <div id="kpi-events-breakdown" class="flex flex-wrap gap-1.5 text-[11px]"></div>
+            </details>
           </div>
 
           <!-- KPI 2: Total Videos Published -->
@@ -319,7 +290,7 @@
                 <p class="text-xs font-semibold text-slate-500">វីដេអូសរុប (Total Videos)</p>
                 <h3 id="kpi-videos-count" class="text-3xl font-bold text-slate-900 mt-1 tabular-nums">0</h3>
               </div>
-              <div class="w-10 h-10 rounded-2xl bg-blue-50 text-blue-700 flex items-center justify-center">
+              <div class="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
                 <i data-lucide="video" class="w-5 h-5"></i>
               </div>
             </div>
@@ -334,7 +305,7 @@
             <div class="flex items-start justify-between">
               <div>
                 <p class="text-xs font-semibold text-slate-500">អ្នកទស្សនាសរុប (Total Views)</p>
-                <h3 id="kpi-total-views" class="text-3xl font-bold text-[#1e40af] mt-1 tabular-nums">0</h3>
+                <h3 id="kpi-total-views" class="text-3xl font-bold text-[#116149] mt-1 tabular-nums">0</h3>
               </div>
               <div class="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
                 <i data-lucide="eye" class="w-5 h-5"></i>
@@ -359,7 +330,7 @@
             </div>
             <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
               <span class="text-slate-500">Brand នាំមុខគេ</span>
-              <span id="kpi-top-brand" class="font-bold text-[#1e40af] truncate max-w-[165px]">-</span>
+              <span id="kpi-top-brand" class="font-bold text-[#116149] truncate max-w-[165px]">-</span>
             </div>
           </div>
         </div>
@@ -388,7 +359,7 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
           
           <!-- Top 10 Highest-Viewed Videos -->
-          <div class="lg:col-span-6 apple-card rounded-2xl p-5 sm:p-6 flex flex-col">
+          <div class="lg:col-span-6 apple-card cp-ranking rounded-2xl p-5 sm:p-6 flex flex-col">
             <div class="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
               <div>
                 <div class="flex items-center gap-2">
@@ -409,7 +380,7 @@
           </div>
 
           <!-- Below 10 / Bottom 10 Least-Viewed Videos -->
-          <div class="lg:col-span-6 apple-card rounded-2xl p-5 sm:p-6 flex flex-col">
+          <div class="lg:col-span-6 apple-card cp-ranking rounded-2xl p-5 sm:p-6 flex flex-col">
             <div class="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
               <div>
                 <div class="flex items-center gap-2">
@@ -447,7 +418,7 @@
                 <p class="text-xs text-slate-500">ប្រៀបធៀបសមិទ្ធផលរវាង Brand នីមួយៗក្នុងសប្តាហ៍</p>
               </div>
               <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
-                <button onclick="setBrandChartMode('views')" id="btn-chart-views" class="px-3 py-1 rounded-lg bg-[#1e40af] text-white cursor-pointer transition">Views</button>
+                <button onclick="setBrandChartMode('views')" id="btn-chart-views" class="px-3 py-1 rounded-lg bg-[#116149] text-white cursor-pointer transition">Views</button>
                 <button onclick="setBrandChartMode('videos')" id="btn-chart-videos" class="px-3 py-1 rounded-lg text-slate-600 cursor-pointer transition">Videos</button>
               </div>
             </div>
@@ -474,7 +445,7 @@
       <!-- ===================================================================== -->
       <!-- VIEW 2: WEEKLY EVENT CONTENT MATRIX (តារាងតាមដានកម្មវិធី)           -->
       <!-- ===================================================================== -->
-      <section id="view-matrix" class="hidden space-y-4">
+      <section id="view-matrix" class="cp-view hidden space-y-4">
         
         <div class="apple-card rounded-2xl overflow-hidden">
           <!-- Table Header Banner -->
@@ -482,7 +453,7 @@
             <div>
               <div class="flex items-center gap-2.5 flex-wrap">
                 <h3 class="text-base sm:text-lg font-bold text-slate-900">តារាងតាមដានកម្មវិធី និងវីដេអូប្រចាំសប្តាហ៍</h3>
-                <span id="matrix-week-pill" class="px-3 py-0.5 rounded-full text-xs font-bold bg-[#1e40af] text-white tabular-nums">Week 51 • 2026</span>
+                <span id="matrix-week-pill" hidden class="px-3 py-0.5 rounded-full text-xs font-bold bg-[#116149] text-white tabular-nums">Week 51 • 2026</span>
               </div>
               <div class="flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-500">
                 <span>បង្ហាញវីដេអូទាំងអស់ •</span>
@@ -495,46 +466,42 @@
               </div>
             </div>
 
-            <button onclick="openEventModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-2xl text-xs sm:text-sm font-bold text-white bg-[#1e40af] hover:bg-[#172554] shadow-xs transition cursor-pointer">
+            <button onclick="openEventModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-2xl text-xs sm:text-sm font-bold text-white bg-[#116149] hover:bg-[#103d30] shadow-xs transition cursor-pointer">
               <i data-lucide="plus" class="w-4 h-4 text-amber-400"></i>
               <span>បន្ថែមកម្មវិធីថ្មី</span>
             </button>
           </div>
 
           <!-- Responsive Matrix Table -->
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse min-w-[1050px]">
+          <div class="cp-table-scroll">
+            <table class="cp-table cp-matrix w-full text-left" role="table">
               <thead>
-                <tr class="bg-[#1e40af] text-white text-xs font-semibold tracking-wide">
-                  <th class="py-3.5 px-3 text-center w-12">No</th>
-                  <th class="py-3.5 px-3 w-44">Brands (Shortcut)</th>
-                  <th class="py-3.5 px-3 min-w-[175px]">កម្មវិធី & ទីតាំង (Event & Location)</th>
+                <tr class="bg-[#116149] text-white text-xs font-semibold tracking-wide">
+                  <th class="py-3.5 px-3 text-center w-12"><span aria-label="Row number">#</span></th>
+                  <th class="py-3.5 px-3 w-44">Brand</th>
+                  <th class="py-3.5 px-3 min-w-[175px]">Event & location</th>
                   <th class="py-3.5 px-3 w-36">Category / Status</th>
-                  <th class="py-3.5 px-3 bg-[#1e3a8a] border-l border-emerald-700/60 w-56">
+                  <th class="cp-channel-heading">
                     <div class="flex items-center justify-between">
                       <span>Brand Page</span>
-                      <span class="text-[10px] font-normal text-emerald-200">ឈ្មោះ • Views • Link</span>
                     </div>
                   </th>
-                  <th class="py-3.5 px-3 bg-[#1e3a8a] border-l border-emerald-700/60 w-56">
+                  <th class="cp-channel-heading">
                     <div class="flex items-center justify-between">
                       <span>Artist / KOL</span>
-                      <span class="text-[10px] font-normal text-amber-300">ឈ្មោះ • Views • Link</span>
                     </div>
                   </th>
-                  <th class="py-3.5 px-3 bg-[#1e3a8a] border-l border-emerald-700/60 w-56">
+                  <th class="cp-channel-heading">
                     <div class="flex items-center justify-between">
                       <span>Admin Page</span>
-                      <span class="text-[10px] font-normal text-emerald-200">ឈ្មោះ • Views • Link</span>
                     </div>
                   </th>
-                  <th class="py-3.5 px-3 bg-[#1e3a8a] border-l border-emerald-700/60 w-56">
+                  <th class="cp-channel-heading">
                     <div class="flex items-center justify-between">
                       <span>Ghost Account</span>
-                      <span class="text-[10px] font-normal text-amber-300">ឈ្មោះ • Views • Link</span>
                     </div>
                   </th>
-                  <th class="py-3.5 px-3 min-w-[170px]">កំណត់សម្គាល់ & សកម្មភាព</th>
+                  <th class="py-3.5 px-3">Notes & actions</th>
                 </tr>
               </thead>
               <tbody id="matrix-table-body" class="divide-y divide-slate-200/80 text-xs sm:text-[13px] bg-white">
@@ -551,13 +518,12 @@
       <!-- ===================================================================== -->
       <!-- VIEW 3: COMPETITOR ACTIVITY INTELLIGENCE (វិភាគដៃគូប្រកួតប្រជែង)      -->
       <!-- ===================================================================== -->
-      <section id="view-competitor" class="hidden space-y-6">
+      <section id="view-competitor" class="cp-view hidden space-y-6">
         
         <!-- Header Card -->
-        <div class="apple-card rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-white via-white to-amber-50/60">
+        <div class="apple-card cp-competitor-banner rounded-2xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
           <div>
             <div class="flex items-center gap-2">
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Competitor Intelligence</span>
               <h3 class="text-lg font-bold text-slate-900">ការវិភាគសកម្មភាព និងវីដេអូរបស់ដៃគូប្រកួតប្រជែង</h3>
             </div>
             <p class="text-xs sm:text-sm text-slate-500 mt-1">
@@ -583,7 +549,7 @@
         </div>
 
         <div class="grid gap-4 lg:grid-cols-2">
-          <section class="apple-card rounded-2xl p-5">
+          <section class="apple-card cp-ranking rounded-2xl p-5">
             <h4 class="mb-3 text-base font-bold">Top 10 Videos</h4>
             <div id="competitor-top-videos" class="space-y-2"></div>
           </section>
@@ -601,8 +567,8 @@
               <p class="text-xs text-slate-500">មើលសកម្មភាព វីដេអូ និងចំនួន Views របស់ដៃគូ</p>
             </div>
           </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse min-w-[660px]">
+          <div class="cp-table-scroll">
+            <table class="cp-table cp-competitors w-full text-left" role="table">
               <thead>
                 <tr class="bg-slate-100 text-slate-700 text-xs font-semibold">
                   <th class="py-3 px-4 w-40">សប្តាហ៍ (Week)</th>
@@ -624,23 +590,13 @@
       <!-- ===================================================================== -->
       <!-- VIEW 4: INTERNAL & COMPETITOR BRANDS SETTINGS (ការកំណត់ Brands)       -->
       <!-- ===================================================================== -->
-      <section id="view-settings" class="hidden space-y-6">
+      <section id="view-settings" class="cp-view hidden space-y-6">
         
-        <button type="button" onclick="openCategoryManager()" class="cp-primary">គ្រប់គ្រងប្រភេទ (Manage Categories)</button>
-
-        <!-- Top Banner -->
-        <div class="apple-card rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-[#1e40af] to-[#172554] text-white">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-400 text-slate-950">Brand Configuration</span>
-              <h3 class="text-lg font-bold">ការកំណត់ Internal Brands & Competitor Brands</h3>
-            </div>
-            <p class="text-xs sm:text-sm text-emerald-100/85 mt-1">
-              គ្រប់គ្រងបញ្ជី Brand របស់ក្រុមហ៊ុនយើង និង Brand របស់ដៃគូប្រកួតប្រជែង ព្រមទាំងកំណត់កូដកាត់ (Shortcut Code) និងពណ៌សម្គាល់
-            </p>
-          </div>
-
-
+        <div class="cp-settings-toolbar">
+          <button type="button" onclick="openCategoryManager()" class="cp-primary">
+            <i data-lucide="sliders-horizontal" class="h-4 w-4"></i>
+            គ្រប់គ្រងប្រភេទ (Manage Categories)
+          </button>
         </div>
 
         <!-- Two Columns: Internal Brands vs Competitor Brands -->
@@ -650,36 +606,36 @@
           <div class="lg:col-span-6 apple-card rounded-2xl p-5 sm:p-6 space-y-5">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
               <div class="flex items-center gap-2.5">
-                <div class="w-9 h-9 rounded-2xl bg-emerald-50 text-[#1e40af] flex items-center justify-center">
+                <div class="w-9 h-9 rounded-2xl bg-emerald-50 text-[#116149] flex items-center justify-center">
                   <i data-lucide="shield-check" class="w-5 h-5"></i>
                 </div>
                 <div>
                   <h4 class="text-base font-bold text-slate-900">Internal Brands (ក្រុមហ៊ុនយើង)</h4>
-                  <p class="text-xs text-slate-500">បង្ហាញក្នុង Shortcut Bar ទី១ និងជម្រើសពេលបង្កើតកម្មវិធី</p>
+                  <p class="text-xs text-slate-500">Brand shortcuts and event assignments</p>
                 </div>
               </div>
-              <span id="internal-brands-count" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-[#1e40af] tabular-nums">0 Brands</span>
+              <span id="internal-brands-count" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-[#116149] tabular-nums">0 Brands</span>
             </div>
 
             <!-- Add / Edit Internal Brand Form (WITH CATEGORY) -->
             <form id="internal-brand-form" onsubmit="saveInternalBrand(event)" class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
               <input type="hidden" id="ib-edit-index" value="-1" />
               <div class="flex items-center justify-between">
-                <span id="ib-form-title" class="text-xs font-bold text-[#1e40af]">+ បន្ថែម Internal Brand ថ្មី</span>
+                <span id="ib-form-title" class="text-xs font-bold text-[#116149]">+ បន្ថែម Internal Brand ថ្មី</span>
                 <button type="button" id="ib-cancel-btn" onclick="resetInternalBrandForm()" class="hidden text-xs text-slate-500 hover:text-slate-800 underline cursor-pointer">បោះបង់</button>
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                 <div class="sm:col-span-4">
                   <label class="block text-[11px] font-semibold text-slate-600 mb-1">ឈ្មោះ Brand *</label>
-                  <input type="text" id="ib-name" required placeholder="ឧ. CAMBODIA BEER" class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af]" />
+                  <input type="text" id="ib-name" required placeholder="ឧ. CAMBODIA BEER" class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#116149]" />
                 </div>
                 <div class="sm:col-span-3">
                   <label class="block text-[11px] font-semibold text-slate-600 mb-1">Shortcut កូដ *</label>
-                  <input type="text" id="ib-code" required maxlength="8" placeholder="ឧ. CB" class="w-full px-3 py-2 text-xs uppercase font-bold bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af]" />
+                  <input type="text" id="ib-code" required maxlength="8" placeholder="ឧ. CB" class="w-full px-3 py-2 text-xs uppercase font-bold bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#116149]" />
                 </div>
                 <div class="sm:col-span-3">
                   <label class="block text-[11px] font-semibold text-slate-600 mb-1">ប្រភេទ (Category) *</label>
-                  <select id="ib-category" class="w-full px-2.5 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af]">
+                  <select id="ib-category" class="w-full px-2.5 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#116149]">
                     <option value="Beer">Beer</option>
                     <option value="Energy Drink">Energy Drink</option>
                     <option value="Soft Drink">Soft Drink</option>
@@ -689,7 +645,7 @@
                 </div>
                 <div class="sm:col-span-2 sm:self-end flex items-center gap-1.5">
                   <input type="color" id="ib-color" value="#1e40af" title="ពណ៌សម្គាល់" class="w-9 h-[34px] p-1 bg-white border border-slate-200 rounded-xl cursor-pointer shrink-0" />
-                  <button type="submit" id="ib-submit-btn" class="flex-1 py-2 px-2 rounded-xl bg-[#1e40af] hover:bg-[#172554] text-white text-xs font-bold cursor-pointer">
+                  <button type="submit" id="ib-submit-btn" class="flex-1 py-2 px-2 rounded-xl bg-[#116149] hover:bg-[#103d30] text-white text-xs font-bold cursor-pointer">
                     បន្ថែម
                   </button>
                 </div>
@@ -697,7 +653,7 @@
             </form>
 
             <!-- Internal Brands List -->
-            <div id="internal-brands-list" class="space-y-2 max-h-[430px] overflow-y-auto pr-1">
+            <div id="internal-brands-list" class="cp-brand-list space-y-2">
               <!-- Populated dynamically -->
             </div>
           </div>
@@ -711,7 +667,7 @@
                 </div>
                 <div>
                   <h4 class="text-base font-bold text-slate-900">Competitor Brands (ដៃគូប្រកួតប្រជែង)</h4>
-                  <p class="text-xs text-slate-500">បង្ហាញក្នុង Shortcut Bar ទី២ និងទម្រង់កត់ត្រាដៃគូ</p>
+                  <p class="text-xs text-slate-500">Brands available when recording competitor activity</p>
                 </div>
               </div>
               <span id="comp-brands-count" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 tabular-nums">0 Brands</span>
@@ -753,7 +709,7 @@
             </form>
 
             <!-- Competitor Brands List -->
-            <div id="comp-brands-list" class="space-y-2 max-h-[430px] overflow-y-auto pr-1">
+            <div id="comp-brands-list" class="cp-brand-list space-y-2">
               <!-- Populated dynamically -->
             </div>
           </div>
@@ -769,7 +725,7 @@
     <div class="bg-white w-full max-w-2xl h-full shadow-2xl flex flex-col drawer-slide-in">
       
       <!-- Drawer Top Header -->
-      <div class="px-6 py-4 bg-gradient-to-r from-[#1e40af] to-[#172554] text-white flex items-start justify-between gap-3 shrink-0">
+      <div class="px-6 py-4 bg-gradient-to-r from-[#116149] to-[#103d30] text-white flex items-start justify-between gap-3 shrink-0">
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
             <span id="drawer-entity-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-amber-400 text-slate-950">Our Event</span>
@@ -794,7 +750,7 @@
         <!-- Add / Edit Video Card -->
         <form id="video-item-form" onsubmit="saveVideoItem(event)" class="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 space-y-3">
           <div class="flex items-center justify-between">
-            <h4 id="video-form-heading" class="text-xs sm:text-sm font-bold text-[#1e40af] flex items-center gap-1.5">
+            <h4 id="video-form-heading" class="text-xs sm:text-sm font-bold text-[#116149] flex items-center gap-1.5">
               <i data-lucide="plus-circle" class="w-4 h-4 text-amber-600"></i>
               <span>បន្ថែមវីដេអូថ្មីទៅក្នុង Brand Page</span>
             </h4>
@@ -808,17 +764,17 @@
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
             <div class="sm:col-span-5">
               <label class="block text-[11px] font-semibold text-slate-700 mb-1">ឈ្មោះផេក / ម្ចាស់វីដេអូ</label>
-              <input type="text" id="video-name" placeholder="ឧ. Cambodia Beer Official ឬ ឈ្មោះ KOL..." class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af]" />
+              <input type="text" id="video-name" placeholder="ឧ. Cambodia Beer Official ឬ ឈ្មោះ KOL..." class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#116149]" />
             </div>
 
             <div class="sm:col-span-4">
               <label class="block text-[11px] font-semibold text-slate-700 mb-1">ចំនួនអ្នកមើល (Views)</label>
-              <input type="number" id="video-views" min="0" placeholder="ឧ. 125000" class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af] tabular-nums" />
+              <input type="number" id="video-views" min="0" placeholder="ឧ. 125000" class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#116149] tabular-nums" />
             </div>
 
             <div class="sm:col-span-3">
               <label class="block text-[11px] font-semibold text-slate-700 mb-1">Platform</label>
-              <select id="video-platform" class="w-full px-2.5 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af]">
+              <select id="video-platform" class="w-full px-2.5 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#116149]">
                 <option value="Facebook">Facebook</option>
                 <option value="TikTok">TikTok</option>
                 <option value="YouTube">YouTube</option>
@@ -830,13 +786,13 @@
           <div class="flex flex-col sm:flex-row gap-2.5">
             <div class="flex-1">
               <label class="block text-[11px] font-semibold text-slate-700 mb-1">តំណភ្ជាប់វីដេអូ (Video URL Link) *</label>
-              <input type="url" id="video-url" required placeholder="https://www.facebook.com/... ឬ https://www.tiktok.com/..." class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af]" />
+              <input type="url" id="video-url" required placeholder="https://www.facebook.com/... ឬ https://www.tiktok.com/..." class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#116149]" />
             </div>
             <div class="flex flex-wrap gap-2 sm:self-end">
-              <button type="button" id="btn-fetch-video" onclick="fillVideoMetrics()" class="rounded-xl border border-blue-200 bg-white px-3 py-2 text-xs font-bold text-blue-800 disabled:opacity-50">
+              <button type="button" id="btn-fetch-video" onclick="fillVideoMetrics()" class="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-bold text-emerald-800 disabled:opacity-50">
                 Scrape Video Metrics
               </button>
-              <button type="submit" id="btn-submit-video" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-[#1e40af] hover:bg-[#172554] text-white text-xs font-bold shadow-xs transition cursor-pointer">
+              <button type="submit" id="btn-submit-video" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-[#116149] hover:bg-[#103d30] text-white text-xs font-bold shadow-xs transition cursor-pointer">
                 បញ្ចូលវីដេអូ (Add Video)
               </button>
             </div>
@@ -850,7 +806,7 @@
             <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider" id="drawer-list-title">
               បញ្ជីវីដេអូទាំងអស់ (0 វីដេអូ)
             </h4>
-            <span class="text-xs font-bold text-[#1e40af] tabular-nums" id="drawer-channel-views-sum">0 Views</span>
+            <span class="text-xs font-bold text-[#116149] tabular-nums" id="drawer-channel-views-sum">0 Views</span>
           </div>
 
           <div id="drawer-video-list" class="space-y-2">
@@ -863,7 +819,7 @@
       <!-- Drawer Footer -->
       <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
         <span class="text-xs text-slate-500">ទិន្នន័យរក្សាទុកដោយស្វ័យប្រវត្តិ</span>
-        <button onclick="closeVideoDrawer()" class="px-5 py-2 rounded-xl bg-[#1e40af] text-white text-xs font-bold hover:bg-[#172554] cursor-pointer">
+        <button onclick="closeVideoDrawer()" class="px-5 py-2 rounded-xl bg-[#116149] text-white text-xs font-bold hover:bg-[#103d30] cursor-pointer">
           រួចរាល់ (Done)
         </button>
       </div>
@@ -873,7 +829,7 @@
   <!-- ==================== MODAL 1: ADD / EDIT MULTI-BRAND EVENT ==================== -->
   <div id="event-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden my-8">
-      <div class="px-6 py-4 bg-gradient-to-r from-[#1e40af] to-[#172554] text-white flex items-center justify-between">
+      <div class="px-6 py-4 bg-gradient-to-r from-[#116149] to-[#103d30] text-white flex items-center justify-between">
         <div>
           <h3 id="event-modal-title" class="text-base sm:text-lg font-bold">បង្កើតកម្មវិធីថ្មី (Multi-Brand Event)</h3>
           <p class="text-xs text-emerald-200">អាចជ្រើសរើស Brand ច្រើនក្នុងកម្មវិធីតែមួយ រួចបញ្ចូលវីដេអូតាមផេកនីមួយៗ</p>
@@ -885,7 +841,7 @@
 
       <form id="event-form" onsubmit="saveEventEntry(event)" class="p-6 space-y-4">
         <input type="hidden" id="entry-id" />
-        <button type="button" id="open-event-import" onclick="openEventImport()" class="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800">នាំចូលពី Excel (Import Excel)</button>
+        <button type="button" id="open-event-import" onclick="openEventImport()" class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">នាំចូលពី Excel (Import Excel)</button>
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label class="block text-xs font-semibold text-slate-700">ថ្ងៃចាប់ផ្តើម (Start Date)
@@ -899,7 +855,7 @@
           <select id="entry-category" required class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"></select>
         </label>
 
-        <button type="button" onclick="openCategoryManager()" class="text-xs font-bold text-blue-800 hover:underline">គ្រប់គ្រងប្រភេទ (Manage Categories)</button>
+        <button type="button" onclick="openCategoryManager()" class="text-xs font-bold text-emerald-800 hover:underline">គ្រប់គ្រងប្រភេទ (Manage Categories)</button>
 
         <!-- Multi-Brand Selection Checkboxes -->
         <div>
@@ -911,7 +867,7 @@
 
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">ឈ្មោះកម្មវិធី (Event Name) *</label>
-          <input type="text" id="entry-event" required placeholder="ឧ. Kun Khmer World Championship & Concert" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af]" />
+          <input type="text" id="entry-event" required placeholder="ឧ. Kun Khmer World Championship & Concert" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#116149]" />
         </div>
 
         <label class="block text-xs font-semibold text-slate-700">ទីតាំង (Location)
@@ -920,12 +876,12 @@
 
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">កំណត់សម្គាល់ (Remark)</label>
-          <input type="text" id="entry-remark" placeholder="បញ្ចូលព័ត៌មានបន្ថែម..." class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af]" />
+          <input type="text" id="entry-remark" placeholder="បញ្ចូលព័ត៌មានបន្ថែម..." class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#116149]" />
         </div>
 
         <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
           <button type="button" onclick="closeEventModal()" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 cursor-pointer">បោះបង់</button>
-          <button type="submit" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-[#1e40af] hover:bg-[#172554] shadow-sm cursor-pointer">រក្សាទុក & បញ្ចូលវីដេអូ</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-[#116149] hover:bg-[#103d30] shadow-sm cursor-pointer">រក្សាទុក & បញ្ចូលវីដេអូ</button>
         </div>
       </form>
     </div>
@@ -1041,7 +997,7 @@
     <ul id="category-list" class="space-y-2"></ul>
   </dialog>
 
-  <div id="toast-banner" role="status" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 rounded-2xl bg-[#172554] px-4 py-3 text-xs font-medium text-white shadow-xl sm:text-sm">
+  <div id="toast-banner" role="status" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 rounded-2xl bg-[#103d30] px-4 py-3 text-xs font-medium text-white shadow-xl sm:text-sm">
     <span id="toast-message"></span>
   </div>
 
@@ -1145,7 +1101,7 @@
     ];
 
     const CHANNELS = [
-      { key: 'brandPage', label: 'Brand Page', khLabel: 'Brand Page', badgeBg: 'bg-emerald-50 text-[#1e40af] border-emerald-200' },
+      { key: 'brandPage', label: 'Brand Page', khLabel: 'Brand Page', badgeBg: 'bg-emerald-50 text-[#116149] border-emerald-200' },
       { key: 'kolPage', label: 'Artist / KOL', khLabel: 'Artist / KOL', badgeBg: 'bg-amber-50 text-amber-800 border-amber-200' },
       { key: 'adminPage', label: 'Admin Page', khLabel: 'Admin Page', badgeBg: 'bg-sky-50 text-sky-800 border-sky-200' },
       { key: 'ghostAccount', label: 'Ghost Account', khLabel: 'Ghost Account', badgeBg: 'bg-purple-50 text-purple-800 border-purple-200' }
@@ -1282,27 +1238,29 @@
 
     function switchView(viewName, notifyParent = true) {
       currentView = viewName;
+      document.body.dataset.view = viewName;
       document.getElementById('overview-filters').hidden = viewName !== 'overview';
       if (notifyParent) {
         window.parent.postMessage({ type: 'content-pulse:view-change', view: viewName }, '*');
       }
       toggleMobileSidebar(false);
+      window.scrollTo(0, 0);
 
       const meta = {
         overview: {
-          title: 'Internal · ទិដ្ឋភាពទូទៅ & វិភាគ (Overview & Analytics)',
+          title: 'Overview & Analytics',
           subtitle: 'តាមដានចំនួនវីដេអូ និងចំនួនអ្នកទស្សនា (Views) ព្រមទាំង Top 10 និង Below 10 Videos'
         },
         matrix: {
-          title: 'តារាងតាមដានកម្មវិធី (Weekly Event Content Matrix)',
+          title: 'Weekly Event Matrix',
           subtitle: 'បង្ហាញបញ្ជីវីដេអូទាំងអស់ជាមួយ Highlight TOP / BELOW'
         },
         competitor: {
-          title: 'វិភាគសកម្មភាពដៃគូប្រកួតប្រជែង (Competitor Intelligence)',
-          subtitle: 'ប្រៀបធៀបចំនួនវីដេអូ និងចំនួនអ្នកមើលរបស់ក្រុមហ៊ុនយើង ជាមួយដៃគូប្រកួតប្រជែងប្រចាំសប្តាហ៍'
+          title: 'Competitor Intelligence',
+          subtitle: 'សកម្មភាព និងលទ្ធផលប្រចាំសប្តាហ៍របស់ដៃគូ'
         },
         settings: {
-          title: 'ការកំណត់ Internal Brands & Competitor Brands',
+          title: 'Brand Settings',
           subtitle: 'គ្រប់គ្រងឈ្មោះ Brand កូដកាត់ (Shortcut Code) Category និងពណ៌សម្គាល់'
         }
       };
@@ -1608,7 +1566,7 @@
       const allBtn = `
         <button onclick="selectBrandFilter('ALL')" class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold transition cursor-pointer border ${
           allActive
-            ? 'bg-[#1e40af] text-white border-[#1e40af] shadow-2xs'
+            ? 'bg-[#116149] text-white border-[#116149] shadow-2xs'
             : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:text-slate-900'
         }">
           <span>ALL</span>
@@ -1620,7 +1578,7 @@
         return `
           <button onclick="selectBrandFilter('${b.name.replace(/'/g, "\\'")}')" title="${b.name} (${b.category || 'Beer'})" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition cursor-pointer border ${
             active
-              ? 'bg-[#1e40af] text-white border-[#1e40af] shadow-2xs'
+              ? 'bg-[#116149] text-white border-[#116149] shadow-2xs'
               : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
           }">
             <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color: ${active ? '#fbbf24' : b.color}"></span>
@@ -1688,10 +1646,10 @@
       const btnViews = document.getElementById('btn-chart-views');
       const btnVideos = document.getElementById('btn-chart-videos');
       if (mode === 'views') {
-        btnViews.className = 'px-3 py-1 rounded-lg bg-[#1e40af] text-white cursor-pointer transition';
+        btnViews.className = 'px-3 py-1 rounded-lg bg-[#116149] text-white cursor-pointer transition';
         btnVideos.className = 'px-3 py-1 rounded-lg text-slate-600 cursor-pointer transition';
       } else {
-        btnVideos.className = 'px-3 py-1 rounded-lg bg-[#1e40af] text-white cursor-pointer transition';
+        btnVideos.className = 'px-3 py-1 rounded-lg bg-[#116149] text-white cursor-pointer transition';
         btnViews.className = 'px-3 py-1 rounded-lg text-slate-600 cursor-pointer transition';
       }
       renderOverviewCharts(getFilteredEvents(true));
@@ -1726,10 +1684,10 @@
 
           <div class="flex items-center gap-2.5 shrink-0">
             <div class="text-right tabular-nums">
-              <span class="text-xs sm:text-sm font-bold ${isTop ? 'text-[#1e40af]' : 'text-rose-700'} block">${formatExact(v.views)}</span>
+              <span class="text-xs sm:text-sm font-bold ${isTop ? 'text-[#116149]' : 'text-rose-700'} block">${formatExact(v.views)}</span>
               <span class="text-[10px] text-slate-400">Views</span>
             </div>
-            <a href="${escapeVideoText(publicVideoUrl(v.url))}" target="_blank" rel="noopener noreferrer" title="បើកមើលវីដេអូ" class="p-2 rounded-xl bg-white hover:bg-[#1e40af] text-slate-600 hover:text-white border border-slate-200 transition">
+            <a href="${escapeVideoText(publicVideoUrl(v.url))}" target="_blank" rel="noopener noreferrer" title="បើកមើលវីដេអូ" class="p-2 rounded-xl bg-white hover:bg-[#116149] text-slate-600 hover:text-white border border-slate-200 transition">
               <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
             </a>
           </div>
@@ -1791,9 +1749,9 @@
       document.getElementById('overview-no-videos').hidden = events.length === 0 || totalVideos > 0;
       document.getElementById('overview-detail').hidden = totalVideos === 0;
       document.getElementById('kpi-events-count').textContent = events.length;
-      document.getElementById('kpi-events-breakdown').innerHTML = [...catCounts].map(([category, count]) =>
+      document.getElementById('kpi-events-breakdown').innerHTML = [...catCounts].filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1]).map(([category, count]) =>
         `<span class="rounded-lg bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">${escapeVideoText(category)}: ${count}</span>`
-      ).join('');
+      ).join('') || '<span class="text-slate-500">No events in this view.</span>';
 
       document.getElementById('kpi-videos-count').textContent = formatExact(totalVideos);
       const avgVids = events.length > 0 ? (totalVideos / events.length).toFixed(1) : 0;
@@ -1811,7 +1769,7 @@
       document.getElementById('kpi-top-brand').textContent = topBrandEntry?.[1] > 0 ? `${topBrandEntry[0]} (${formatViews(topBrandEntry[1])})` : '—';
 
       const channelCardMeta = [
-        { key: 'brandPage', title: 'Brand Page', desc: 'ផេកផ្លូវការរបស់ Brand', icon: 'award', color: 'bg-emerald-50 text-[#1e40af]' },
+        { key: 'brandPage', title: 'Brand Page', desc: 'ផេកផ្លូវការរបស់ Brand', icon: 'award', color: 'bg-emerald-50 text-[#116149]' },
         { key: 'kolPage', title: 'Artist / KOL', desc: 'តារា & Influencer', icon: 'mic-2', color: 'bg-amber-50 text-amber-700' },
         { key: 'adminPage', title: 'Admin Page', desc: 'ផេកព័ត៌មាន & សហគមន៍', icon: 'megaphone', color: 'bg-sky-50 text-sky-700' },
         { key: 'ghostAccount', title: 'Ghost Account', desc: 'គណនីជំនួយរបស់ក្រុមការងារ', icon: 'users', color: 'bg-purple-50 text-purple-700' }
@@ -1889,7 +1847,7 @@
             datasets: [{
               label: brandChartMode === 'views' ? 'Views សរុប' : 'ចំនួនវីដេអូ (Videos)',
               data: dataVals,
-              backgroundColor: brandChartMode === 'views' ? '#1e40af' : '#0f766e',
+              backgroundColor: brandChartMode === 'views' ? '#13775e' : '#477c9b',
               borderRadius: 10,
               maxBarThickness: 42
             }]
@@ -1937,7 +1895,7 @@
             labels: ['Brand Page', 'Artist / KOL', 'Admin Page', 'Ghost Account'],
             datasets: [{
               data: [chSums.brandPage, chSums.kolPage, chSums.adminPage, chSums.ghostAccount],
-              backgroundColor: ['#1d4ed8', '#0f766e', '#64748b', '#6366f1'],
+              backgroundColor: ['#13775e', '#477c9b', '#bd8a55', '#8177a6'],
               borderWidth: 2,
               borderColor: '#ffffff'
             }]
@@ -1964,10 +1922,10 @@
       const st = getChannelStats(videosObj, channelKey);
 
       return `
-        <div onclick="openVideoDrawer('${entityType}', '${entityId}', '${channelKey}')" class="group p-2.5 rounded-2xl border border-slate-200/80 bg-white hover:border-[#1e40af] hover:shadow-xs transition cursor-pointer space-y-2">
+        <div onclick="openVideoDrawer('${entityType}', '${entityId}', '${channelKey}')" class="group p-2.5 rounded-2xl border border-slate-200/80 bg-white hover:border-[#116149] hover:shadow-xs transition cursor-pointer space-y-2">
           <!-- Cell Header: Total Videos & Total Channel Views -->
           <div class="flex items-center justify-between gap-1 pb-1.5 border-b border-slate-100">
-            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-50 text-[#1e40af] tabular-nums">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-50 text-[#116149] tabular-nums">
               <i data-lucide="video" class="w-3 h-3"></i>
               ${st.count} វីដេអូ
             </span>
@@ -1984,7 +1942,7 @@
 
                 let rowClass = 'bg-slate-50/90 hover:bg-emerald-50/60 border-slate-200/60';
                 let badgeHtml = '';
-                let viewsTextClass = 'text-[#1e40af]';
+                let viewsTextClass = 'text-[#116149]';
 
                 if (isTop) {
                   rowClass = 'bg-amber-50/90 hover:bg-amber-100/80 border-amber-300 shadow-2xs';
@@ -2008,7 +1966,7 @@
                         <i data-lucide="eye" class="w-2.5 h-2.5 opacity-70"></i>
                         ${formatExact(v.views)}
                       </span>
-                      <a href="${escapeVideoText(publicVideoUrl(v.url))}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="បើកតំណភ្ជាប់វីដេអូ (${escapeVideoText(v.name)})" class="p-1 rounded-md bg-white hover:bg-[#1e40af] text-[#1e40af] hover:text-white border border-slate-200/80 transition">
+                      <a href="${escapeVideoText(publicVideoUrl(v.url))}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="បើកតំណភ្ជាប់វីដេអូ (${escapeVideoText(v.name)})" class="p-1 rounded-md bg-white hover:bg-[#116149] text-[#116149] hover:text-white border border-slate-200/80 transition">
                         <i data-lucide="external-link" class="w-2.5 h-2.5"></i>
                       </a>
                     </div>
@@ -2019,7 +1977,7 @@
           ` : ''}
 
           <!-- Add Video Trigger -->
-          <div class="pt-0.5 text-[11px] font-semibold text-slate-400 group-hover:text-[#1e40af] flex items-center justify-center gap-1">
+          <div class="pt-0.5 text-[11px] font-semibold text-slate-400 group-hover:text-[#116149] flex items-center justify-center gap-1">
             <i data-lucide="plus-circle" class="w-3 h-3"></i>
             <span>+ បន្ថែម / កែប្រែវីដេអូ</span>
           </div>
@@ -2042,7 +2000,7 @@
               <div class="flex flex-col items-center gap-2">
                 <i data-lucide="folder-open" class="w-9 h-9 text-slate-300"></i>
                 <p class="text-sm font-semibold text-slate-600">មិនទាន់មានកម្មវិធីសម្រាប់សប្តាហ៍ ឬ Brand ដែលបានជ្រើសរើសទេ</p>
-                <button onclick="openEventModal()" class="mt-1 px-4 py-2 rounded-xl bg-[#1e40af] text-white text-xs font-bold cursor-pointer">+ បង្កើតកម្មវិធីថ្មី</button>
+                <button onclick="openEventModal()" class="mt-1 px-4 py-2 rounded-xl bg-[#116149] text-white text-xs font-bold cursor-pointer">+ បង្កើតកម្មវិធីថ្មី</button>
               </div>
             </td>
           </tr>
@@ -2070,13 +2028,13 @@
         });
 
         const catBadge = ev.category === 'Regular'
-          ? 'bg-emerald-50 text-[#1e40af] border-emerald-200'
+          ? 'bg-emerald-50 text-[#116149] border-emerald-200'
           : ev.category === 'Sponsor'
             ? 'bg-amber-50 text-amber-800 border-amber-200'
             : 'bg-purple-50 text-purple-800 border-purple-200';
 
         return `
-          <tr class="hover:bg-slate-50/80 transition align-top">
+          <tr class="cp-event-row align-top" role="row">
             <td class="py-3.5 px-3 text-center font-bold text-slate-500 tabular-nums">${idx + 1}</td>
 
             <!-- Multi-Brand Shortcut Pills -->
@@ -2104,14 +2062,14 @@
                 <span>${escapeVideoText([ev.location, ev.zone].filter(Boolean).join(' · '))}</span>
               </div>
               <div class="mt-1 text-[11px] text-slate-500">${ev.startDate ? `${ev.startDate} – ${ev.endDate}` : wMeta.shortRange}</div>
-              <div class="mt-2 text-xs font-bold text-blue-800">${formatExact(evTotals.totalViews)} views · ${evTotals.totalVideos} videos</div>
+              <div class="mt-2 text-xs font-bold text-emerald-800">${formatExact(evTotals.totalViews)} views · ${evTotals.totalVideos} videos</div>
             </td>
 
             <td class="py-3.5 px-3">
               <span class="inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${catBadge}">${escapeVideoText(ev.category)}</span>
               <div class="mt-2">
                 <button type="button" data-event-id="${escapeVideoText(ev.id)}" onclick="openEventStatus(this.dataset.eventId)"
-                  class="rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold hover:border-blue-400 ${ev.status === 'cancelled' ? 'bg-rose-50 text-rose-800' : ['delayed', 'tentative'].includes(ev.status) ? 'bg-amber-50 text-amber-800' : ev.status === 'confirmed' ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-50 text-slate-700'}">
+                  class="rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold hover:border-emerald-400 ${ev.status === 'cancelled' ? 'bg-rose-50 text-rose-800' : ['delayed', 'tentative'].includes(ev.status) ? 'bg-amber-50 text-amber-800' : ev.status === 'confirmed' ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-50 text-slate-700'}">
                   Status: ${EVENT_STATUS_LABELS[ev.status] || EVENT_STATUS_LABELS.scheduled}
                 </button>
                 ${ev.status === 'delayed' && ev.delays?.length ? `<p class="mt-1 text-[11px] text-slate-500">Was ${escapeVideoText(ev.delays.at(-1).fromStartDate)} – ${escapeVideoText(ev.delays.at(-1).fromEndDate)}</p>` : ''}
@@ -2119,16 +2077,16 @@
             </td>
 
             <!-- 4 Multi-Video Cells (ALL Videos Displayed + Top/Below Highlighted) -->
-            <td class="py-3 px-2.5 border-l border-slate-100">${renderChannelCellPreview('event', ev.id, ev.videos, 'brandPage', thresholds)}</td>
-            <td class="py-3 px-2.5 border-l border-slate-100">${renderChannelCellPreview('event', ev.id, ev.videos, 'kolPage', thresholds)}</td>
-            <td class="py-3 px-2.5 border-l border-slate-100">${renderChannelCellPreview('event', ev.id, ev.videos, 'adminPage', thresholds)}</td>
-            <td class="py-3 px-2.5 border-l border-slate-100">${renderChannelCellPreview('event', ev.id, ev.videos, 'ghostAccount', thresholds)}</td>
+            <td class="cp-channel-cell" data-label="Brand Page">${renderChannelCellPreview('event', ev.id, ev.videos, 'brandPage', thresholds)}</td>
+            <td class="cp-channel-cell" data-label="Artist / KOL">${renderChannelCellPreview('event', ev.id, ev.videos, 'kolPage', thresholds)}</td>
+            <td class="cp-channel-cell" data-label="Admin Page">${renderChannelCellPreview('event', ev.id, ev.videos, 'adminPage', thresholds)}</td>
+            <td class="cp-channel-cell" data-label="Ghost Account">${renderChannelCellPreview('event', ev.id, ev.videos, 'ghostAccount', thresholds)}</td>
 
             <!-- Remark & Actions -->
             <td class="py-3.5 px-3">
               <p class="text-xs text-slate-600 leading-relaxed mb-2">${escapeVideoText(ev.remark || '-')}</p>
               <div class="flex items-center gap-1.5">
-                <button onclick="openVideoDrawer('event', '${ev.id}', 'brandPage')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-[#1e40af] text-[#1e40af] hover:text-white text-[11px] font-bold transition cursor-pointer">
+                <button onclick="openVideoDrawer('event', '${ev.id}', 'brandPage')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-[#116149] text-[#116149] hover:text-white text-[11px] font-bold transition cursor-pointer">
                   គ្រប់គ្រងវីដេអូ
                 </button>
                 <button onclick="openEventModal('${ev.id}')" title="កែប្រែកម្មវិធី" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer">
@@ -2150,19 +2108,19 @@
         <tr>
           <td colspan="4" class="py-3.5 px-4 text-slate-800">Weekly total · ${formatExact(grandViews)} views · ${grandVideos} videos</td>
           <td class="py-3.5 px-3 text-center border-l border-amber-200 tabular-nums">
-            <span class="text-[#1e40af] block">${formatViews(totals.brandPage.views)} Views</span>
+            <span class="text-[#116149] block">${formatViews(totals.brandPage.views)} Views</span>
             <span class="text-[11px] font-semibold text-slate-600">${totals.brandPage.count} វីដេអូ</span>
           </td>
           <td class="py-3.5 px-3 text-center border-l border-amber-200 tabular-nums">
-            <span class="text-[#1e40af] block">${formatViews(totals.kolPage.views)} Views</span>
+            <span class="text-[#116149] block">${formatViews(totals.kolPage.views)} Views</span>
             <span class="text-[11px] font-semibold text-slate-600">${totals.kolPage.count} វីដេអូ</span>
           </td>
           <td class="py-3.5 px-3 text-center border-l border-amber-200 tabular-nums">
-            <span class="text-[#1e40af] block">${formatViews(totals.adminPage.views)} Views</span>
+            <span class="text-[#116149] block">${formatViews(totals.adminPage.views)} Views</span>
             <span class="text-[11px] font-semibold text-slate-600">${totals.adminPage.count} វីដេអូ</span>
           </td>
           <td class="py-3.5 px-3 text-center border-l border-amber-200 tabular-nums">
-            <span class="text-[#1e40af] block">${formatViews(totals.ghostAccount.views)} Views</span>
+            <span class="text-[#116149] block">${formatViews(totals.ghostAccount.views)} Views</span>
             <span class="text-[11px] font-semibold text-slate-600">${totals.ghostAccount.count} វីដេអូ</span>
           </td>
           <td class="py-3.5 px-3 text-xs font-medium text-slate-600">${events.length} កម្មវិធី</td>
@@ -2280,7 +2238,7 @@
         label.textContent = category;
         const rename = document.createElement('button');
         rename.type = 'button';
-        rename.className = 'rounded-md bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-800';
+        rename.className = 'rounded-md bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-800';
         rename.textContent = 'Rename';
         rename.onclick = () => {
           editingCategory = category;
@@ -2345,7 +2303,7 @@
       document.getElementById('internal-brands-count').textContent = `${appState.internalBrands.length} Brands`;
       const ibListEl = document.getElementById('internal-brands-list');
       ibListEl.innerHTML = appState.internalBrands.map((b, idx) => `
-        <div class="p-3 rounded-2xl bg-white border border-slate-200/80 hover:border-[#1e40af]/40 flex items-center justify-between gap-3">
+        <div class="p-3 rounded-2xl bg-white border border-slate-200/80 hover:border-[#116149]/40 flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
             <span class="w-8 h-8 rounded-xl text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs" style="background-color: ${b.color}">
               ${b.code}
@@ -2353,13 +2311,13 @@
             <div class="min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
                 <p class="text-xs sm:text-sm font-bold text-slate-900 truncate">${b.name}</p>
-                <span class="px-2 py-0.2 rounded-md text-[10px] font-semibold bg-emerald-50 text-[#1e40af] border border-emerald-200/80">${b.category || 'Beer'}</span>
+                <span class="px-2 py-0.2 rounded-md text-[10px] font-semibold bg-emerald-50 text-[#116149] border border-emerald-200/80">${b.category || 'Beer'}</span>
               </div>
-              <p class="text-[11px] text-slate-500">Shortcut Code: <span class="font-bold text-[#1e40af]">[${b.code}]</span></p>
+              <p class="text-[11px] text-slate-500">Shortcut Code: <span class="font-bold text-[#116149]">[${b.code}]</span></p>
             </div>
           </div>
           <div class="flex items-center gap-1 shrink-0">
-            <button onclick="editInternalBrand(${idx})" title="កែប្រែ" class="p-1.5 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-[#1e40af] transition cursor-pointer">
+            <button onclick="editInternalBrand(${idx})" title="កែប្រែ" class="p-1.5 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-[#116149] transition cursor-pointer">
               <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
             </button>
             <button onclick="deleteInternalBrand(${idx})" title="លុប" class="p-1.5 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 transition cursor-pointer">
@@ -2582,7 +2540,7 @@
         return `
           <button onclick="switchDrawerChannel('${ch.key}')" class="p-2.5 rounded-xl text-left transition cursor-pointer border ${
             active
-              ? 'bg-[#1e40af] text-white border-[#1e40af] shadow-xs'
+              ? 'bg-[#116149] text-white border-[#116149] shadow-xs'
               : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
           }">
             <div class="text-[11px] font-bold truncate">${ch.label}</div>
@@ -2613,7 +2571,7 @@
         `;
       } else {
         listEl.innerHTML = chStats.list.map((v, idx) => `
-          <div class="p-3.5 rounded-2xl bg-white border border-slate-200/90 hover:border-[#1e40af]/50 transition flex items-start justify-between gap-3">
+          <div class="p-3.5 rounded-2xl bg-white border border-slate-200/90 hover:border-[#116149]/50 transition flex items-start justify-between gap-3">
             <div class="min-w-0 space-y-1">
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="w-5 h-5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-bold flex items-center justify-center tabular-nums">${idx + 1}</span>
@@ -2621,7 +2579,7 @@
                 <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600">${v.platform || 'Facebook'}</span>
               </div>
               <div class="flex items-center gap-3 text-xs pl-7">
-                <span class="inline-flex items-center gap-1 font-bold text-[#1e40af] tabular-nums">
+                <span class="inline-flex items-center gap-1 font-bold text-[#116149] tabular-nums">
                   <i data-lucide="eye" class="w-3.5 h-3.5"></i>
                   ${formatExact(v.views)} Views
                 </span>
@@ -2633,7 +2591,7 @@
             </div>
 
             <div class="flex items-center gap-1 shrink-0">
-              <a href="${escapeVideoText(publicVideoUrl(v.url))}" target="_blank" rel="noopener noreferrer" title="បើកមើលវីដេអូ" class="p-1.5 rounded-xl bg-emerald-50 hover:bg-[#1e40af] text-[#1e40af] hover:text-white transition">
+              <a href="${escapeVideoText(publicVideoUrl(v.url))}" target="_blank" rel="noopener noreferrer" title="បើកមើលវីដេអូ" class="p-1.5 rounded-xl bg-emerald-50 hover:bg-[#116149] text-[#116149] hover:text-white transition">
                 <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
               </a>
               <button onclick="editVideoItem(${idx})" title="កែប្រែ" class="p-1.5 rounded-xl bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-800 transition cursor-pointer">
@@ -2891,10 +2849,10 @@
       brandsBox.innerHTML = appState.internalBrands.map(b => {
         const checked = selectedBrands.includes(b.name) ? 'checked' : '';
         return `
-          <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-[#1e40af] cursor-pointer text-xs font-semibold text-slate-800">
-            <input type="checkbox" name="event-brands" value="${b.name}" ${checked} class="w-3.5 h-3.5 accent-[#1e40af] rounded" />
+          <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-[#116149] cursor-pointer text-xs font-semibold text-slate-800">
+            <input type="checkbox" name="event-brands" value="${b.name}" ${checked} class="w-3.5 h-3.5 accent-[#116149] rounded" />
             <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${b.color}"></span>
-            <span class="font-bold text-[#1e40af]">[${b.code}]</span>
+            <span class="font-bold text-[#116149]">[${b.code}]</span>
             <span class="truncate">${b.name}</span>
           </label>
         `;

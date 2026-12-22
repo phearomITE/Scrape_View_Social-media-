@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { isContentPulseView } from './views.js';
 import { fetchContentPulseVideoMetrics } from '../lib/api.js';
 import { readEventWorkbook } from './eventWorkbook.js';
 import dashboardHtml from './content-pulse.html?raw';
+import dashboardStyles from './dashboard.css?raw';
 
 export default function ContentPulsePage({ view, onViewChange, ownerEmail, brightData, onPostTracked }) {
   const frameRef = useRef(null);
   const videoLookupRef = useRef(null);
+  const reduceMotion = useReducedMotion();
   const storageKey = `content-pulse:${ownerEmail}`;
   const [storageError, setStorageError] = useState(false);
   const [documentHtml] = useState(() => {
@@ -18,7 +21,9 @@ export default function ContentPulsePage({ view, onViewChange, ownerEmail, brigh
     }
 
     const initialState = JSON.stringify({ savedState, view }).replace(/</g, '\\u003c');
-    return dashboardHtml.replace('/* Dashboard state */', () => `const initialState = ${initialState};`);
+    return dashboardHtml
+      .replace('/* ContentPulse styles */', () => dashboardStyles)
+      .replace('/* Dashboard state */', () => `const initialState = ${initialState};`);
   });
 
   useEffect(() => {
@@ -90,7 +95,11 @@ export default function ContentPulsePage({ view, onViewChange, ownerEmail, brigh
   }, [view]);
 
   return (
-    <div>
+    <motion.div
+      initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: reduceMotion ? 0 : 0.24, ease: 'easeOut' }}
+    >
       {storageError && (
         <p role="alert" className="mb-2 text-sm text-rose-600">
           ContentPulse could not save your changes to this browser.
@@ -102,8 +111,8 @@ export default function ContentPulsePage({ view, onViewChange, ownerEmail, brigh
         sandbox="allow-scripts allow-forms allow-downloads allow-popups allow-popups-to-escape-sandbox"
         srcDoc={documentHtml}
         onLoad={showSelectedView}
-        className="h-[calc(100dvh-8rem)] min-h-[32rem] w-full rounded-xl border border-slate-200 dark:border-white/10"
+        className="block h-[calc(100dvh-7rem)] min-h-[25rem] w-full rounded-2xl border border-slate-200 bg-[#f4f7f5] shadow-sm dark:border-white/10 sm:h-[calc(100dvh-8rem)]"
       />
-    </div>
+    </motion.div>
   );
 }
