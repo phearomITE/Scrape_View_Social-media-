@@ -74,3 +74,28 @@ test('ContentPulse rejects unauthorized, invalid, and unavailable metrics lookup
   assert.equal(response.status, 502);
   assert.match((await response.json()).error, /did not return a public view count/);
 });
+
+test('Competitor marketing analysis uses SEA-LION and Khmer instructions', async () => {
+  const call = authenticated => new Request('https://dashboard.example/api/content-pulse/competitor-summary', {
+    method: 'POST',
+    headers: authenticated ? { Authorization: `Bearer ${'a'.repeat(32)}` } : {},
+    body: JSON.stringify({
+      brand: 'Test brand', campaign: 'Test campaign',
+      videos: [{ name: 'Test video', views: 12929, channel: 'Artist / KOL', platform: 'Facebook' }]
+    })
+  });
+  let inferenceCalls = 0;
+  const env = { DB: db, AI: { async run(model, options) {
+    inferenceCalls++;
+    assert.equal(model, '@cf/aisingapore/gemma-sea-lion-v4-27b-it');
+    assert.match(options.messages[0].content, /Khmer.*Hook.*A\/B test/);
+    assert.equal(JSON.parse(options.messages[1].content).videos[0].views, 12929);
+    return { response: 'លទ្ធផល៖ វីដេអូមាន 12,929 views។' };
+  } } };
+  assert.equal((await worker.fetch(call(false), env)).status, 401);
+  assert.equal((await worker.fetch(call(true), { DB: db })).status, 503);
+  const response = await worker.fetch(call(true), env);
+  assert.equal(response.status, 200);
+  assert.match((await response.json()).summary, /លទ្ធផល/);
+  assert.equal(inferenceCalls, 1);
+});
