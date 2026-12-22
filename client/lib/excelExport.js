@@ -43,7 +43,7 @@ const TOTAL_BORDER = {
   right: { style: 'thin', color: { argb: 'FF94A3B8' } }
 };
 
-async function loadExcelJS() {
+export async function loadExcelJS() {
   const mod = await import('exceljs');
   if (mod?.Workbook) return mod;
   if (mod?.default?.Workbook) return mod.default;
