@@ -576,6 +576,7 @@
                   <th class="py-3 px-4 min-w-[200px]">កម្មវិធី / យុទ្ធនាការ</th>
                   <th class="py-3 px-3 text-center w-36">សរុប Videos & Views</th>
                   <th class="py-3 px-4 min-w-[190px]">ការវិភាគ (Insights)</th>
+                  <th class="py-3 px-4 w-64">AI Video Summary</th>
                 </tr>
               </thead>
               <tbody id="competitor-table-body" class="divide-y divide-slate-200/80 text-xs sm:text-[13px]">
@@ -2126,6 +2127,56 @@
     }
 
     // ==================== VIEW 3: COMPETITOR INTELLIGENCE ====================
+    const competitorSummaryPending = new Set();
+    const competitorSummaryErrors = new Map();
+
+    function competitorSummaryInput(campaign) {
+      return {
+        campaign: campaign.campaign,
+        brand: campaign.brand,
+        videos: CHANNELS.flatMap(channel => getChannelStats(campaign.videos, channel.key).list.map(video => ({
+          name: video.name, platform: video.platform, views: video.views, channel: channel.label
+        })))
+      };
+    }
+
+    async function requestCompetitorSummary(campaignId) {
+      const campaign = appState.competitors.find(item => item.id === campaignId);
+      if (!campaign || competitorSummaryPending.has(campaignId)) return;
+      const input = competitorSummaryInput(campaign);
+      if (!input.videos.length) return;
+      const signature = JSON.stringify(input);
+      competitorSummaryPending.add(campaignId);
+      competitorSummaryErrors.delete(campaignId);
+      renderAll();
+      const channel = new MessageChannel();
+      try {
+        const result = await new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => reject(new Error('AI summary timed out.')), 27_000);
+          channel.port1.onmessage = ({ data }) => {
+            clearTimeout(timeout);
+            resolve(data);
+          };
+          window.parent.postMessage({
+            type: 'content-pulse:competitor-summary', metrics: input
+          }, '*', [channel.port2]);
+        });
+        if (result.error) throw new Error(result.error);
+        if (typeof result.summary !== 'string' || !result.summary.trim()) throw new Error('No AI summary returned.');
+        const current = appState.competitors.find(item => item.id === campaignId);
+        if (current && JSON.stringify(competitorSummaryInput(current)) === signature) {
+          current.aiSummary = { text: result.summary, signature };
+          saveState();
+        }
+      } catch (error) {
+        competitorSummaryErrors.set(campaignId, error.message);
+      } finally {
+        channel.port1.close();
+        competitorSummaryPending.delete(campaignId);
+        renderAll();
+      }
+    }
+
     function renderCompetitorView() {
       const comps = getFilteredCompetitors();
       const videos = comps.flatMap(campaign => CHANNELS.flatMap(channel =>
@@ -2158,7 +2209,7 @@
 
       const tbody = document.getElementById('competitor-table-body');
       if (comps.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="py-10 text-center text-slate-400">មិនទាន់មានទិន្នន័យដៃគូប្រកួតប្រជែងសម្រាប់សប្តាហ៍ ឬ Brand នេះទេ</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-400">មិនទាន់មានទិន្នន័យដៃគូប្រកួតប្រជែងសម្រាប់សប្តាហ៍ ឬ Brand នេះទេ</td></tr>`;
       } else {
         tbody.innerHTML = comps.map(c => {
           const t = getEntityTotals(c.videos);
@@ -2190,11 +2241,23 @@
               </td>
               <td class="py-3.5 px-4 text-xs text-slate-600">
                 <div class="flex items-start justify-between gap-2">
-                  <span>${c.notes || '-'}</span>
+                  <span>${escapeVideoText(c.notes || '-')}</span>
                   <button onclick="deleteCompetitorEntry('${c.id}')" class="p-1 text-slate-400 hover:text-rose-600 cursor-pointer shrink-0" title="លុប">
                     <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                   </button>
                 </div>
+              </td>
+              <td class="cp-competitor-summary align-top px-4 py-3 text-xs">
+                ${c.aiSummary?.signature === JSON.stringify(competitorSummaryInput(c))
+                  ? `<p class="mb-2 whitespace-pre-wrap text-slate-700">${escapeVideoText(c.aiSummary.text)}</p>`
+                  : t.totalVideos ? '<p class="mb-2 text-slate-500">Summarize tracked video performance.</p>'
+                    : '<p class="text-slate-500">Add videos to generate a summary.</p>'}
+                ${t.totalVideos ? `<button type="button" data-campaign-id="${escapeVideoText(c.id)}"
+                  onclick="requestCompetitorSummary(this.dataset.campaignId)" ${competitorSummaryPending.has(c.id) ? 'disabled' : ''}
+                  class="rounded-lg border border-emerald-200 px-2 py-1 font-semibold text-emerald-800 disabled:opacity-50">
+                  ${competitorSummaryPending.has(c.id) ? 'Generating…' : c.aiSummary ? 'Refresh summary' : 'Generate summary'}
+                </button>` : ''}
+                ${competitorSummaryErrors.has(c.id) ? `<p role="status" class="mt-1 text-rose-700">${escapeVideoText(competitorSummaryErrors.get(c.id))}</p>` : ''}
               </td>
             </tr>
           `;

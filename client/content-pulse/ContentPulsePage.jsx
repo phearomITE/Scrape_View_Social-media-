@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { isContentPulseView } from './views.js';
-import { fetchContentPulseVideoMetrics } from '../lib/api.js';
+import { fetchContentPulseVideoMetrics, generateCompetitorSummary } from '../lib/api.js';
 import { readEventWorkbook } from './eventWorkbook.js';
 import dashboardHtml from './content-pulse.html?raw';
 import dashboardStyles from './dashboard.css?raw';
@@ -29,6 +29,16 @@ export default function ContentPulsePage({ view, onViewChange, ownerEmail, brigh
   useEffect(() => {
     function receiveMessage(event) {
       if (event.source !== frameRef.current?.contentWindow || event.origin !== 'null') return;
+
+      if (event.data?.type === 'content-pulse:competitor-summary' && event.ports.length === 1) {
+        const [port] = event.ports;
+        generateCompetitorSummary(event.data.metrics)
+          .then(result => port.postMessage(result))
+          .catch(error => port.postMessage({ error: error.status === 404
+            ? 'AI requires the updated production Worker.' : error.message }))
+          .finally(() => port.close());
+        return;
+      }
 
       if (event.data?.type === 'content-pulse:read-event-workbook' && event.ports.length === 1) {
         const [port] = event.ports;

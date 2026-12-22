@@ -63,6 +63,14 @@ export async function fetchHealth() {
   return requestJson('/api/health');
 }
 
+export function generateCompetitorSummary(metrics) {
+  return requestJson('/api/content-pulse/competitor-summary', {
+    method: 'POST',
+    signal: AbortSignal.timeout(25_000),
+    body: JSON.stringify(metrics)
+  });
+}
+
 export async function fetchContentPulseVideoMetrics(url, { brightData = {}, signal } = {}) {
   const host = new URL(url).hostname;
   if (host === 'instagram.com' || host.endsWith('.instagram.com')) {

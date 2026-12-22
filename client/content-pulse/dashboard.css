@@ -277,3 +277,6 @@
   .cp-competitors tbody :is(td[colspan],td:nth-child(3)) { grid-column: 1 / -1; }
   .cp-competitors tbody td:nth-child(4) { text-align: left; }
 }
+
+.cp-competitors .cp-competitor-summary { min-width: 155px; }
+@media (max-width: 680px) { .cp-competitors .cp-competitor-summary { grid-column: 1 / -1; min-width: 0; } }
