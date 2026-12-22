@@ -316,7 +316,7 @@ export default {
         const batch = urls.slice(0, 15);
 
         if (provider === 'smart') {
-          const runRes = await runSmartScrapeBatch(env, ownerEmail, batch, brightData);
+          const runRes = await runSmartScrapeBatch(env, ownerEmail, batch, brightData, body.fastOnly === true);
           return jsonResponse({
             mode: 'smart',
             status: runRes.jobs.length > 0 ? 'pending' : 'done',
@@ -625,10 +625,10 @@ export default {
   }
 };
 
-async function runSmartScrapeBatch(env, ownerEmail, urls, brightData = {}) {
+async function runSmartScrapeBatch(env, ownerEmail, urls, brightData = {}, fastOnly = false) {
   const batch = urls.slice(0, 15);
   const hasScKey = Boolean((env.SCRAPECREATORS_API_KEY || '').trim());
-  const hasBdKey = Boolean((brightData?.apiKey || env.BRIGHTDATA_API_KEY || '').trim());
+  const hasBdKey = !fastOnly && Boolean((brightData?.apiKey || env.BRIGHTDATA_API_KEY || '').trim());
   const fastCandidates = [];
   const bdQueue = [];
   const errors = [];
@@ -663,6 +663,18 @@ async function runSmartScrapeBatch(env, ownerEmail, urls, brightData = {}) {
     const settled = await Promise.all(
       fastCandidates.map(async ({ rawUrl, platform, primary }) => {
         const t0 = Date.now();
+        if (fastOnly) {
+          let timer;
+          const result = await Promise.race([
+            scrapeUrl(rawUrl, { env, provider: hasScKey ? 'scrapecreators' : primary, brightData }),
+            new Promise(resolve => {
+              timer = setTimeout(() => resolve({
+                error: true, url: rawUrl, message: 'No result within the quick lookup window.'
+              }), 7_000);
+            })
+          ]).finally(() => clearTimeout(timer));
+          return { rawUrl, scraped: result, durationMs: Date.now() - t0 };
+        }
         let scraped = await scrapeUrl(rawUrl, { env, provider: primary, brightData });
         const hasMetrics =
           !scraped.error &&

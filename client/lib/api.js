@@ -63,7 +63,7 @@ export async function fetchHealth() {
   return requestJson('/api/health');
 }
 
-export async function fetchContentPulseVideoMetrics(url, { brightData = {}, signal, onPending } = {}) {
+export async function fetchContentPulseVideoMetrics(url, { brightData = {}, signal } = {}) {
   const host = new URL(url).hostname;
   if (host === 'instagram.com' || host.endsWith('.instagram.com')) {
     try {
@@ -80,22 +80,11 @@ export async function fetchContentPulseVideoMetrics(url, { brightData = {}, sign
     }
   }
 
-  const startedAt = Date.now();
-  let result = await scrapeUrls({ urls: [url], mode: 'smart', brightData, signal });
-  const job = result.jobs?.[0];
-  if (!result.results?.length && job?.snapshotId) {
-    onPending?.();
-    for (let attempt = 0; attempt < 45; attempt++) {
-      await new Promise(resolve => setTimeout(resolve, 4_000));
-      signal?.throwIfAborted();
-      result = await pollBrightDataJob({ ...job, startedAt, brightData, signal });
-      if (result.status !== 'running') break;
-    }
-  }
+  const result = await scrapeUrls({ urls: [url], mode: 'smart', brightData, signal, fastOnly: true });
   const post = result.results?.[0];
   if (post) return post;
-  if (result.status === 'running') {
-    throw new Error('The scrape is taking longer than expected. You can try again or enter the metrics manually.');
+  if (result.jobs?.length) {
+    throw new Error('No quick result for this link. Try again or enter the metrics manually.');
   }
   throw new Error(result.errors?.[0]?.message || result.message ||
     'Smart Fast could not read this link. Check that the video is public, or enter the metrics manually.');
@@ -115,7 +104,8 @@ export async function scrapeUrls({
   mode = 'all',
   customApiUrl = '',
   brightData = {},
-  signal
+  signal,
+  fastOnly = false
 }) {
   if (mode === 'custom' && customApiUrl.trim()) {
     return requestJson(customApiUrl.trim(), {
@@ -131,6 +121,7 @@ export async function scrapeUrls({
     body: JSON.stringify({
       urls,
       provider,
+      ...(fastOnly ? { fastOnly: true } : {}),
       brightData: provider !== 'live' ? brightData : undefined
     })
   });
