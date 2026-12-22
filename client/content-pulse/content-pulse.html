@@ -238,10 +238,13 @@
           <!-- Right: Weekly Picker Navigation + Add Week Button -->
           <div class="flex items-center gap-2">
             <!-- Weekly Picker Component -->
+            <button type="button" onclick="stepReportingWeek(-1)" title="Previous week" aria-label="Previous week" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-700 hover:bg-blue-50">‹</button>
             <div class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2" aria-live="polite">
               <span id="weekly-picker-label" class="block text-sm font-bold"></span>
               <span id="weekly-picker-sublabel" class="block text-xs text-slate-500"></span>
             </div>
+            <button type="button" id="next-reporting-week" onclick="stepReportingWeek(1)" title="Next week" aria-label="Next week" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-700 hover:bg-blue-50 disabled:opacity-40">›</button>
+            <button type="button" id="current-reporting-week" onclick="returnToCurrentWeek()" hidden class="rounded-xl bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800">Current week</button>
 
             <button onclick="switchView('settings')" title="ការកំណត់ Brands" class="p-2 rounded-2xl text-slate-600 hover:text-[#1e40af] bg-slate-100 hover:bg-emerald-50 border border-slate-200/80 transition cursor-pointer">
               <i data-lucide="settings-2" class="w-4 h-4"></i>
@@ -1117,6 +1120,7 @@
 
     // State
     let appState = loadState();
+    let browsedWeek = null;
     let currentView = 'overview';
     let brandChartMode = 'views';
     let drawerContext = {
@@ -1280,6 +1284,22 @@
       const week = getWeekMetadata(appState.selectedWeek);
       document.getElementById('weekly-picker-label').textContent = week.fullTitle;
       document.getElementById('weekly-picker-sublabel').textContent = week.shortRange;
+      document.getElementById('next-reporting-week').disabled = !browsedWeek;
+      document.getElementById('current-reporting-week').hidden = !browsedWeek;
+    }
+
+    function stepReportingWeek(direction) {
+      if (direction > 0 && !browsedWeek) return;
+      const start = getWeekMetadata(appState.selectedWeek).startDate;
+      const nextDate = new Date(Date.parse(`${start}T00:00:00Z`) + direction * WEEK_MS);
+      const nextWeek = getDateWeekKey(nextDate.toISOString().slice(0, 10));
+      browsedWeek = nextWeek === getTodayWeekKey() ? null : nextWeek;
+      renderAll();
+    }
+
+    function returnToCurrentWeek() {
+      browsedWeek = null;
+      renderAll();
     }
 
     function selectBrandFilter(brand) {
@@ -2759,7 +2779,7 @@
     // ==================== MASTER RENDER ====================
     function renderAll() {
       try {
-        appState.selectedWeek = getTodayWeekKey();
+        appState.selectedWeek = browsedWeek || getTodayWeekKey();
         renderCurrentWeek();
         renderCategoryOptions();
         renderBrandFilterPills();
@@ -2778,7 +2798,7 @@
     function mountDashboard() {
       switchView(initialState.view, false);
       setInterval(() => {
-        if (appState.selectedWeek !== getTodayWeekKey()) renderAll();
+        if (!browsedWeek && appState.selectedWeek !== getTodayWeekKey()) renderAll();
       }, 30_000);
       window.addEventListener('message', (event) => {
         if (event.source !== window.parent || event.data?.type !== 'content-pulse:select-view') return;
