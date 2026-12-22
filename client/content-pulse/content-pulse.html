@@ -238,69 +238,10 @@
           <!-- Right: Weekly Picker Navigation + Add Week Button -->
           <div class="flex items-center gap-2">
             <!-- Weekly Picker Component -->
-            <div class="relative" id="weekly-picker-wrapper">
-              <div class="inline-flex items-center bg-slate-100/90 border border-slate-200/90 rounded-2xl p-1 shadow-2xs">
-                <!-- Prev Week Button -->
-                <button onclick="stepWeek(-1)" id="btn-prev-week" title="សប្តាហ៍មុន (Previous Week)" class="w-8 h-8 rounded-xl flex items-center justify-center text-slate-600 hover:bg-white hover:text-[#1e40af] hover:shadow-2xs disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer">
-                  <i data-lucide="chevron-left" class="w-4 h-4"></i>
-                </button>
-
-                <!-- Weekly Picker Trigger Button -->
-                <button onclick="toggleWeeklyDropdown()" id="weekly-picker-trigger" class="px-3.5 py-1.5 rounded-xl bg-white text-slate-900 shadow-2xs border border-slate-200/60 flex items-center gap-2.5 text-xs sm:text-sm font-bold hover:border-[#1e40af]/40 transition cursor-pointer">
-                  <i data-lucide="calendar-days" class="w-4 h-4 text-[#1e40af]"></i>
-                  <div class="text-left">
-                    <span id="weekly-picker-label" class="tabular-nums block leading-tight">Week 51 • 2026</span>
-                    <span id="weekly-picker-sublabel" class="tabular-nums block text-[10px] font-medium text-slate-500 leading-tight">Sun, Dec 13 – Sat, Dec 19, 2026</span>
-                  </div>
-                  <i data-lucide="chevrons-up-down" class="w-3.5 h-3.5 text-slate-400"></i>
-                </button>
-
-                <!-- Next Week Button -->
-                <button onclick="stepWeek(1)" id="btn-next-week" title="សប្តាហ៍បន្ទាប់ (Next Week)" class="w-8 h-8 rounded-xl flex items-center justify-center text-slate-600 hover:bg-white hover:text-[#1e40af] hover:shadow-2xs disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer">
-                  <i data-lucide="chevron-right" class="w-4 h-4"></i>
-                </button>
-              </div>
-
-              <!-- Weekly Picker Dropdown Popover -->
-              <div id="weekly-picker-popover" class="hidden absolute right-0 mt-2 w-96 max-w-[92vw] bg-white rounded-2xl shadow-2xl border border-slate-200/90 p-3 z-50">
-                <div class="px-2.5 py-1.5 flex items-center justify-between border-b border-slate-100 mb-2">
-                  <span class="text-xs font-bold text-slate-800">ជ្រើសរើសសប្តាហ៍ (Sun – Sat)</span>
-                  <select id="weekly-picker-year" aria-label="Calendar year" onchange="selectWeekFromPicker('ALL', false)" class="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-[#1e40af]">
-                    <option value="2026">2026</option>
-                    <option value="2027" selected>2027</option>
-                  </select>
-                </div>
-
-                <button type="button" onclick="selectWeekFromPicker('TODAY')" class="mb-1 w-full rounded-xl px-3 py-2 text-left text-xs font-bold text-blue-800 hover:bg-blue-50">
-                  Current week
-                </button>
-
-                <!-- All Weeks Option -->
-                <button onclick="selectWeekFromPicker('ALL')" id="picker-opt-ALL" class="w-full flex items-center justify-between px-3 py-2.5 rounded-2xl text-xs font-semibold mb-1.5 transition cursor-pointer hover:bg-slate-50">
-                  <div class="flex items-center gap-2">
-                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-                    <span>សរុបគ្រប់សប្តាហ៍ (All Weeks)</span>
-                  </div>
-                  <span id="picker-count-ALL" class="text-[11px] text-slate-500 tabular-nums">0 Events</span>
-                </button>
-
-                <div class="max-h-64 overflow-y-auto space-y-1 pr-0.5" id="weekly-picker-list">
-                  <!-- Populated dynamically -->
-                </div>
-
-                <div class="pt-2.5 mt-2 border-t border-slate-100">
-                  <button onclick="openNewWeekModal()" class="w-full py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#1e40af] text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer">
-                    <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
-                    <span>+ បន្ថែម Week Number (2026 / 2027)</span>
-                  </button>
-                </div>
-              </div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2" aria-live="polite">
+              <span id="weekly-picker-label" class="block text-sm font-bold"></span>
+              <span id="weekly-picker-sublabel" class="block text-xs text-slate-500"></span>
             </div>
-
-            <button onclick="openNewWeekModal()" class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200/80 transition cursor-pointer">
-              <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
-              <span>+ Week ថ្មី</span>
-            </button>
 
             <button onclick="switchView('settings')" title="ការកំណត់ Brands" class="p-2 rounded-2xl text-slate-600 hover:text-[#1e40af] bg-slate-100 hover:bg-emerald-50 border border-slate-200/80 transition cursor-pointer">
               <i data-lucide="settings-2" class="w-4 h-4"></i>
@@ -327,7 +268,7 @@
             <div class="hidden md:flex items-center gap-2 shrink-0">
               <div class="relative w-44">
                 <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-                <input type="text" id="filter-search" oninput="renderAll()" placeholder="ស្វែងរកកម្មវិធី / PIC..." class="w-full pl-8 pr-3 py-1 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af] focus:bg-white transition" />
+                <input type="text" id="filter-search" oninput="renderAll()" placeholder="ស្វែងរកកម្មវិធី / Search events" class="w-full pl-8 pr-3 py-1 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af] focus:bg-white transition" />
               </div>
               <select id="filter-category" onchange="renderAll()" class="px-2.5 py-1 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af] cursor-pointer">
                 <option value="ALL">គ្រប់ Category</option>
@@ -335,24 +276,8 @@
                 <option value="Sponsor">Sponsor</option>
                 <option value="One-time off">One-time off</option>
               </select>
+              <button type="button" onclick="openCategoryManager()" class="rounded-xl border border-slate-200 px-2.5 py-1 text-xs font-semibold text-blue-800">Manage Categories</button>
             </div>
-          </div>
-
-          <!-- Shortcut Bar 2: Competitor Brands -->
-          <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2 min-w-0 flex-1">
-              <span class="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-lg shrink-0">
-                <i data-lucide="swords" class="w-3 h-3"></i>
-                <span>Competitor Brands:</span>
-              </span>
-              <div id="header-comp-brand-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-                <!-- Populated dynamically -->
-              </div>
-            </div>
-            <button onclick="switchView('settings')" class="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 hover:text-[#1e40af] shrink-0 cursor-pointer">
-              <i data-lucide="sliders-horizontal" class="w-3 h-3"></i>
-              <span>កំណត់ Shortcuts</span>
-            </button>
           </div>
 
         </div>
@@ -456,56 +381,6 @@
         </div>
 
         <div id="overview-detail" class="space-y-4">
-        <!-- 4 Channel Breakdown Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5" id="overview-channel-cards">
-          <!-- Populated dynamically -->
-        </div>
-
-        <!-- Charts Grid -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <!-- Brand Performance Chart -->
-          <div class="lg:col-span-7 apple-card rounded-2xl p-5 sm:p-6">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <div>
-                <h3 class="text-base font-bold text-slate-900">ការវិភាគ Views & ចំនួនវីដេអូតាម Brand</h3>
-                <p class="text-xs text-slate-500">ប្រៀបធៀបសមិទ្ធផលរវាង Brand នីមួយៗក្នុងសប្តាហ៍</p>
-              </div>
-              <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
-                <button onclick="setBrandChartMode('views')" id="btn-chart-views" class="px-3 py-1 rounded-lg bg-[#1e40af] text-white cursor-pointer transition">Views</button>
-                <button onclick="setBrandChartMode('videos')" id="btn-chart-videos" class="px-3 py-1 rounded-lg text-slate-600 cursor-pointer transition">Videos</button>
-              </div>
-            </div>
-            <div class="h-72 relative">
-              <canvas id="brandBreakdownChart"></canvas>
-            </div>
-          </div>
-
-          <!-- Channel Share Doughnut -->
-          <div class="lg:col-span-5 apple-card rounded-2xl p-5 sm:p-6">
-            <div class="mb-4">
-              <h3 class="text-base font-bold text-slate-900">សមាមាត្រ Views តាមប្រភេទផេក (Channels)</h3>
-              <p class="text-xs text-slate-500">Brand Page • Artist/KOL • Admin Page • Ghost Account</p>
-            </div>
-            <div class="h-72 relative flex items-center justify-center">
-              <canvas id="channelShareChart"></canvas>
-            </div>
-          </div>
-        </div>
-
-        <!-- Middle Row: PIC Performance -->
-        <div class="apple-card rounded-2xl p-5 sm:p-6">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div>
-              <h3 class="text-base font-bold text-slate-900">ស្នាដៃតាមអ្នកទទួលខុសត្រូវ (PIC Performance)</h3>
-              <p class="text-xs text-slate-500">ចំនួនកម្មវិធី វីដេអូសរុប និង Views មធ្យមក្នុង ១ វីដេអូ</p>
-            </div>
-            <span id="pic-summary-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-[#1e40af]">Team Overview</span>
-          </div>
-          <div id="pic-performance-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <!-- Populated dynamically -->
-          </div>
-        </div>
-
         <!-- Bottom Row: Side-by-Side Top 10 & Below 10 Videos Leaderboards -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
           
@@ -553,6 +428,43 @@
 
         </div>
 
+
+        <!-- 4 Channel Breakdown Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5" id="overview-channel-cards">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Charts Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Brand Performance Chart -->
+          <div class="lg:col-span-7 apple-card rounded-2xl p-5 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">ការវិភាគ Views & ចំនួនវីដេអូតាម Brand</h3>
+                <p class="text-xs text-slate-500">ប្រៀបធៀបសមិទ្ធផលរវាង Brand នីមួយៗក្នុងសប្តាហ៍</p>
+              </div>
+              <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+                <button onclick="setBrandChartMode('views')" id="btn-chart-views" class="px-3 py-1 rounded-lg bg-[#1e40af] text-white cursor-pointer transition">Views</button>
+                <button onclick="setBrandChartMode('videos')" id="btn-chart-videos" class="px-3 py-1 rounded-lg text-slate-600 cursor-pointer transition">Videos</button>
+              </div>
+            </div>
+            <div class="h-72 relative">
+              <canvas id="brandBreakdownChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Channel Share Doughnut -->
+          <div class="lg:col-span-5 apple-card rounded-2xl p-5 sm:p-6">
+            <div class="mb-4">
+              <h3 class="text-base font-bold text-slate-900">សមាមាត្រ Views តាមប្រភេទផេក (Channels)</h3>
+              <p class="text-xs text-slate-500">Brand Page • Artist/KOL • Admin Page • Ghost Account</p>
+            </div>
+            <div class="h-72 relative flex items-center justify-center">
+              <canvas id="channelShareChart"></canvas>
+            </div>
+          </div>
+        </div>
+
         </div>
       </section>
 
@@ -588,13 +500,13 @@
 
           <!-- Responsive Matrix Table -->
           <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse min-w-[1440px]">
+            <table class="w-full text-left border-collapse min-w-[1050px]">
               <thead>
                 <tr class="bg-[#1e40af] text-white text-xs font-semibold tracking-wide">
                   <th class="py-3.5 px-3 text-center w-12">No</th>
                   <th class="py-3.5 px-3 w-44">Brands (Shortcut)</th>
-                  <th class="py-3.5 px-3 min-w-[210px]">កម្មវិធី & ទីតាំង (Event & Location)</th>
-                  <th class="py-3.5 px-3 w-36">ប្រភេទ & PIC</th>
+                  <th class="py-3.5 px-3 min-w-[175px]">កម្មវិធី & ទីតាំង (Event & Location)</th>
+                  <th class="py-3.5 px-3 w-36">Category</th>
                   <th class="py-3.5 px-3 bg-[#1e3a8a] border-l border-emerald-700/60 w-56">
                     <div class="flex items-center justify-between">
                       <span>Brand Page</span>
@@ -619,7 +531,6 @@
                       <span class="text-[10px] font-normal text-amber-300">ឈ្មោះ • Views • Link</span>
                     </div>
                   </th>
-                  <th class="py-3.5 px-3 bg-amber-600 text-white text-center w-36">សរុបកម្មវិធី (Total)</th>
                   <th class="py-3.5 px-3 min-w-[170px]">កំណត់សម្គាល់ & សកម្មភាព</th>
                 </tr>
               </thead>
@@ -668,23 +579,15 @@
           <!-- Populated dynamically -->
         </div>
 
-        <!-- Competitor Comparison Charts -->
-        <div id="competitor-charts" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div class="lg:col-span-5 apple-card rounded-2xl p-5 sm:p-6">
-            <h4 class="text-base font-bold text-slate-900">ចំណែក Views ទីផ្សារ (Share of Video Views)</h4>
-            <p class="text-xs text-slate-500 mb-4">ក្រុមហ៊ុនយើង ធៀបនឹងដៃគូប្រកួតប្រជែង</p>
-            <div class="h-64 relative">
-              <canvas id="competitorSovChart"></canvas>
-            </div>
-          </div>
-
-          <div class="lg:col-span-7 apple-card rounded-2xl p-5 sm:p-6">
-            <h4 class="text-base font-bold text-slate-900">យុទ្ធសាស្ត្រ Views តាមប្រភេទផេក (Channel Strategy)</h4>
-            <p class="text-xs text-slate-500 mb-4">ប្រៀបធៀប Views លើ Brand Page, Artist/KOL, Admin Page និង Ghost Account</p>
-            <div class="h-64 relative">
-              <canvas id="competitorChannelChart"></canvas>
-            </div>
-          </div>
+        <div class="grid gap-4 lg:grid-cols-2">
+          <section class="apple-card rounded-2xl p-5">
+            <h4 class="mb-3 text-base font-bold">Top 10 Videos</h4>
+            <div id="competitor-top-videos" class="space-y-2"></div>
+          </section>
+          <section class="apple-card rounded-2xl p-5">
+            <h4 class="mb-3 text-base font-bold">Below 10 Videos</h4>
+            <div id="competitor-below-videos" class="space-y-2"></div>
+          </section>
         </div>
 
         <!-- Competitor Campaigns Table -->
@@ -692,20 +595,16 @@
           <div class="p-4 sm:p-5 border-b border-slate-200/80 flex items-center justify-between">
             <div>
               <h4 class="text-base font-bold text-slate-900">បញ្ជីយុទ្ធនាការ និងវីដេអូរបស់ដៃគូប្រកួតប្រជែង</h4>
-              <p class="text-xs text-slate-500">ចុចលើប្រអប់ផេកនីមួយៗ ដើម្បីបន្ថែម ឬមើលតំណភ្ជាប់វីដេអូរបស់ដៃគូ</p>
+              <p class="text-xs text-slate-500">មើលសកម្មភាព វីដេអូ និងចំនួន Views របស់ដៃគូ</p>
             </div>
           </div>
           <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse min-w-[1280px]">
+            <table class="w-full text-left border-collapse min-w-[660px]">
               <thead>
                 <tr class="bg-slate-100 text-slate-700 text-xs font-semibold">
                   <th class="py-3 px-4 w-40">សប្តាហ៍ (Week)</th>
                   <th class="py-3 px-4 w-44">ក្រុមហ៊ុន / Brand ដៃគូ</th>
                   <th class="py-3 px-4 min-w-[200px]">កម្មវិធី / យុទ្ធនាការ</th>
-                  <th class="py-3 px-3 w-52">Brand Page</th>
-                  <th class="py-3 px-3 w-52">Artist / KOL</th>
-                  <th class="py-3 px-3 w-52">Admin Page</th>
-                  <th class="py-3 px-3 w-52">Ghost Account</th>
                   <th class="py-3 px-3 text-center w-36">សរុប Videos & Views</th>
                   <th class="py-3 px-4 min-w-[190px]">ការវិភាគ (Insights)</th>
                 </tr>
@@ -724,6 +623,8 @@
       <!-- ===================================================================== -->
       <section id="view-settings" class="hidden space-y-6">
         
+        <button type="button" onclick="openCategoryManager()" class="cp-primary">គ្រប់គ្រងប្រភេទ (Manage Categories)</button>
+
         <!-- Top Banner -->
         <div class="apple-card rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-[#1e40af] to-[#172554] text-white">
           <div>
@@ -982,22 +883,19 @@
       <form id="event-form" onsubmit="saveEventEntry(event)" class="p-6 space-y-4">
         <input type="hidden" id="entry-id" />
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">សប្តាហ៍ (Week Number) *</label>
-            <select id="entry-week" required class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af] font-semibold">
-              <!-- Populated dynamically -->
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">ប្រភេទ (Category) *</label>
-            <select id="entry-category" required class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af]">
-              <option value="Regular">Regular</option>
-              <option value="Sponsor">Sponsor</option>
-              <option value="One-time off">One-time off</option>
-            </select>
-          </div>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <label class="block text-xs font-semibold text-slate-700">ថ្ងៃចាប់ផ្តើម (Start Date)
+            <input type="date" id="entry-start-date" required onchange="validateEventDates()" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm" />
+          </label>
+          <label class="block text-xs font-semibold text-slate-700">ថ្ងៃបញ្ចប់ (End Date)
+            <input type="date" id="entry-end-date" required onchange="validateEventDates()" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm" />
+          </label>
         </div>
+        <label class="block text-xs font-semibold text-slate-700">ប្រភេទ (Category)
+          <select id="entry-category" required class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"></select>
+        </label>
+
+        <button type="button" onclick="openCategoryManager()" class="text-xs font-bold text-blue-800 hover:underline">គ្រប់គ្រងប្រភេទ (Manage Categories)</button>
 
         <!-- Multi-Brand Selection Checkboxes -->
         <div>
@@ -1012,16 +910,9 @@
           <input type="text" id="entry-event" required placeholder="ឧ. Kun Khmer World Championship & Concert" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af]" />
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">ទីតាំង (Location) *</label>
-            <input type="text" id="entry-location" required placeholder="ឧ. Phnom Penh, Siem Reap..." class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af]" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">អ្នកទទួលខុសត្រូវ (PIC) *</label>
-            <input type="text" id="entry-pic" required placeholder="ឧ. Sengkheang, Sreihing..." class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af]" />
-          </div>
-        </div>
+        <label class="block text-xs font-semibold text-slate-700">ទីតាំង (Location)
+          <input type="text" id="entry-location" required class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm" />
+        </label>
 
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">កំណត់សម្គាល់ (Remark)</label>
@@ -1052,8 +943,8 @@
       <form id="competitor-form" onsubmit="saveCompetitorEntry(event)" class="p-6 space-y-4">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">សប្តាហ៍ (Week Number) *</label>
-            <select id="comp-week" required class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-amber-600 font-semibold"></select>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">កាលបរិច្ឆេទសកម្មភាព (Activity Date) *</label>
+            <input type="date" id="comp-date" required class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-amber-600 font-semibold" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">ឈ្មោះ Brand ដៃគូប្រកួតប្រជែង *</label>
@@ -1085,59 +976,29 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL 3: ADD NEW WEEK SHEET (2026 & 2027 SUNDAY TO SATURDAY) ==================== -->
-  <div id="week-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
-      <div class="px-6 py-4 bg-[#1e40af] text-white flex items-center justify-between">
-        <h3 class="text-base font-bold">បន្ថែមសប្តាហ៍តាម Week Number (2026 – 2027)</h3>
-        <button onclick="closeNewWeekModal()" class="p-1 rounded-lg hover:bg-white/10 cursor-pointer">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
-      <form onsubmit="createNewWeek(event)" class="p-6 space-y-4">
-        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
-          <div class="sm:col-span-4">
-            <label class="block text-xs font-semibold text-slate-700 mb-1">ឆ្នាំ (Year) *</label>
-            <select id="new-week-year" onchange="populateNewWeekOptions()" class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af] font-bold">
-              <option value="2026">2026</option>
-              <option value="2027" selected>2027</option>
-            </select>
-          </div>
-          <div class="sm:col-span-8">
-            <label class="block text-xs font-semibold text-slate-700 mb-1">ជ្រើសរើស Week Number (Sun – Sat) *</label>
-            <select id="new-week-select" onchange="updateNewWeekPreview()" required class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#1e40af] font-semibold">
-              <!-- Populated dynamically -->
-            </select>
-          </div>
-        </div>
-        <div id="new-week-preview-box" class="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200/80 text-xs text-[#1e40af] font-semibold">
-          2027 • Week 1: Sunday, December 27, 2026 to Saturday, January 2, 2027
-        </div>
-        <div class="flex items-start gap-2.5">
-          <input type="checkbox" id="clone-regular-events" checked class="w-4 h-4 mt-0.5 accent-[#1e40af] rounded" />
-          <label for="clone-regular-events" class="text-xs text-slate-700">
-            ចម្លងកម្មវិធីប្រភេទ <span class="font-bold">Regular</span> ពីសប្តាហ៍ចុងក្រោយមកដោយស្វ័យប្រវត្តិ (ដោយសម្អាតបញ្ជីវីដេអូចាស់ៗ)
-          </label>
-        </div>
-        <div class="pt-2 flex justify-end gap-2">
-          <button type="button" onclick="closeNewWeekModal()" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 cursor-pointer">បោះបង់</button>
-          <button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#1e40af] hover:bg-[#172554] cursor-pointer">បង្កើត Week នេះ</button>
-        </div>
-      </form>
+  <dialog id="category-manager" aria-labelledby="category-manager-title" class="m-auto w-[min(92vw,32rem)] max-h-[80vh] rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xl backdrop:bg-slate-900/50">
+    <div class="mb-4 flex items-center justify-between gap-3">
+      <h3 id="category-manager-title" class="font-bold">គ្រប់គ្រងប្រភេទ (Manage Categories)</h3>
+      <button type="button" onclick="document.getElementById('category-manager').close()" class="rounded-lg bg-slate-100 px-3 py-1 text-sm">Close</button>
     </div>
+    <form onsubmit="saveCategory(event)" class="flex flex-wrap gap-2">
+      <label class="min-w-0 flex-1 text-xs font-semibold">Category name
+        <input id="category-name" required maxlength="60" class="mt-1 w-full rounded-lg border border-slate-300 p-2 text-sm" />
+      </label>
+      <button id="category-submit" type="submit" class="cp-primary self-end">Add category</button>
+    </form>
+    <p id="category-status" role="status" class="my-2 text-xs text-slate-600"></p>
+    <ul id="category-list" class="space-y-2"></ul>
+  </dialog>
+
+  <div id="toast-banner" role="status" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 rounded-2xl bg-[#172554] px-4 py-3 text-xs font-medium text-white shadow-xl sm:text-sm">
+    <span id="toast-message"></span>
   </div>
 
-  <!-- ==================== TOAST NOTIFICATION ==================== -->
-  <div id="toast-banner" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-2xl bg-[#172554] text-white text-xs sm:text-sm font-medium shadow-xl border border-emerald-700/60">
-    <i data-lucide="check-circle-2" class="w-4 h-4 text-amber-400 shrink-0"></i>
-    <span id="toast-message">រក្សាទុកជោគជ័យ!</span>
-  </div>
-
-  <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
   <script>
     /* Dashboard state */
 
-    // ==================== MULTI-YEAR SUNDAY-TO-SATURDAY WEEK CALENDAR (2026 & 2027) ====================
+    // Sunday-to-Saturday reporting weeks in Cambodia time.
     // Week key format: "YYYY-W" (e.g., "2026-51", "2027-1")
     const DAY_MS = 86_400_000;
     const WEEK_MS = 7 * DAY_MS;
@@ -1151,35 +1012,19 @@
     }
 
     function getTodayWeekKey(now = new Date()) {
+      return getDateWeekKey(getCambodiaDate(now));
+    }
+
+    function getCambodiaDate(now = new Date()) {
       const parts = Object.fromEntries(cambodiaDate.formatToParts(now).map(({ type, value }) => [type, value]));
-      const today = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day));
-      const civilYear = Number(parts.year);
+      return `${parts.year}-${parts.month}-${parts.day}`;
+    }
+
+    function getDateWeekKey(date) {
+      const today = Date.parse(`${date}T00:00:00Z`);
+      const civilYear = new Date(today).getUTCFullYear();
       const year = today >= getYearStart(civilYear + 1) ? civilYear + 1 : civilYear;
       return `${year}-${Math.floor((today - getYearStart(year)) / WEEK_MS) + 1}`;
-    }
-
-    function getCalendarYears() {
-      const savedWeeks = [...appState.activeWeeks, ...appState.events.map(e => e.weekKey), ...appState.competitors.map(c => c.weekKey)];
-      return [...new Set([2026, 2027, parseWeekKey(getTodayWeekKey()).year, ...savedWeeks.map(key => parseWeekKey(key).year)])].sort((a, b) => a - b);
-    }
-
-    function getAvailableWeeks() {
-      const calendarWeeks = getCalendarYears().flatMap(year =>
-        Array.from({ length: (getYearStart(year + 1) - getYearStart(year)) / WEEK_MS }, (_, index) => `${year}-${index + 1}`)
-      );
-      return [...new Set([...calendarWeeks, ...appState.activeWeeks])].sort(compareWeekKeys);
-    }
-
-    function pickerYear() {
-      return Number(document.getElementById('weekly-picker-year').value);
-    }
-
-    function setPickerYear(year) {
-      const years = document.getElementById('weekly-picker-year');
-      if (!Array.from(years.options).some(option => Number(option.value) === year)) {
-        years.add(new Option(year, year));
-      }
-      years.value = year;
     }
 
     function parseWeekKey(weekKey) {
@@ -1191,13 +1036,6 @@
       }
       const w = Number(str) || 51;
       return { year: 2026, weekNum: w, key: `2026-${w}` };
-    }
-
-    function compareWeekKeys(a, b) {
-      const pa = parseWeekKey(a);
-      const pb = parseWeekKey(b);
-      if (pa.year !== pb.year) return pa.year - pb.year;
-      return pa.weekNum - pb.weekNum;
     }
 
     function getWeekMetadata(weekKeyOrNum, overrideYear = null) {
@@ -1228,6 +1066,8 @@
         year,
         label: `Week ${w}`,
         fullTitle: `Week ${w} • ${year}`,
+        startDate: start.toISOString().slice(0, 10),
+        endDate: end.toISOString().slice(0, 10),
         shortRange,
         fullRange
       };
@@ -1266,10 +1106,9 @@
     const DEMO_COMPETITOR_IDS = new Set(['comp-1', 'comp-2', 'comp-3']);
 
     const DEFAULT_DATA = {
-      activeWeeks: ['2026-50', '2026-51', '2026-52', '2027-1'],
+      categories: ['Regular', 'Sponsor', 'One-time off'],
       selectedWeek: getTodayWeekKey(),
       selectedBrand: 'ALL',
-      selectedCompBrand: 'ALL',
       internalBrands: JSON.parse(JSON.stringify(DEFAULT_INTERNAL_BRANDS)),
       competitorBrands: JSON.parse(JSON.stringify(DEFAULT_COMPETITOR_BRANDS)),
       events: [],
@@ -1278,7 +1117,6 @@
 
     // State
     let appState = loadState();
-    let followCurrentWeek = true;
     let currentView = 'overview';
     let brandChartMode = 'views';
     let drawerContext = {
@@ -1289,9 +1127,7 @@
 
     let charts = {
       brandBreakdown: null,
-      channelShare: null,
-      compViewsSov: null,
-      compChannelBar: null
+      channelShare: null
     };
 
     function loadState() {
@@ -1303,9 +1139,11 @@
           parsed.competitors = (parsed.competitors || []).filter(campaign => !DEMO_COMPETITOR_IDS.has(campaign.id));
           if (!parsed.internalBrands) parsed.internalBrands = JSON.parse(JSON.stringify(DEFAULT_INTERNAL_BRANDS));
           if (!parsed.competitorBrands) parsed.competitorBrands = JSON.parse(JSON.stringify(DEFAULT_COMPETITOR_BRANDS));
-          if (!parsed.selectedCompBrand) parsed.selectedCompBrand = 'ALL';
           // Normalize week keys to "YYYY-W"
-          parsed.activeWeeks = (parsed.activeWeeks || ['2026-51', '2027-1']).map(w => parseWeekKey(w).key);
+          parsed.categories = [...new Set([
+            ...(parsed.categories || DEFAULT_DATA.categories),
+            ...parsed.events.map(event => event.category).filter(Boolean)
+          ])];
           parsed.selectedWeek = getTodayWeekKey();
           (parsed.events || []).forEach(ev => {
             ev.weekKey = parseWeekKey(ev.weekKey || ev.weekNum || '2026-51').key;
@@ -1401,7 +1239,7 @@
 
       const meta = {
         overview: {
-          title: 'ទិដ្ឋភាពទូទៅ & វិភាគ (Overview & Analytics)',
+          title: 'Internal · ទិដ្ឋភាពទូទៅ & វិភាគ (Overview & Analytics)',
           subtitle: 'តាមដានចំនួនវីដេអូ និងចំនួនអ្នកទស្សនា (Views) ព្រមទាំង Top 10 និង Below 10 Videos'
         },
         matrix: {
@@ -1438,116 +1276,14 @@
       renderAll();
     }
 
-    // ==================== 2. WEEKLY PICKER NAVIGATION (2026 & 2027 SUNDAY - SATURDAY) ====================
-    function toggleWeeklyDropdown() {
-      const pop = document.getElementById('weekly-picker-popover');
-      pop.classList.toggle('hidden');
+    function renderCurrentWeek() {
+      const week = getWeekMetadata(appState.selectedWeek);
+      document.getElementById('weekly-picker-label').textContent = week.fullTitle;
+      document.getElementById('weekly-picker-sublabel').textContent = week.shortRange;
     }
 
-    document.addEventListener('click', (e) => {
-      const wrapper = document.getElementById('weekly-picker-wrapper');
-      const pop = document.getElementById('weekly-picker-popover');
-      if (wrapper && pop && !wrapper.contains(e.target)) {
-        pop.classList.add('hidden');
-      }
-    });
-
-    function selectWeekFromPicker(weekVal, closePicker = true) {
-      followCurrentWeek = weekVal === 'TODAY';
-      appState.selectedWeek = followCurrentWeek ? getTodayWeekKey() : weekVal;
-      if (appState.selectedWeek !== 'ALL') setPickerYear(parseWeekKey(appState.selectedWeek).year);
-      if (closePicker) document.getElementById('weekly-picker-popover').classList.add('hidden');
-      renderAll();
-    }
-
-    function stepWeek(direction) {
-      const order = ['ALL', ...getAvailableWeeks().filter(key => parseWeekKey(key).year === pickerYear())];
-      const nextWeek = order[order.indexOf(appState.selectedWeek) + direction];
-      if (nextWeek) selectWeekFromPicker(nextWeek);
-    }
-
-    function renderWeeklyPicker() {
-      if (appState.selectedWeek !== 'ALL') setPickerYear(parseWeekKey(appState.selectedWeek).year);
-      const year = pickerYear();
-      const sortedWeeks = getAvailableWeeks().filter(key => parseWeekKey(key).year === year);
-
-      const pickerLabel = document.getElementById('weekly-picker-label');
-      const pickerSublabel = document.getElementById('weekly-picker-sublabel');
-      const sidebarWeek = document.getElementById('sidebar-active-week');
-      const sidebarRange = document.getElementById('sidebar-active-daterange');
-
-      if (appState.selectedWeek === 'ALL') {
-        if (pickerLabel) pickerLabel.textContent = 'All Weeks (សរុបគ្រប់សប្តាហ៍)';
-        if (pickerSublabel) pickerSublabel.textContent = `${sortedWeeks.length} សប្តាហ៍ • ${year}`;
-        if (sidebarWeek) sidebarWeek.textContent = 'All Weeks';
-        if (sidebarRange) sidebarRange.textContent = `${sortedWeeks.length} Weeks`;
-      } else {
-        const meta = getWeekMetadata(appState.selectedWeek);
-        if (pickerLabel) pickerLabel.textContent = `${meta.label} • ${meta.year}`;
-        if (pickerSublabel) pickerSublabel.textContent = meta.shortRange;
-        if (sidebarWeek) sidebarWeek.textContent = `${meta.label} (${meta.year})`;
-        if (sidebarRange) sidebarRange.textContent = meta.shortRange;
-      }
-
-      const order = ['ALL', ...sortedWeeks];
-      const idx = order.indexOf(appState.selectedWeek);
-      const prevBtn = document.getElementById('btn-prev-week');
-      const nextBtn = document.getElementById('btn-next-week');
-      if (prevBtn) prevBtn.disabled = idx <= 0;
-      if (nextBtn) nextBtn.disabled = idx >= order.length - 1;
-
-      const optAll = document.getElementById('picker-opt-ALL');
-      const countAll = document.getElementById('picker-count-ALL');
-      if (countAll) countAll.textContent = `${appState.events.filter(event => parseWeekKey(event.weekKey).year === year).length} Events`;
-      if (optAll) {
-        if (appState.selectedWeek === 'ALL') {
-          optAll.classList.add('bg-emerald-50', 'text-[#1e40af]');
-        } else {
-          optAll.classList.remove('bg-emerald-50', 'text-[#1e40af]');
-        }
-      }
-
-      const listEl = document.getElementById('weekly-picker-list');
-      if (!listEl) return;
-      const eventCounts = new Map();
-      appState.events.forEach(({ weekKey }) => eventCounts.set(weekKey, (eventCounts.get(weekKey) || 0) + 1));
-      listEl.innerHTML = sortedWeeks.map(wKey => {
-        const meta = getWeekMetadata(wKey);
-        const isSelected = appState.selectedWeek === wKey;
-        const evCount = eventCounts.get(wKey) || 0;
-        return `
-          <button onclick="selectWeekFromPicker('${wKey}')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-2xl text-left transition cursor-pointer ${
-            isSelected
-              ? 'bg-[#1e40af] text-white shadow-xs'
-              : 'text-slate-700 hover:bg-slate-50'
-          }">
-            <div class="min-w-0">
-              <div class="flex items-center gap-2 text-xs font-bold">
-                <i data-lucide="calendar" class="w-3.5 h-3.5 ${isSelected ? 'text-amber-300' : 'text-[#1e40af]'} shrink-0"></i>
-                <span class="tabular-nums">${meta.label}</span>
-                <span class="px-1.5 py-0.2 rounded text-[10px] font-bold ${isSelected ? 'bg-white/20 text-amber-200' : 'bg-slate-200/80 text-slate-600'}">${meta.year}</span>
-              </div>
-              <p class="text-[11px] pl-5.5 truncate tabular-nums ${isSelected ? 'text-emerald-200' : 'text-slate-500'}">
-                ${meta.shortRange}
-              </p>
-            </div>
-            <span class="px-2 py-0.5 rounded-full text-[10px] tabular-nums shrink-0 ${
-              isSelected ? 'bg-amber-400 text-slate-950 font-bold' : 'bg-slate-100 text-slate-600 font-semibold'
-            }">${evCount} Events</span>
-          </button>
-        `;
-      }).join('');
-    }
-
-    // ==================== DUAL SHORTCUTS NAVIGATION (INTERNAL & COMPETITOR BRANDS) ====================
     function selectBrandFilter(brand) {
       appState.selectedBrand = brand;
-      saveState();
-      renderAll();
-    }
-
-    function selectCompBrandFilter(brand) {
-      appState.selectedCompBrand = brand;
       saveState();
       renderAll();
     }
@@ -1583,36 +1319,6 @@
 
       if (headerContainer) headerContainer.innerHTML = allBtn + internalPills;
 
-      // 2. Header Shortcut Bar 2: Competitor Brands
-      const headerCompContainer = document.getElementById('header-comp-brand-pills');
-      const allCompActive = appState.selectedCompBrand === 'ALL';
-
-      const allCompBtn = `
-        <button onclick="selectCompBrandFilter('ALL')" class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold transition cursor-pointer border ${
-          allCompActive
-            ? 'bg-amber-600 text-white border-amber-600 shadow-2xs'
-            : 'bg-white text-slate-600 border-slate-200 hover:border-amber-300 hover:text-slate-900'
-        }">
-          <span>ALL</span>
-        </button>
-      `;
-
-      const compHeaderPills = appState.competitorBrands.map(cb => {
-        const active = appState.selectedCompBrand === cb.name;
-        return `
-          <button onclick="selectCompBrandFilter('${cb.name.replace(/'/g, "\\'")}')" title="${cb.name} (${cb.category || 'Beer'})" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition cursor-pointer border ${
-            active
-              ? 'bg-amber-600 text-white border-amber-600 shadow-2xs'
-              : 'bg-white text-slate-700 border-slate-200 hover:border-amber-300'
-          }">
-            <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color: ${active ? '#ffffff' : cb.color}"></span>
-            <span class="font-bold">${cb.code}</span>
-            <span class="hidden xl:inline opacity-85">${cb.name}</span>
-          </button>
-        `;
-      }).join('');
-
-      if (headerCompContainer) headerCompContainer.innerHTML = allCompBtn + compHeaderPills;
     }
 
     function getFilteredEvents(useOverviewFilters = false) {
@@ -1621,24 +1327,23 @@
       const search = useOverviewFilters ? searchEl.value.trim().toLowerCase() : '';
       const category = useOverviewFilters ? catEl.value : 'ALL';
 
+      const week = getWeekMetadata(appState.selectedWeek);
       return appState.events.filter(ev => {
-        if (appState.selectedWeek === 'ALL' ? parseWeekKey(ev.weekKey).year !== pickerYear() : ev.weekKey !== appState.selectedWeek) return false;
+        if (ev.startDate && ev.endDate
+          ? ev.startDate > week.endDate || ev.endDate < week.startDate
+          : ev.weekKey !== week.key) return false;
         if (useOverviewFilters && appState.selectedBrand !== 'ALL' && !(ev.brands || []).includes(appState.selectedBrand)) return false;
         if (category !== 'ALL' && ev.category !== category) return false;
         if (search) {
-          const hay = `${ev.event} ${ev.location} ${(ev.brands || []).join(' ')} ${ev.pic} ${ev.remark || ''}`.toLowerCase();
+          const hay = `${ev.event} ${ev.location} ${(ev.brands || []).join(' ')} ${ev.remark || ''}`.toLowerCase();
           if (!hay.includes(search)) return false;
         }
         return true;
       });
     }
 
-    function getFilteredCompetitors(useOverviewFilters = false) {
-      return appState.competitors.filter(c => {
-        if (appState.selectedWeek === 'ALL' ? parseWeekKey(c.weekKey).year !== pickerYear() : c.weekKey !== appState.selectedWeek) return false;
-        if (useOverviewFilters && appState.selectedCompBrand !== 'ALL' && c.brand !== appState.selectedCompBrand) return false;
-        return true;
-      });
+    function getFilteredCompetitors() {
+      return appState.competitors.filter(c => c.weekKey === appState.selectedWeek);
     }
 
     // Helper: Compute Top & Below Video View Thresholds across current filtered events
@@ -1690,7 +1395,7 @@
         rankBadgeClass = 'bg-rose-50 text-rose-700 border border-rose-200';
       }
 
-      const brandCodes = (v.brands || []).map(bName => getInternalBrandMeta(bName).code).join(', ');
+      const brandCodes = v.brandCodes || (v.brands || []).map(bName => getInternalBrandMeta(bName).code).join(', ');
 
       return `
         <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50/90 hover:bg-emerald-50/40 border border-slate-200/70 transition">
@@ -1703,7 +1408,7 @@
                 <span class="text-xs sm:text-[13px] font-bold text-slate-900 truncate">${escapeVideoText(v.name)}</span>
                 <span class="px-2 py-0.2 rounded-md text-[10px] font-semibold border ${v.channelBadge}">${v.channelLabel}</span>
               </div>
-              <p class="text-[11px] text-slate-500 truncate">${v.eventName} • [${brandCodes}]</p>
+              <p class="text-[11px] text-slate-500 truncate">${escapeVideoText(v.eventName)} • [${escapeVideoText(brandCodes)}]</p>
             </div>
           </div>
 
@@ -1722,7 +1427,7 @@
 
     function renderOverview() {
       const events = getFilteredEvents(true);
-      const comps = getFilteredCompetitors(true);
+      const comps = getFilteredCompetitors();
 
       document.getElementById('sidebar-event-badge').textContent = events.length;
       document.getElementById('sidebar-comp-badge').textContent = comps.length;
@@ -1730,7 +1435,7 @@
 
       let totalVideos = 0;
       let totalViews = 0;
-      const catCounts = { 'Regular': 0, 'Sponsor': 0, 'One-time off': 0 };
+      const catCounts = new Map(appState.categories.map(category => [category, 0]));
       const channelTotals = {
         brandPage: { count: 0, views: 0 },
         kolPage: { count: 0, views: 0 },
@@ -1741,7 +1446,7 @@
       const allVideosFlat = [];
 
       events.forEach(ev => {
-        if (catCounts[ev.category] !== undefined) catCounts[ev.category]++;
+        if (ev.category) catCounts.set(ev.category, (catCounts.get(ev.category) || 0) + 1);
         const evTotals = getEntityTotals(ev.videos);
         totalVideos += evTotals.totalVideos;
         totalViews += evTotals.totalViews;
@@ -1774,11 +1479,9 @@
       document.getElementById('overview-no-videos').hidden = events.length === 0 || totalVideos > 0;
       document.getElementById('overview-detail').hidden = totalVideos === 0;
       document.getElementById('kpi-events-count').textContent = events.length;
-      document.getElementById('kpi-events-breakdown').innerHTML = `
-        <span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-[#1e40af] font-semibold">Regular: ${catCounts['Regular']}</span>
-        <span class="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-700 font-semibold">Sponsor: ${catCounts['Sponsor']}</span>
-        <span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 font-semibold">One-time: ${catCounts['One-time off']}</span>
-      `;
+      document.getElementById('kpi-events-breakdown').innerHTML = [...catCounts].map(([category, count]) =>
+        `<span class="rounded-lg bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">${escapeVideoText(category)}: ${count}</span>`
+      ).join('');
 
       document.getElementById('kpi-videos-count').textContent = formatExact(totalVideos);
       const avgVids = events.length > 0 ? (totalVideos / events.length).toFixed(1) : 0;
@@ -1837,46 +1540,6 @@
         bottomListEl.innerHTML = `<p class="text-xs text-slate-400 py-8 text-center">មិនទាន់មានទិន្នន័យវីដេអូសម្រាប់សប្តាហ៍នេះទេ</p>`;
       } else {
         bottomListEl.innerHTML = bottom10.map((v, i) => renderVideoLeaderboardRow(v, i + 1, false)).join('');
-      }
-
-      const picMap = {};
-      events.forEach(ev => {
-        if (!picMap[ev.pic]) picMap[ev.pic] = { pic: ev.pic, events: 0, videos: 0, views: 0 };
-        const t = getEntityTotals(ev.videos);
-        picMap[ev.pic].events += 1;
-        picMap[ev.pic].videos += t.totalVideos;
-        picMap[ev.pic].views += t.totalViews;
-      });
-      const picList = Object.values(picMap).sort((a, b) => b.views - a.views);
-      const picEl = document.getElementById('pic-performance-container');
-      if (picList.length === 0) {
-        picEl.innerHTML = `<p class="text-xs text-slate-400 py-6 text-center col-span-full">មិនមានទិន្នន័យ PIC</p>`;
-      } else {
-        const maxViews = Math.max(...picList.map(p => p.views), 1);
-        picEl.innerHTML = picList.map(p => {
-          const avg = p.videos > 0 ? Math.round(p.views / p.videos) : 0;
-          const pct = Math.round((p.views / maxViews) * 100);
-          return `
-            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-2">
-              <div class="flex items-center justify-between text-xs">
-                <div class="flex items-center gap-2 min-w-0">
-                  <span class="w-7 h-7 rounded-full bg-[#1e40af] text-amber-300 font-bold flex items-center justify-center shrink-0">${p.pic.charAt(0)}</span>
-                  <div class="min-w-0">
-                    <span class="font-bold text-slate-900 block truncate">${p.pic}</span>
-                    <span class="text-slate-500 text-[11px]">${p.events} កម្មវិធី • ${p.videos} Vids</span>
-                  </div>
-                </div>
-                <div class="text-right tabular-nums shrink-0">
-                  <span class="font-bold text-[#1e40af]">${formatViews(p.views)}</span>
-                  <span class="block text-[10px] text-slate-400">មធ្យម ${formatViews(avg)}/vid</span>
-                </div>
-              </div>
-              <div class="w-full bg-slate-200/70 h-1.5 rounded-full overflow-hidden">
-                <div class="bg-gradient-to-r from-[#1e40af] to-amber-500 h-1.5 rounded-full" style="width: ${pct}%"></div>
-              </div>
-            </div>
-          `;
-        }).join('');
       }
 
       if (totalVideos > 0) renderOverviewCharts(events);
@@ -2002,7 +1665,7 @@
           <!-- ALL Videos List with Top & Below Highlighting -->
           ${st.list.length > 0 ? `
             <div class="space-y-1.5">
-              ${st.list.map((v, idx) => {
+              ${st.list.slice(0, MAX_EVENT_CHANNEL_VIDEOS).map((v, idx) => {
                 const vViews = Number(v.views) || 0;
                 const isTop = thresholds && vViews >= thresholds.topCutoff;
                 const isBelow = thresholds && !isTop && vViews <= thresholds.belowCutoff;
@@ -2057,17 +1720,13 @@
       const tbody = document.getElementById('matrix-table-body');
       const tfoot = document.getElementById('matrix-table-footer');
 
-      if (appState.selectedWeek === 'ALL') {
-        document.getElementById('matrix-week-pill').textContent = 'គ្រប់សប្តាហ៍ (All Weeks)';
-      } else {
-        const wMeta = getWeekMetadata(appState.selectedWeek);
-        document.getElementById('matrix-week-pill').textContent = `${wMeta.label} (${wMeta.year}) • ${wMeta.shortRange}`;
-      }
+      const week = getWeekMetadata(appState.selectedWeek);
+      document.getElementById('matrix-week-pill').textContent = `${week.label} (${week.year}) • ${week.shortRange}`;
 
       if (events.length === 0) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="10" class="py-12 text-center text-slate-400">
+            <td colspan="9" class="py-12 text-center text-slate-400">
               <div class="flex flex-col items-center gap-2">
                 <i data-lucide="folder-open" class="w-9 h-9 text-slate-300"></i>
                 <p class="text-sm font-semibold text-slate-600">មិនទាន់មានកម្មវិធីសម្រាប់សប្តាហ៍ ឬ Brand ដែលបានជ្រើសរើសទេ</p>
@@ -2123,7 +1782,6 @@
               <div class="text-[10px] text-slate-400 mt-1.5 leading-tight">
                 ${(ev.brands || []).join(' • ')}
               </div>
-              ${appState.selectedWeek === 'ALL' ? `<span class="inline-block mt-1.5 text-[10px] font-bold text-[#1e40af] bg-emerald-50 px-2 py-0.5 rounded-md">${wMeta.label} (${wMeta.year})</span>` : ''}
             </td>
 
             <!-- Event & Location -->
@@ -2133,15 +1791,12 @@
                 <i data-lucide="map-pin" class="w-3 h-3 text-amber-600 shrink-0"></i>
                 <span>${ev.location}</span>
               </div>
+              <div class="mt-1 text-[11px] text-slate-500">${ev.startDate ? `${ev.startDate} – ${ev.endDate}` : wMeta.shortRange}</div>
+              <div class="mt-2 text-xs font-bold text-blue-800">${formatExact(evTotals.totalViews)} views · ${evTotals.totalVideos} videos</div>
             </td>
 
-            <!-- Category & PIC -->
-            <td class="py-3.5 px-3 space-y-1.5">
-              <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${catBadge}">${ev.category}</span>
-              <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                <span class="w-5 h-5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold flex items-center justify-center">${ev.pic.charAt(0)}</span>
-                <span>${ev.pic}</span>
-              </div>
+            <td class="py-3.5 px-3">
+              <span class="inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${catBadge}">${escapeVideoText(ev.category)}</span>
             </td>
 
             <!-- 4 Multi-Video Cells (ALL Videos Displayed + Top/Below Highlighted) -->
@@ -2149,15 +1804,6 @@
             <td class="py-3 px-2.5 border-l border-slate-100">${renderChannelCellPreview('event', ev.id, ev.videos, 'kolPage', thresholds)}</td>
             <td class="py-3 px-2.5 border-l border-slate-100">${renderChannelCellPreview('event', ev.id, ev.videos, 'adminPage', thresholds)}</td>
             <td class="py-3 px-2.5 border-l border-slate-100">${renderChannelCellPreview('event', ev.id, ev.videos, 'ghostAccount', thresholds)}</td>
-
-            <!-- Event Total Videos & Total Views -->
-            <td class="py-3.5 px-3 text-center bg-amber-50/40 border-l border-amber-200/60 tabular-nums">
-              <div class="text-base font-bold text-[#1e40af]">${formatViews(evTotals.totalViews)}</div>
-              <div class="text-[11px] font-semibold text-slate-600">${formatExact(evTotals.totalViews)} views</div>
-              <div class="mt-1 inline-block px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900">
-                ${evTotals.totalVideos} វីដេអូសរុប
-              </div>
-            </td>
 
             <!-- Remark & Actions -->
             <td class="py-3.5 px-3">
@@ -2183,7 +1829,7 @@
 
       tfoot.innerHTML = `
         <tr>
-          <td colspan="4" class="py-3.5 px-4 text-right text-slate-800">សរុបរួមប្រចាំសប្តាហ៍ (Weekly Grand Total):</td>
+          <td colspan="4" class="py-3.5 px-4 text-slate-800">Weekly total · ${formatExact(grandViews)} views · ${grandVideos} videos</td>
           <td class="py-3.5 px-3 text-center border-l border-amber-200 tabular-nums">
             <span class="text-[#1e40af] block">${formatViews(totals.brandPage.views)} Views</span>
             <span class="text-[11px] font-semibold text-slate-600">${totals.brandPage.count} វីដេអូ</span>
@@ -2200,10 +1846,6 @@
             <span class="text-[#1e40af] block">${formatViews(totals.ghostAccount.views)} Views</span>
             <span class="text-[11px] font-semibold text-slate-600">${totals.ghostAccount.count} វីដេអូ</span>
           </td>
-          <td class="py-3.5 px-3 text-center bg-amber-400/40 border-l border-amber-300 tabular-nums">
-            <span class="text-base text-[#1e40af] block">${formatViews(grandViews)}</span>
-            <span class="text-xs text-slate-800">${grandVideos} វីដេអូ</span>
-          </td>
           <td class="py-3.5 px-3 text-xs font-medium text-slate-600">${events.length} កម្មវិធី</td>
         </tr>
       `;
@@ -2211,70 +1853,38 @@
 
     // ==================== VIEW 3: COMPETITOR INTELLIGENCE ====================
     function renderCompetitorView() {
-      const ourEvents = getFilteredEvents();
       const comps = getFilteredCompetitors();
-
-      let ourVideos = 0, ourViews = 0;
-      const ourChannelViews = { brandPage: 0, kolPage: 0, adminPage: 0, ghostAccount: 0 };
-      ourEvents.forEach(ev => {
-        const t = getEntityTotals(ev.videos);
-        ourVideos += t.totalVideos;
-        ourViews += t.totalViews;
-        CHANNELS.forEach(ch => {
-          ourChannelViews[ch.key] += getChannelStats(ev.videos, ch.key).views;
-        });
+      const videos = comps.flatMap(campaign => CHANNELS.flatMap(channel =>
+        getChannelStats(campaign.videos, channel.key).list.map(video => ({
+          ...video,
+          channelLabel: channel.label,
+          channelBadge: channel.badgeBg,
+          eventName: campaign.campaign,
+          brandCodes: getCompBrandMeta(campaign.brand).code
+        }))
+      ));
+      const views = videos.reduce((total, video) => total + (Number(video.views) || 0), 0);
+      document.getElementById('competitor-kpi-strip').innerHTML = [
+        ['Activities', comps.length], ['Videos', videos.length], ['Views', formatExact(views)]
+      ].map(([label, value]) => `
+        <div class="apple-card rounded-2xl p-5">
+          <p class="text-xs font-semibold text-slate-500">${label}</p>
+          <p class="mt-1 text-2xl font-bold text-teal-800">${value}</p>
+        </div>
+      `).join('');
+      const byViews = videos.sort((a, b) => Number(b.views || 0) - Number(a.views || 0));
+      [
+        ['competitor-top-videos', byViews.slice(0, 10), true],
+        ['competitor-below-videos', byViews.slice().reverse().slice(0, 10), false]
+      ].forEach(([id, list, isTop]) => {
+        document.getElementById(id).innerHTML = list.length
+          ? list.map((video, index) => renderVideoLeaderboardRow(video, index + 1, isTop)).join('')
+          : '<p class="text-sm text-slate-500">No videos recorded this week.</p>';
       });
-
-      let compVideos = 0, compViews = 0;
-      const compChannelViews = { brandPage: 0, kolPage: 0, adminPage: 0, ghostAccount: 0 };
-      const compByBrandViews = {};
-      comps.forEach(c => {
-        const t = getEntityTotals(c.videos);
-        compVideos += t.totalVideos;
-        compViews += t.totalViews;
-        compByBrandViews[c.brand] = (compByBrandViews[c.brand] || 0) + t.totalViews;
-        CHANNELS.forEach(ch => {
-          compChannelViews[ch.key] += getChannelStats(c.videos, ch.key).views;
-        });
-      });
-
-      const marketViews = ourViews + compViews;
-      const ourSov = marketViews > 0 ? Math.round((ourViews / marketViews) * 100) : 0;
-      document.getElementById('competitor-charts').hidden = marketViews === 0;
-
-      document.getElementById('competitor-kpi-strip').innerHTML = `
-        <div class="apple-card rounded-2xl p-5">
-          <p class="text-xs font-semibold text-slate-500">សមិទ្ធផលក្រុមហ៊ុនយើង (Our Performance)</p>
-          <div class="flex items-baseline gap-2.5 mt-1 tabular-nums">
-            <h4 class="text-2xl font-bold text-[#1e40af]">${formatViews(ourViews)} Views</h4>
-            <span class="text-xs font-bold px-2 py-0.5 rounded-lg bg-blue-50 text-blue-800">${ourVideos} Videos</span>
-          </div>
-          <p class="text-xs text-slate-500 mt-1.5">ចំណែក Views ទីផ្សារ (Share of Voice): <span class="font-bold text-[#1e40af]">${ourSov}%</span></p>
-        </div>
-
-        <div class="apple-card rounded-2xl p-5">
-          <p class="text-xs font-semibold text-slate-500">សមិទ្ធផលដៃគូប្រកួតប្រជែង (Competitors)</p>
-          <div class="flex items-baseline gap-2.5 mt-1 tabular-nums">
-            <h4 class="text-2xl font-bold text-teal-700">${formatViews(compViews)} Views</h4>
-            <span class="text-xs font-bold px-2 py-0.5 rounded-lg bg-teal-50 text-teal-800">${compVideos} Videos</span>
-          </div>
-          <p class="text-xs text-slate-500 mt-1.5">យុទ្ធនាការដៃគូសរុប <span class="font-bold text-slate-800">${comps.length} កម្មវិធី</span></p>
-        </div>
-
-        <div class="apple-card rounded-2xl p-5">
-          <p class="text-xs font-semibold text-slate-500">Views comparison</p>
-          <h4 class="text-base font-bold text-slate-900 mt-1">
-            ${marketViews === 0 ? 'No views recorded' : ourViews === compViews ? 'Views are tied' : ourViews > compViews ? 'Our brands lead in views' : 'Competitors lead in views'}
-          </h4>
-          <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
-            ${marketViews === 0 ? 'Add video views to compare performance.' : `${formatViews(Math.abs(ourViews - compViews))} views difference`}
-          </p>
-        </div>
-      `;
 
       const tbody = document.getElementById('competitor-table-body');
       if (comps.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="9" class="py-10 text-center text-slate-400">មិនទាន់មានទិន្នន័យដៃគូប្រកួតប្រជែងសម្រាប់សប្តាហ៍ ឬ Brand នេះទេ</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="py-10 text-center text-slate-400">មិនទាន់មានទិន្នន័យដៃគូប្រកួតប្រជែងសម្រាប់សប្តាហ៍ ឬ Brand នេះទេ</td></tr>`;
       } else {
         tbody.innerHTML = comps.map(c => {
           const t = getEntityTotals(c.videos);
@@ -2284,7 +1894,7 @@
             <tr class="hover:bg-slate-50/80 transition align-top">
               <td class="py-3.5 px-4 tabular-nums">
                 <span class="font-bold text-slate-800 block">${wMeta.label} (${wMeta.year})</span>
-                <span class="text-[11px] text-slate-500">${wMeta.shortRange}</span>
+                <span class="text-[11px] text-slate-500">${c.activityDate || wMeta.shortRange}</span>
               </td>
               <td class="py-3.5 px-4">
                 <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-50/80 border border-amber-200/80 font-bold text-slate-900 text-xs">
@@ -2297,10 +1907,6 @@
                 <div class="font-bold text-slate-900">${c.campaign}</div>
                 <div class="text-[11px] text-slate-500 mt-0.5">${c.location || '-'}</div>
               </td>
-              <td class="py-3 px-2.5">${renderChannelCellPreview('competitor', c.id, c.videos, 'brandPage')}</td>
-              <td class="py-3 px-2.5">${renderChannelCellPreview('competitor', c.id, c.videos, 'kolPage')}</td>
-              <td class="py-3 px-2.5">${renderChannelCellPreview('competitor', c.id, c.videos, 'adminPage')}</td>
-              <td class="py-3 px-2.5">${renderChannelCellPreview('competitor', c.id, c.videos, 'ghostAccount')}</td>
               <td class="py-3.5 px-3 text-center tabular-nums">
                 <div class="text-sm font-bold text-amber-700">${formatViews(t.totalViews)}</div>
                 <div class="text-[11px] text-slate-500">${t.totalVideos} Vids</div>
@@ -2321,71 +1927,101 @@
         }).join('');
       }
 
-      if (typeof Chart === 'undefined' || marketViews === 0) return;
-      const sovLabels = ['ក្រុមហ៊ុនយើង (Our Brands)', ...Object.keys(compByBrandViews)];
-      const sovData = [ourViews, ...Object.values(compByBrandViews)];
-      const sovColors = ['#1e40af', '#0f766e', '#2563eb', '#e11d48', '#6366f1', '#0d9488'];
-
-      const ctxSov = document.getElementById('competitorSovChart');
-      if (ctxSov) {
-        if (charts.compViewsSov) charts.compViewsSov.destroy();
-        charts.compViewsSov = new Chart(ctxSov, {
-          type: 'doughnut',
-          data: {
-            labels: sovLabels,
-            datasets: [{ data: sovData, backgroundColor: sovColors, borderWidth: 2, borderColor: '#ffffff' }]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            cutout: '60%',
-            plugins: {
-              legend: { position: 'bottom', labels: { usePointStyle: true, padding: 12, font: { size: 11 } } },
-              tooltip: { callbacks: { label: (ctx) => ` ${ctx.label}: ${formatExact(ctx.raw)} Views` } }
-            }
-          }
-        });
-      }
-
-      const ctxBar = document.getElementById('competitorChannelChart');
-      if (ctxBar) {
-        if (charts.compChannelBar) charts.compChannelBar.destroy();
-        charts.compChannelBar = new Chart(ctxBar, {
-          type: 'bar',
-          data: {
-            labels: ['Brand Page', 'Artist / KOL', 'Admin Page', 'Ghost Account'],
-            datasets: [
-              {
-                label: 'ក្រុមហ៊ុនយើង (Views)',
-                data: [ourChannelViews.brandPage, ourChannelViews.kolPage, ourChannelViews.adminPage, ourChannelViews.ghostAccount],
-                backgroundColor: '#1e40af',
-                borderRadius: 8
-              },
-              {
-                label: 'ដៃគូប្រកួតប្រជែង (Views)',
-                data: [compChannelViews.brandPage, compChannelViews.kolPage, compChannelViews.adminPage, compChannelViews.ghostAccount],
-                backgroundColor: '#0f766e',
-                borderRadius: 8
-              }
-            ]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: { position: 'top', labels: { usePointStyle: true, font: { size: 11 } } },
-              tooltip: { callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${formatExact(ctx.raw)} Views` } }
-            },
-            scales: {
-              x: { grid: { display: false } },
-              y: { beginAtZero: true, ticks: { callback: (val) => formatViews(val) } }
-            }
-          }
-        });
-      }
     }
 
-    // ==================== VIEW 4: INTERNAL & COMPETITOR BRANDS SETTINGS (WITH CATEGORY) ====================
+    let editingCategory = null;
+
+    function renderCategoryOptions() {
+      const filter = document.getElementById('filter-category');
+      const entry = document.getElementById('entry-category');
+      const oldFilter = filter.value;
+      const oldEntry = entry.value;
+      filter.replaceChildren(new Option('គ្រប់ Category', 'ALL'),
+        ...appState.categories.map(category => new Option(category, category)));
+      entry.replaceChildren(...appState.categories.map(category => new Option(category, category)));
+      filter.value = appState.categories.includes(oldFilter) ? oldFilter : 'ALL';
+      if (appState.categories.includes(oldEntry)) entry.value = oldEntry;
+    }
+
+    function openCategoryManager() {
+      editingCategory = null;
+      document.getElementById('category-name').value = '';
+      document.getElementById('category-status').textContent = '';
+      renderCategoryManager();
+      document.getElementById('category-manager').showModal();
+    }
+
+    function renderCategoryManager() {
+      document.getElementById('category-submit').textContent = editingCategory ? 'Save category' : 'Add category';
+      const rows = appState.categories.map(category => {
+        const row = document.createElement('li');
+        row.className = 'flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 p-2 text-sm';
+        const label = document.createElement('span');
+        label.className = 'mr-auto';
+        label.textContent = category;
+        const rename = document.createElement('button');
+        rename.type = 'button';
+        rename.className = 'rounded-md bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-800';
+        rename.textContent = 'Rename';
+        rename.onclick = () => {
+          editingCategory = category;
+          const input = document.getElementById('category-name');
+          input.value = category;
+          renderCategoryManager();
+          input.focus();
+        };
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'rounded-md bg-slate-100 px-2 py-1 text-xs disabled:opacity-40';
+        remove.textContent = 'Remove';
+        remove.disabled = appState.categories.length <= 1 || appState.events.some(event => event.category === category);
+        remove.title = remove.disabled ? 'Keep at least one category. Categories used by events can be renamed.' : 'Remove unused category';
+        remove.onclick = () => {
+          appState.categories = appState.categories.filter(item => item !== category);
+          if (editingCategory === category) {
+            editingCategory = null;
+            document.getElementById('category-name').value = '';
+          }
+          saveState();
+          renderAll();
+          renderCategoryManager();
+        };
+        row.append(label, rename, remove);
+        return row;
+      });
+      document.getElementById('category-list').replaceChildren(...rows);
+    }
+
+    function saveCategory(event) {
+      event.preventDefault();
+      const input = document.getElementById('category-name');
+      const status = document.getElementById('category-status');
+      const name = input.value.trim();
+      const previous = editingCategory;
+      if (!name || name.toLowerCase() === 'all' ||
+          appState.categories.some(category => category !== previous && category.toLowerCase() === name.toLowerCase())) {
+        status.textContent = 'Enter a unique category name.';
+        return;
+      }
+      const picker = document.getElementById('entry-category');
+      const selectNew = !previous || picker.value === previous;
+      if (previous) {
+        appState.categories = appState.categories.map(category => category === previous ? name : category);
+        appState.events.forEach(entry => {
+          if (entry.category === previous) entry.category = name;
+        });
+      } else {
+        appState.categories.push(name);
+      }
+      editingCategory = null;
+      input.value = '';
+      saveState();
+      renderAll();
+      if (selectNew) picker.value = name;
+      renderCategoryManager();
+      status.textContent = 'Category saved.';
+    }
+
     function renderSettingsView() {
       document.getElementById('internal-brands-count').textContent = `${appState.internalBrands.length} Brands`;
       const ibListEl = document.getElementById('internal-brands-list');
@@ -2562,7 +2198,6 @@
         return;
       }
       const removed = appState.competitorBrands.splice(idx, 1)[0];
-      if (appState.selectedCompBrand === removed.name) appState.selectedCompBrand = 'ALL';
       saveState();
       renderAll();
       showToast(`បានលុប ${removed.name}`);
@@ -2617,9 +2252,9 @@
         : entity.brand;
 
       document.getElementById('drawer-event-title').textContent = isEvent ? entity.event : entity.campaign;
-      document.getElementById('drawer-event-meta').textContent = isEvent
-        ? `${wMeta.shortRange} • PIC: ${entity.pic} • សរុប ${totals.totalVideos} វីដេអូ (${formatExact(totals.totalViews)} Views)`
-        : `${wMeta.shortRange} • សរុប ${totals.totalVideos} វីដេអូ (${formatExact(totals.totalViews)} Views)`;
+      const dates = entity.startDate ? `${entity.startDate} – ${entity.endDate}` : entity.activityDate || wMeta.shortRange;
+      document.getElementById('drawer-event-meta').textContent =
+        `${dates} • សរុប ${totals.totalVideos} វីដេអូ (${formatExact(totals.totalViews)} Views)`;
 
       const tabsEl = document.getElementById('drawer-channel-tabs');
       tabsEl.innerHTML = CHANNELS.map(ch => {
@@ -2696,7 +2331,19 @@
       if (window.lucide) lucide.createIcons();
     }
 
+    const MAX_EVENT_CHANNEL_VIDEOS = 5;
     let videoFormVersion = 0;
+
+    function canAddVideo() {
+      const editing = Number(document.getElementById('video-edit-index').value) >= 0;
+      const entity = getActiveDrawerEntity();
+      if (!entity) return false;
+      if (editing || drawerContext.type !== 'event' ||
+          getChannelStats(entity.videos, drawerContext.channel).count < MAX_EVENT_CHANNEL_VIDEOS) return true;
+      document.getElementById('video-metrics-status').textContent = 'This channel has reached the limit of five videos for this event. Edit or remove a video to continue.';
+      return false;
+    }
+
     let videoLookupPending = false;
     let fetchedVideoMetrics = null;
 
@@ -2722,7 +2369,7 @@
     }
 
     async function fillVideoMetrics({ overwrite = true } = {}) {
-      if (videoLookupPending) return false;
+      if (videoLookupPending || !canAddVideo()) return false;
       const urlInput = document.getElementById('video-url');
       const status = document.getElementById('video-metrics-status');
       const url = publicVideoUrl(urlInput.value.trim());
@@ -2784,7 +2431,7 @@
 
     async function saveVideoItem(e) {
       e.preventDefault();
-      if (videoLookupPending) return;
+      if (videoLookupPending || !canAddVideo()) return;
       const version = videoFormVersion;
       const name = document.getElementById('video-name');
       const views = document.getElementById('video-views');
@@ -2884,16 +2531,20 @@
     }
 
     // ==================== EVENT MODAL CRUD (MULTI-BRAND) ====================
+    function validateEventDates() {
+      const start = document.getElementById('entry-start-date');
+      const end = document.getElementById('entry-end-date');
+      end.min = start.value;
+      end.setCustomValidity(end.value && end.value < start.value ? 'End Date must be on or after Start Date.' : '');
+    }
+
     function openEventModal(editId = null) {
       const modal = document.getElementById('event-modal');
-      const weekSelect = document.getElementById('entry-week');
-      const sortedWeeks = getAvailableWeeks();
+      const startInput = document.getElementById('entry-start-date');
+      const endInput = document.getElementById('entry-end-date');
+      document.getElementById('event-form').reset();
 
-      weekSelect.innerHTML = sortedWeeks.map(wKey => {
-        const meta = getWeekMetadata(wKey);
-        return `<option value="${wKey}">${meta.label} (${meta.year}) — ${meta.shortRange}</option>`;
-      }).join('');
-
+      renderCategoryOptions();
       const brandsBox = document.getElementById('modal-brands-checkboxes');
       let selectedBrands = appState.internalBrands.length > 0 ? [appState.internalBrands[0].name] : [];
 
@@ -2902,20 +2553,21 @@
         if (!ev) return;
         document.getElementById('event-modal-title').textContent = 'កែប្រែព័ត៌មានកម្មវិធី';
         document.getElementById('entry-id').value = ev.id;
-        weekSelect.value = ev.weekKey;
+        const legacyWeek = getWeekMetadata(ev.weekKey);
+        startInput.value = ev.startDate || legacyWeek.startDate;
+        endInput.value = ev.endDate || legacyWeek.endDate;
         document.getElementById('entry-category').value = ev.category;
         document.getElementById('entry-event').value = ev.event;
         document.getElementById('entry-location').value = ev.location;
-        document.getElementById('entry-pic').value = ev.pic;
         document.getElementById('entry-remark').value = ev.remark || '';
         selectedBrands = ev.brands || [];
       } else {
         document.getElementById('event-modal-title').textContent = 'បង្កើតកម្មវិធីថ្មី (Multi-Brand Event)';
-        document.getElementById('event-form').reset();
         document.getElementById('entry-id').value = '';
-        weekSelect.value = appState.selectedWeek === 'ALL' ? `${pickerYear()}-1` : appState.selectedWeek;
+        startInput.value = endInput.value = getCambodiaDate();
       }
 
+      validateEventDates();
       brandsBox.innerHTML = appState.internalBrands.map(b => {
         const checked = selectedBrands.includes(b.name) ? 'checked' : '';
         return `
@@ -2940,6 +2592,10 @@
 
     function saveEventEntry(e) {
       e.preventDefault();
+      const startDate = document.getElementById('entry-start-date').value;
+      const endDate = document.getElementById('entry-end-date').value;
+      if (!startDate || !endDate || endDate < startDate) return;
+
       const checkedBrands = [...document.querySelectorAll('input[name="event-brands"]:checked')].map(cb => cb.value);
       if (checkedBrands.length === 0) {
         showToast('សូមជ្រើសរើសយ៉ាងហោចណាស់ ១ Brand សម្រាប់កម្មវិធីនេះ!');
@@ -2950,13 +2606,15 @@
       const existing = id ? appState.events.find(item => item.id === id) : null;
 
       const entryData = {
+        ...existing,
         id: id || 'ev-' + Date.now(),
-        weekKey: document.getElementById('entry-week').value,
+        weekKey: getDateWeekKey(startDate),
+        startDate,
+        endDate,
         brands: checkedBrands,
         event: document.getElementById('entry-event').value.trim(),
         location: document.getElementById('entry-location').value.trim(),
         category: document.getElementById('entry-category').value,
-        pic: document.getElementById('entry-pic').value.trim(),
         remark: document.getElementById('entry-remark').value.trim(),
         videos: existing ? existing.videos : {
           brandPage: [],
@@ -2975,8 +2633,6 @@
         showToast('បានកែប្រែព័ត៌មានកម្មវិធីដោយជោគជ័យ!');
       } else {
         appState.events.unshift(entryData);
-        followCurrentWeek = false;
-        appState.selectedWeek = entryData.weekKey;
         saveState();
         closeEventModal();
         renderAll();
@@ -2995,21 +2651,13 @@
     // ==================== COMPETITOR MODAL CRUD ====================
     function openCompetitorModal() {
       const modal = document.getElementById('competitor-modal');
-      const weekSelect = document.getElementById('comp-week');
-      const sortedWeeks = getAvailableWeeks();
-
-      weekSelect.innerHTML = sortedWeeks.map(wKey => {
-        const meta = getWeekMetadata(wKey);
-        return `<option value="${wKey}">${meta.label} (${meta.year}) — ${meta.shortRange}</option>`;
-      }).join('');
-
       const brandSelect = document.getElementById('comp-brand');
       brandSelect.innerHTML = appState.competitorBrands.map(cb =>
         `<option value="${cb.name}">[${cb.code}] ${cb.name} (${cb.category || 'Beer'})</option>`
       ).join('');
 
       document.getElementById('competitor-form').reset();
-      weekSelect.value = appState.selectedWeek === 'ALL' ? `${pickerYear()}-1` : appState.selectedWeek;
+      document.getElementById('comp-date').value = getCambodiaDate();
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     }
@@ -3024,7 +2672,8 @@
       e.preventDefault();
       const newComp = {
         id: 'comp-' + Date.now(),
-        weekKey: document.getElementById('comp-week').value,
+        weekKey: getDateWeekKey(document.getElementById('comp-date').value),
+        activityDate: document.getElementById('comp-date').value,
         brand: document.getElementById('comp-brand').value,
         campaign: document.getElementById('comp-campaign').value.trim(),
         location: document.getElementById('comp-location').value.trim(),
@@ -3038,8 +2687,6 @@
       };
 
       appState.competitors.unshift(newComp);
-      followCurrentWeek = false;
-      appState.selectedWeek = newComp.weekKey;
       saveState();
       closeCompetitorModal();
       renderAll();
@@ -3054,85 +2701,11 @@
       showToast('បានលុបទិន្នន័យដៃគូប្រកួតប្រជែង');
     }
 
-    // ==================== NEW WEEK MODAL (2026 & 2027 WEEK 1 - 52 SUNDAY TO SATURDAY) ====================
-    function populateNewWeekOptions() {
-      const year = Number(document.getElementById('new-week-year').value || 2027);
-      const sel = document.getElementById('new-week-select');
-      let opts = '';
-      for (let w = 1; w <= (getYearStart(year + 1) - getYearStart(year)) / WEEK_MS; w++) {
-        const meta = getWeekMetadata(w, year);
-        const exists = appState.activeWeeks.includes(meta.key);
-        opts += `<option value="${w}">${meta.label}: ${meta.shortRange} ${exists ? '(មានរួចហើយ)' : ''}</option>`;
-      }
-      sel.innerHTML = opts;
-      updateNewWeekPreview();
-    }
-
-    function openNewWeekModal() {
-      document.getElementById('weekly-picker-popover').classList.add('hidden');
-      const modal = document.getElementById('week-modal');
-      const yearSelect = document.getElementById('new-week-year');
-      yearSelect.replaceChildren(...getCalendarYears().map(year => new Option(year, year)));
-      yearSelect.value = pickerYear();
-      populateNewWeekOptions();
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    function updateNewWeekPreview() {
-      const year = Number(document.getElementById('new-week-year').value || 2027);
-      const wNum = Number(document.getElementById('new-week-select').value || 1);
-      const meta = getWeekMetadata(wNum, year);
-      document.getElementById('new-week-preview-box').textContent = `${meta.year} • ${meta.label}: ${meta.fullRange}`;
-    }
-
-    function closeNewWeekModal() {
-      const modal = document.getElementById('week-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    function createNewWeek(e) {
-      e.preventDefault();
-      const year = Number(document.getElementById('new-week-year').value || 2027);
-      const wNum = Number(document.getElementById('new-week-select').value);
-      const meta = getWeekMetadata(wNum, year);
-
-      if (!appState.activeWeeks.includes(meta.key)) {
-        const sorted = [...appState.activeWeeks].sort(compareWeekKeys);
-        const latestWeekKey = sorted[sorted.length - 1];
-        appState.activeWeeks.push(meta.key);
-        appState.activeWeeks.sort(compareWeekKeys);
-
-        if (document.getElementById('clone-regular-events').checked && latestWeekKey) {
-          const latestMeta = getWeekMetadata(latestWeekKey);
-          const regularEvents = appState.events.filter(ev => ev.weekKey === latestWeekKey && ev.category === 'Regular');
-          regularEvents.forEach((ev, idx) => {
-            appState.events.push({
-              ...ev,
-              id: `ev-${Date.now()}-${idx}`,
-              weekKey: meta.key,
-              remark: `ចម្លងពី ${latestMeta.label} (${latestMeta.year})`,
-              videos: { brandPage: [], kolPage: [], adminPage: [], ghostAccount: [] }
-            });
-          });
-        }
-      }
-
-      followCurrentWeek = false;
-      appState.selectedWeek = meta.key;
-      setPickerYear(meta.year);
-      saveState();
-      closeNewWeekModal();
-      renderAll();
-      showToast(`បានបើកដំណើរការ ${meta.year} • ${meta.label} (${meta.shortRange})!`);
-    }
-
     // ==================== EXPORT CSV (DETAILED ITEMIZED VIDEOS) ====================
     function exportCurrentCSV() {
       const events = getFilteredEvents(currentView === 'overview');
       const headers = [
-        'Year', 'Week Number', 'Date Range (Sun-Sat)', 'Brands', 'Event', 'Category', 'PIC', 'Location',
+        'Year', 'Week Number', 'Date Range (Sun-Sat)', 'Brands', 'Event', 'Category', 'Location',
         'Channel', 'Page/Creator Name', 'Views', 'Platform', 'Video Link', 'Remark'
       ];
 
@@ -3149,11 +2722,10 @@
             rows.push([
               wMeta.year,
               wMeta.label,
-              `"${wMeta.shortRange}"`,
+              `"${ev.startDate ? `${ev.startDate} – ${ev.endDate}` : wMeta.shortRange}"`,
               `"${brandsStr}"`,
               `"${ev.event}"`,
               ev.category,
-              ev.pic,
               `"${ev.location}"`,
               ch.label,
               `"${v.name}"`,
@@ -3167,7 +2739,7 @@
 
         if (!hasAnyVideo) {
           rows.push([
-            wMeta.year, wMeta.label, `"${wMeta.shortRange}"`, `"${brandsStr}"`, `"${ev.event}"`, ev.category, ev.pic, `"${ev.location}"`,
+            wMeta.year, wMeta.label, `"${ev.startDate ? `${ev.startDate} – ${ev.endDate}` : wMeta.shortRange}"`, `"${brandsStr}"`, `"${ev.event}"`, ev.category, `"${ev.location}"`,
             '-', '-', 0, '-', '-', `"${(ev.remark || '').replace(/"/g, '""')}"`
           ].join(','));
         }
@@ -3178,8 +2750,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      const weekFileTag = appState.selectedWeek === 'ALL' ? 'All_Weeks' : appState.selectedWeek;
-      a.download = `Weekly_Video_Report_${weekFileTag}.csv`;
+      a.download = `Weekly_Video_Report_${appState.selectedWeek}.csv`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('បានទាញយកឯកសារ CSV លម្អិតគ្រប់តំណភ្ជាប់វីដេអូ!');
@@ -3188,7 +2759,9 @@
     // ==================== MASTER RENDER ====================
     function renderAll() {
       try {
-        renderWeeklyPicker();
+        appState.selectedWeek = getTodayWeekKey();
+        renderCurrentWeek();
+        renderCategoryOptions();
         renderBrandFilterPills();
         renderOverview();
         renderMatrixTable();
@@ -3203,14 +2776,9 @@
     }
 
     function mountDashboard() {
-      const yearSelect = document.getElementById('weekly-picker-year');
-      yearSelect.replaceChildren(...getCalendarYears().map(year => new Option(year, year)));
-      setPickerYear(parseWeekKey(appState.selectedWeek).year);
       switchView(initialState.view, false);
       setInterval(() => {
-        if (followCurrentWeek && appState.selectedWeek !== getTodayWeekKey()) {
-          selectWeekFromPicker('TODAY', false);
-        }
+        if (appState.selectedWeek !== getTodayWeekKey()) renderAll();
       }, 30_000);
       window.addEventListener('message', (event) => {
         if (event.source !== window.parent || event.data?.type !== 'content-pulse:select-view') return;
