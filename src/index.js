@@ -65,7 +65,7 @@ async function recordLookups(db, email, count) {
 }
 
 const GITHUB_DIST_BASE =
-  'https://raw.githubusercontent.com/phearomITE/Scrape_View_Social-media-/2602aadb02f41f24c62c90f85d91371c688b7cd9/dist';
+  'https://raw.githubusercontent.com/phearomITE/Scrape_View_Social-media-/c0a2ee3fd6342e696adaeb01a7283c70e1fb0478/dist';
 
 function contentTypeForPath(pathname) {
   if (pathname.endsWith('.js') || pathname.endsWith('.mjs')) {
