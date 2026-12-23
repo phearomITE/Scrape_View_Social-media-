@@ -226,7 +226,6 @@
   .cp-matrix .cp-event-row td:nth-child(4) { justify-self: end; }
   .cp-competitors.cp-matrix .cp-event-row td:first-child { display: block; }
   .cp-competitors.cp-matrix .cp-event-row td:nth-child(4) { justify-self: stretch; }
-  .cp-competitors.cp-matrix .cp-event-row td:nth-last-child(2) { grid-column: 1 / -1; }
   .cp-matrix .cp-event-row td:last-child { grid-column: 1 / -1; border-top: 1px solid var(--cp-line); margin-top: 5px; }
   .cp-matrix .cp-channel-cell::before {
     content: attr(data-label);
@@ -283,5 +282,3 @@
   .cp-competitors tbody td:nth-child(4) { text-align: left; }
 }
 
-.cp-competitors .cp-competitor-summary { min-width: 155px; }
-@media (max-width: 680px) { .cp-competitors .cp-competitor-summary { grid-column: 1 / -1; min-width: 0; } }

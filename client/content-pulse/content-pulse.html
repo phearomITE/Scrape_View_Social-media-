@@ -473,7 +473,13 @@
           </div>
 
           <!-- Responsive Matrix Table -->
-          <div class="flex items-center gap-2 px-4 py-2 border-b border-slate-200">
+          <div class="flex flex-wrap items-center gap-2 px-4 py-2 border-b border-slate-200">
+            <input id="matrix-name-filter" type="search" aria-label="Filter by event name" placeholder="Search event name"
+              oninput="refreshMatrixFilters()" class="min-w-0 max-w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs" />
+            <select id="matrix-brand-filter" aria-label="Filter by brand" onchange="refreshMatrixFilters()"
+              class="max-w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs">
+              <option value="">All brands</option>
+            </select>
             <button type="button" onclick="selectVisibleVideos(this)" class="rounded-lg px-2 py-1 text-xs font-semibold text-emerald-800">Select all videos</button>
             <button type="button" data-rescrape onclick="rescrapeSelectedVideos()" disabled class="rounded-lg bg-[#116149] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Rescrape selected</button>
             <span data-rescrape-status role="status" class="text-xs text-slate-600"></span>
@@ -589,7 +595,6 @@
                   <th class="py-3 px-3">Admin Page</th>
                   <th class="py-3 px-3">Ghost Account</th>
                   <th class="py-3 px-4 min-w-[190px]">ការវិភាគ (Insights)</th>
-                  <th class="py-3 px-4 w-64">AI Video Summary</th>
                 </tr>
               </thead>
               <tbody id="competitor-table-body" class="divide-y divide-slate-200/80 text-xs sm:text-[13px]">
@@ -2001,8 +2006,25 @@
       `;
     }
 
+    function refreshMatrixFilters() {
+      renderMatrixTable();
+      updateRescrapeControls();
+      if (window.lucide) lucide.createIcons();
+    }
+
     function renderMatrixTable() {
-      const events = getFilteredEvents();
+      const weekEvents = getFilteredEvents();
+      const name = document.getElementById('matrix-name-filter').value.trim().toLowerCase();
+      const brands = document.getElementById('matrix-brand-filter');
+      const selected = brands.value;
+      const names = new Set(appState.internalBrands.map(brand => brand.name));
+      weekEvents.forEach(event => (event.brands || []).forEach(brand => names.add(brand)));
+      brands.replaceChildren(new Option('All brands', ''), ...[...names].map(brand =>
+        new Option(`${getInternalBrandMeta(brand).code} · ${brand}`, brand)));
+      brands.value = names.has(selected) ? selected : '';
+      const events = weekEvents.filter(event =>
+        String(event.event || '').toLowerCase().includes(name) &&
+        (!brands.value || (event.brands || []).includes(brands.value)));
       const tbody = document.getElementById('matrix-table-body');
       const tfoot = document.getElementById('matrix-table-footer');
 
@@ -2059,7 +2081,7 @@
                 ${(ev.brands || []).map(bName => {
                   const bMeta = getInternalBrandMeta(bName);
                   return `
-                    <button onclick="selectBrandFilter('${bName.replace(/'/g, "\\'")}')" title="${bName} (${bMeta.category || 'Beer'}) — ចុចដើម្បីត្រង" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold text-white shadow-2xs hover:opacity-90 transition cursor-pointer" style="background-color: ${bMeta.color}">
+                    <button data-brand="${escapeVideoText(bName)}" onclick="document.getElementById('matrix-brand-filter').value = this.dataset.brand; refreshMatrixFilters()" title="${escapeVideoText(bName)}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold text-white shadow-2xs hover:opacity-90 transition cursor-pointer" style="background-color: ${bMeta.color}">
                       <span>${bMeta.code}</span>
                     </button>
                   `;
@@ -2139,56 +2161,6 @@
     }
 
     // ==================== VIEW 3: COMPETITOR INTELLIGENCE ====================
-    const competitorSummaryPending = new Set();
-    const competitorSummaryErrors = new Map();
-
-    function competitorSummaryInput(campaign) {
-      return {
-        campaign: campaign.campaign,
-        brand: campaign.brand,
-        videos: CHANNELS.flatMap(channel => getChannelStats(campaign.videos, channel.key).list.map(video => ({
-          name: video.name, platform: video.platform, views: video.views, channel: channel.label
-        })))
-      };
-    }
-
-    async function requestCompetitorSummary(campaignId) {
-      const campaign = appState.competitors.find(item => item.id === campaignId);
-      if (!campaign || competitorSummaryPending.has(campaignId)) return;
-      const input = competitorSummaryInput(campaign);
-      if (!input.videos.length) return;
-      const signature = JSON.stringify(input);
-      competitorSummaryPending.add(campaignId);
-      competitorSummaryErrors.delete(campaignId);
-      renderAll();
-      const channel = new MessageChannel();
-      try {
-        const result = await new Promise((resolve, reject) => {
-          const timeout = setTimeout(() => reject(new Error('AI summary timed out.')), 27_000);
-          channel.port1.onmessage = ({ data }) => {
-            clearTimeout(timeout);
-            resolve(data);
-          };
-          window.parent.postMessage({
-            type: 'content-pulse:competitor-summary', metrics: input
-          }, '*', [channel.port2]);
-        });
-        if (result.error) throw new Error(result.error);
-        if (typeof result.summary !== 'string' || !result.summary.trim()) throw new Error('No AI summary returned.');
-        const current = appState.competitors.find(item => item.id === campaignId);
-        if (current && JSON.stringify(competitorSummaryInput(current)) === signature) {
-          current.aiSummary = { text: result.summary, signature };
-          saveState();
-        }
-      } catch (error) {
-        competitorSummaryErrors.set(campaignId, error.message);
-      } finally {
-        channel.port1.close();
-        competitorSummaryPending.delete(campaignId);
-        renderAll();
-      }
-    }
-
     function renderCompetitorView() {
       const comps = getFilteredCompetitors();
       const videos = comps.flatMap(campaign => CHANNELS.flatMap(channel =>
@@ -2221,7 +2193,7 @@
 
       const tbody = document.getElementById('competitor-table-body');
       if (comps.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="9" class="py-10 text-center text-slate-400">មិនទាន់មានទិន្នន័យដៃគូប្រកួតប្រជែងសម្រាប់សប្តាហ៍ ឬ Brand នេះទេ</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-slate-400">មិនទាន់មានទិន្នន័យដៃគូប្រកួតប្រជែងសម្រាប់សប្តាហ៍ ឬ Brand នេះទេ</td></tr>`;
       } else {
         tbody.innerHTML = comps.map(c => {
           const t = getEntityTotals(c.videos);
@@ -2255,18 +2227,6 @@
                     <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                   </button>
                 </div>
-              </td>
-              <td class="cp-competitor-summary align-top px-4 py-3 text-xs">
-                ${c.aiSummary?.signature === JSON.stringify(competitorSummaryInput(c))
-                  ? `<p class="mb-2 whitespace-pre-wrap text-slate-700">${escapeVideoText(c.aiSummary.text)}</p>`
-                  : t.totalVideos ? '<p class="mb-2 text-slate-500">Summarize tracked video performance.</p>'
-                    : '<p class="text-slate-500">Add videos to generate a summary.</p>'}
-                ${t.totalVideos ? `<button type="button" data-campaign-id="${escapeVideoText(c.id)}"
-                  onclick="requestCompetitorSummary(this.dataset.campaignId)" ${competitorSummaryPending.has(c.id) ? 'disabled' : ''}
-                  class="rounded-lg border border-emerald-200 px-2 py-1 font-semibold text-emerald-800 disabled:opacity-50">
-                  ${competitorSummaryPending.has(c.id) ? 'Generating…' : c.aiSummary ? 'Refresh summary' : 'Generate summary'}
-                </button>` : ''}
-                ${competitorSummaryErrors.has(c.id) ? `<p role="status" class="mt-1 text-rose-700">${escapeVideoText(competitorSummaryErrors.get(c.id))}</p>` : ''}
               </td>
             </tr>
           `;
