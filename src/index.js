@@ -64,6 +64,19 @@ async function recordLookups(db, email, count) {
     ON CONFLICT(email) DO UPDATE SET lookups = lookups + excluded.lookups`).bind(email, count).run();
 }
 
+function creditTable(db) {
+  return db.prepare(`CREATE TABLE IF NOT EXISTS dashboard_credits (
+    email TEXT PRIMARY KEY, credits INTEGER NOT NULL DEFAULT 0
+  )`).run();
+}
+
+async function recordCredits(db, email, credits) {
+  if (!email || !Number.isSafeInteger(credits) || credits <= 0) return;
+  await creditTable(db);
+  await db.prepare(`INSERT INTO dashboard_credits (email, credits) VALUES (?, ?)
+    ON CONFLICT(email) DO UPDATE SET credits = credits + excluded.credits`).bind(email, credits).run();
+}
+
 const GITHUB_DIST_BASE =
   'https://raw.githubusercontent.com/phearomITE/Scrape_View_Social-media-/c0a2ee3fd6342e696adaeb01a7283c70e1fb0478/dist';
 
@@ -116,7 +129,7 @@ function jsonResponse(data, status = 200) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const { pathname, searchParams } = url;
     const method = request.method.toUpperCase();
@@ -199,15 +212,21 @@ export default {
         return jsonResponse({ error: 'Authentication required. Please sign in with your email.' }, 401);
       }
       const ownerEmail = sessionUser.email;
+      const onCredits = credits => recordCredits(env.DB, ownerEmail, credits);
 
       if (pathname === '/api/dashboard/usage' && method === 'GET') {
         const admin = isDashboardAdmin(ownerEmail, env);
         await usageTable(env.DB);
+        await creditTable(env.DB);
+        await ensureDashboardAccessTable(env.DB);
         const { results: users } = await env.DB.prepare(`
-          SELECT u.email, u.display_name AS name, u.last_login_at AS lastLogin,
-            COALESCE(d.lookups, 0) AS lookups
+          SELECT u.email, COALESCE(NULLIF(p.name, ''), u.display_name) AS name, u.last_login_at AS lastLogin,
+            COALESCE(d.lookups, 0) AS lookups, COALESCE(c.credits, 0) AS credits,
+            p.location, p.latitude, p.longitude
           FROM users u LEFT JOIN dashboard_usage d ON d.email = u.email
-          WHERE ? = 1 OR u.email = ? ORDER BY u.last_login_at DESC
+          LEFT JOIN dashboard_credits c ON c.email = u.email
+          LEFT JOIN dashboard_profiles p ON p.email = u.email
+          WHERE ? = 1 OR u.email = ? ORDER BY credits DESC, u.last_login_at DESC
         `).bind(admin ? 1 : 0, ownerEmail).all();
         let totalCredit = null;
         if (admin && env.SCRAPECREATORS_API_KEY) {
@@ -227,6 +246,7 @@ export default {
         return jsonResponse({
           users, admin,
           totalCredit,
+          totalCreditsUsed: users.reduce((sum, user) => sum + user.credits, 0),
           totalUse: users.reduce((sum, user) => sum + user.lookups, 0)
         });
       }
@@ -235,16 +255,39 @@ export default {
         if (!isDashboardAdmin(ownerEmail, env)) return jsonResponse({ error: 'Dashboard admin access required.' }, 403);
         await ensureDashboardAccessTable(env.DB);
         if (method === 'GET') {
-          const { results } = await env.DB.prepare(`SELECT email, 1 AS signedIn FROM users
-            UNION ALL SELECT email, 0 FROM dashboard_members m WHERE NOT EXISTS
-            (SELECT 1 FROM users u WHERE u.email = m.email) ORDER BY email`).all();
+          const { results } = await env.DB.prepare(`WITH members AS (
+            SELECT email FROM users UNION SELECT email FROM dashboard_members
+          ) SELECT m.email, u.email IS NOT NULL AS signedIn,
+            COALESCE(NULLIF(p.name, ''), u.display_name, '') AS name,
+            p.location, p.latitude, p.longitude
+          FROM members m LEFT JOIN users u ON u.email = m.email
+          LEFT JOIN dashboard_profiles p ON p.email = m.email ORDER BY m.email`).all();
           return jsonResponse({ members: results });
         }
-        if (method === 'POST') {
+        if (method === 'POST' || method === 'PATCH') {
           const body = await request.json().catch(() => null);
           const email = normalizeEmail(body?.email);
           if (!isValidEmail(email)) return jsonResponse({ error: 'Enter a valid email address.' }, 400);
-          await env.DB.prepare('INSERT OR IGNORE INTO dashboard_members (email) VALUES (?)').bind(email).run();
+          const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
+          const location = typeof body.location === 'string' ? body.location.trim().slice(0, 120) : '';
+          const { latitude = null, longitude = null } = body;
+          if ((latitude !== null || longitude !== null) &&
+              (!location || !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+                Math.abs(latitude) > 85 || Math.abs(longitude) > 180)) {
+            return jsonResponse({ error: 'Enter a location and valid latitude and longitude, or leave both coordinates blank.' }, 400);
+          }
+          if (method === 'PATCH' && !await env.DB.prepare(`SELECT email FROM users WHERE email = ?
+            UNION SELECT email FROM dashboard_members WHERE email = ?`).bind(email, email).first()) {
+            return jsonResponse({ error: 'User not found.' }, 404);
+          }
+          const profile = method === 'PATCH' || name || location;
+          const statements = [];
+          if (method === 'POST') statements.push(env.DB.prepare('INSERT OR IGNORE INTO dashboard_members (email) VALUES (?)').bind(email));
+          if (profile) statements.push(env.DB.prepare(`INSERT INTO dashboard_profiles (email, name, location, latitude, longitude)
+            VALUES (?, ?, ?, ?, ?) ON CONFLICT(email) DO UPDATE SET name = excluded.name,
+            location = excluded.location, latitude = excluded.latitude, longitude = excluded.longitude`)
+            .bind(email, name, location, latitude, longitude));
+          await env.DB.batch(statements);
           return jsonResponse({ email });
         }
       }
@@ -300,7 +343,7 @@ export default {
         if (!apiKey) {
           return jsonResponse({ error: 'ScrapeCreators is not configured on this Worker.' }, 503);
         }
-        const metrics = await scrapeViaScrapeCreators(video, { apiKey, videoMetricsOnly: true });
+        const metrics = await scrapeViaScrapeCreators(video, { apiKey, videoMetricsOnly: true, onCredits });
         await recordLookups(env.DB, ownerEmail, 1);
         return metrics.error
           ? jsonResponse({ error: typeof metrics.message === 'string' ? metrics.message : 'ScrapeCreators returned no data.' }, 502)
@@ -412,7 +455,7 @@ export default {
         const batch = urls.slice(0, 15);
 
         if (provider === 'smart') {
-          const runRes = await runSmartScrapeBatch(env, ownerEmail, batch, brightData, body.fastOnly === true);
+          const runRes = await runSmartScrapeBatch(env, ownerEmail, batch, brightData, body.fastOnly === true, ctx);
           return jsonResponse({
             mode: 'smart',
             status: runRes.jobs.length > 0 ? 'pending' : 'done',
@@ -725,7 +768,7 @@ export default {
   }
 };
 
-async function runSmartScrapeBatch(env, ownerEmail, urls, brightData = {}, fastOnly = false) {
+async function runSmartScrapeBatch(env, ownerEmail, urls, brightData = {}, fastOnly = false, ctx) {
   const batch = urls.slice(0, 15);
   const hasScKey = Boolean((env.SCRAPECREATORS_API_KEY || '').trim());
   const hasBdKey = !fastOnly && Boolean((brightData?.apiKey || env.BRIGHTDATA_API_KEY || '').trim());
@@ -761,14 +804,17 @@ async function runSmartScrapeBatch(env, ownerEmail, urls, brightData = {}, fastO
   await recordLookups(env.DB, ownerEmail, fastCandidates.length + bdQueue.length);
 
   const results = [];
+  const onCredits = credits => recordCredits(env.DB, ownerEmail, credits);
   if (fastCandidates.length > 0) {
     const settled = await Promise.all(
       fastCandidates.map(async ({ rawUrl, platform, primary }) => {
         const t0 = Date.now();
         if (fastOnly) {
           let timer;
+          const lookup = scrapeUrl(rawUrl, { env, provider: hasScKey ? 'scrapecreators' : primary, brightData, onCredits });
+          ctx?.waitUntil(lookup);
           const result = await Promise.race([
-            scrapeUrl(rawUrl, { env, provider: hasScKey ? 'scrapecreators' : primary, brightData }),
+            lookup,
             new Promise(resolve => {
               timer = setTimeout(() => resolve({
                 error: true, url: rawUrl, message: 'No result within the quick lookup window.'
@@ -777,7 +823,7 @@ async function runSmartScrapeBatch(env, ownerEmail, urls, brightData = {}, fastO
           ]).finally(() => clearTimeout(timer));
           return { rawUrl, scraped: result, durationMs: Date.now() - t0 };
         }
-        let scraped = await scrapeUrl(rawUrl, { env, provider: primary, brightData });
+        let scraped = await scrapeUrl(rawUrl, { env, provider: primary, brightData, onCredits });
         const hasMetrics =
           !scraped.error &&
           (Number(scraped.views || 0) > 0 ||
@@ -785,7 +831,7 @@ async function runSmartScrapeBatch(env, ownerEmail, urls, brightData = {}, fastO
             Number(scraped.comments || 0) > 0);
         // If TikTok Live Edge returned 0/error and ScrapeCreators is available, try ScrapeCreators in 1-2s!
         if (!hasMetrics && primary === 'live' && hasScKey) {
-          const scAttempt = await scrapeUrl(rawUrl, { env, provider: 'scrapecreators', brightData });
+          const scAttempt = await scrapeUrl(rawUrl, { env, provider: 'scrapecreators', brightData, onCredits });
           if (!scAttempt.error) {
             scraped = scAttempt;
           }
@@ -830,6 +876,7 @@ async function refreshOnePost(
   { provider = 'live', brightData = {}, ownerEmail = '' } = {}
 ) {
   const t0 = Date.now();
+  const onCredits = credits => recordCredits(db, ownerEmail, credits);
   const hasScKey = Boolean((env.SCRAPECREATORS_API_KEY || '').trim());
   const useScFirst =
     hasScKey &&
@@ -839,7 +886,8 @@ async function refreshOnePost(
   let scraped = await scrapeUrl(post.url, {
     env,
     provider: useScFirst ? 'scrapecreators' : provider,
-    brightData
+    brightData,
+    onCredits
   });
 
   if (scraped.error && useScFirst) {
@@ -851,7 +899,7 @@ async function refreshOnePost(
     Number(scraped.views || 0) === 0 &&
     Number(scraped.likes || 0) === 0
   ) {
-    const scFallback = await scrapeUrl(post.url, { env, provider: 'scrapecreators', brightData });
+    const scFallback = await scrapeUrl(post.url, { env, provider: 'scrapecreators', brightData, onCredits });
     if (!scFallback.error) scraped = scFallback;
   }
 

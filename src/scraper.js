@@ -1559,7 +1559,7 @@ export async function pollBrightDataSnapshot(
   }
 }
 
-export async function scrapeViaScrapeCreators(classified, { apiKey, videoMetricsOnly = false } = {}) {
+export async function scrapeViaScrapeCreators(classified, { apiKey, videoMetricsOnly = false, onCredits } = {}) {
   const key = String(apiKey || '').trim();
   if (!key) {
     return {
@@ -1613,6 +1613,9 @@ export async function scrapeViaScrapeCreators(classified, { apiKey, videoMetrics
     }
 
     const data = await res.json();
+    if (Number.isSafeInteger(data?.credits_charged) && data.credits_charged > 0) {
+      await onCredits?.(data.credits_charged);
+    }
     if (!data || data.success === false || data.error) {
       return {
         error: true,
@@ -1871,7 +1874,7 @@ export async function scrapeViaScrapeCreators(classified, { apiKey, videoMetrics
   }
 }
 
-export async function scrapeUrl(rawUrl, { env = {}, provider = 'live', brightData = {} } = {}) {
+export async function scrapeUrl(rawUrl, { env = {}, provider = 'live', brightData = {}, onCredits } = {}) {
   const classified = classifyUrl(rawUrl);
   if (!classified || !classified.valid) {
     return {
@@ -1890,7 +1893,7 @@ export async function scrapeUrl(rawUrl, { env = {}, provider = 'live', brightDat
         message: 'ScrapeCreators API key is not configured.'
       };
     }
-    return scrapeViaScrapeCreators(classified, { apiKey: scKey });
+    return scrapeViaScrapeCreators(classified, { apiKey: scKey, onCredits });
   }
 
   const bdKey = (brightData?.apiKey || env.BRIGHTDATA_API_KEY || '').trim();

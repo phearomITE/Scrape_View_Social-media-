@@ -1,0 +1,39 @@
+.usage-dashboard { --usage-border: #dbe7e1; --usage-panel: #fff; --usage-ink: #152d26; --usage-muted: #52675f; --usage-accent: #12634e; --usage-soft: #e7f5ed; display: grid; gap: 16px; color: var(--usage-ink); }
+.dark .usage-dashboard { --usage-border: #2c4640; --usage-panel: #172923; --usage-ink: #edf7f1; --usage-muted: #aac2b6; --usage-accent: #8de1b8; --usage-soft: #243d34; }
+.usage-panel { min-width: 0; background: var(--usage-panel); border: 1px solid var(--usage-border); border-radius: 17px; box-shadow: 0 6px 18px #15382c09; }
+.usage-toolbar, .usage-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.usage-toolbar h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 750; font-size: 17px; }
+.usage-top h2 { font-size: clamp(20px, 3vw, 26px); letter-spacing: -.025em; }
+.usage-button { display: inline-flex; align-items: center; gap: 6px; justify-content: center; min-height: 34px; padding: 7px 11px; border: 1px solid var(--usage-border); border-radius: 9px; color: var(--usage-accent); background: var(--usage-panel); font-size: 12px; font-weight: 700; cursor: pointer; transition: background .18s ease; }
+.usage-button:hover { background: var(--usage-soft); }
+.usage-button:disabled { opacity: .55; cursor: default; }
+.usage-primary { background: #14654f; color: #fff; border-color: #14654f; }
+.usage-primary:hover { background: #0e4b3a; }
+.usage-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); gap: 12px; }
+.usage-card { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; padding: 16px; font-size: 13px; font-weight: 650; }
+.usage-card-icon { grid-column: 2; grid-row: 1 / span 2; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--usage-soft); color: var(--usage-accent); }
+.usage-card strong { grid-column: 1; font-size: clamp(23px, 3vw, 34px); font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
+.usage-card small, .usage-muted, .usage-table-scroll small { color: var(--usage-muted); font-weight: 450; font-size: 12px; }
+.usage-card small { grid-column: 1 / -1; }
+.usage-grid { display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(245px, 1fr); gap: 14px; align-items: start; }
+.usage-directory .usage-toolbar, .usage-map, .usage-editor { padding: 14px 16px; }
+.usage-table-scroll { overflow: auto; max-height: 535px; }
+.usage-table-scroll table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+.usage-table-scroll th { position: sticky; top: 0; background: var(--usage-soft); font-size: 12px; }
+.usage-table-scroll th, .usage-table-scroll td { padding: 10px 12px; border-bottom: 1px solid var(--usage-border); }
+.usage-table-scroll td:last-child, .usage-table-scroll th:last-child { text-align: right; white-space: nowrap; }
+.usage-table-scroll td:first-child { overflow-wrap: anywhere; }
+.usage-table-scroll small { display: block; margin-top: 2px; }
+.usage-status { display: inline-block; white-space: nowrap; padding: 3px 8px; border-radius: 999px; background: var(--usage-border); color: var(--usage-ink); font-size: 11px; }
+.usage-active { background: var(--usage-soft); color: var(--usage-accent); }
+.usage-search { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--usage-border); border-radius: 8px; color: var(--usage-muted); }
+.usage-search input { width: min(130px, 100%); padding: 3px; font-size: 12px; }
+.usage-editor, .usage-map { display: grid; gap: 10px; }
+.usage-editor > button { justify-self: start; }
+.usage-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 10px; }
+.usage-fields label, .usage-map-label { display: grid; gap: 5px; font-size: 12px; font-weight: 650; }
+.usage-fields input, .usage-map select { width: 100%; padding: 7px 9px; border: 1px solid var(--usage-border); border-radius: 8px; background: var(--usage-panel); }
+.usage-map iframe { width: 100%; min-height: 270px; border: 1px solid var(--usage-border); border-radius: 10px; }
+.usage-error { color: #bb3150; font-size: 13px; }
+@media (max-width: 950px) { .usage-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .usage-button { transition: none; } }

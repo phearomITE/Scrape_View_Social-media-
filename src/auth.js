@@ -194,6 +194,10 @@ export function isDashboardAdmin(email, env) {
 
 export async function ensureDashboardAccessTable(db) {
   await db.prepare('CREATE TABLE IF NOT EXISTS dashboard_members (email TEXT PRIMARY KEY)').run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS dashboard_profiles (
+    email TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', location TEXT NOT NULL DEFAULT '',
+    latitude REAL, longitude REAL
+  )`).run();
 }
 
 async function canSignIn(db, email, env) {

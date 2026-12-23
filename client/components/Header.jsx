@@ -85,7 +85,7 @@ export default function Header({
               <h1 className="truncate font-display text-base font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-xl">
                 {meta.title}
               </h1>
-              {activeTab !== 'contentPulse' && autoRefreshSec > 0 && (
+              {!['contentPulse', 'reports', 'users'].includes(activeTab) && autoRefreshSec > 0 && (
                 <span className="hidden items-center gap-1 rounded-full border accent-soft px-2 py-0.5 font-mono-num text-[10px] font-semibold sm:inline-flex">
                   <Clock className="h-2.5 w-2.5" />
                   Auto {autoRefreshSec >= 60 ? `${autoRefreshSec / 60}m` : `${autoRefreshSec}s`}
@@ -99,7 +99,7 @@ export default function Header({
         </div>
 
         <div className="flex items-center gap-2">
-          {activeTab !== 'contentPulse' && (
+          {!['contentPulse', 'reports', 'users'].includes(activeTab) && (
             <>
           <motion.button
             whileTap={{ scale: 0.96 }}

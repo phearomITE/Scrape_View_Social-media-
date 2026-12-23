@@ -65,9 +65,9 @@ export async function fetchHealth() {
 
 export const fetchDashboardUsage = signal => requestJson('/api/dashboard/usage', { signal });
 export const fetchDashboardMembers = signal => requestJson('/api/dashboard/members', { signal });
-export const addDashboardMember = email => requestJson('/api/dashboard/members', {
-  method: 'POST',
-  body: JSON.stringify({ email })
+export const saveDashboardMember = (member, editing) => requestJson('/api/dashboard/members', {
+  method: editing ? 'PATCH' : 'POST',
+  body: JSON.stringify(member)
 });
 
 export function generateCompetitorSummary(metrics) {
