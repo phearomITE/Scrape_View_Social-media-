@@ -78,7 +78,7 @@ async function recordCredits(db, email, credits) {
 }
 
 const GITHUB_DIST_BASE =
-  'https://raw.githubusercontent.com/phearomITE/Scrape_View_Social-media-/c0a2ee3fd6342e696adaeb01a7283c70e1fb0478/dist';
+  'https://raw.githubusercontent.com/phearomITE/Scrape_View_Social-media-/75c05b7a7faf0981cd3a979af99cca33a36adca4/dist';
 
 function contentTypeForPath(pathname) {
   if (pathname.endsWith('.js') || pathname.endsWith('.mjs')) {
