@@ -15,8 +15,7 @@
 .usage-card strong { grid-column: 1; font-size: clamp(23px, 3vw, 34px); font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
 .usage-card small, .usage-muted, .usage-table-scroll small { color: var(--usage-muted); font-weight: 450; font-size: 12px; }
 .usage-card small { grid-column: 1 / -1; }
-.usage-grid { display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(245px, 1fr); gap: 14px; align-items: start; }
-.usage-directory .usage-toolbar, .usage-map, .usage-editor { padding: 14px 16px; }
+.usage-directory .usage-toolbar, .usage-editor { padding: 14px 16px; }
 .usage-table-scroll { overflow: auto; max-height: 535px; }
 .usage-table-scroll table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
 .usage-table-scroll th { position: sticky; top: 0; background: var(--usage-soft); font-size: 12px; }
@@ -28,12 +27,10 @@
 .usage-active { background: var(--usage-soft); color: var(--usage-accent); }
 .usage-search { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--usage-border); border-radius: 8px; color: var(--usage-muted); }
 .usage-search input { width: min(130px, 100%); padding: 3px; font-size: 12px; }
-.usage-editor, .usage-map { display: grid; gap: 10px; }
+.usage-editor { display: grid; gap: 10px; }
 .usage-editor > button { justify-self: start; }
 .usage-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 10px; }
-.usage-fields label, .usage-map-label { display: grid; gap: 5px; font-size: 12px; font-weight: 650; }
-.usage-fields input, .usage-map select { width: 100%; padding: 7px 9px; border: 1px solid var(--usage-border); border-radius: 8px; background: var(--usage-panel); }
-.usage-map iframe { width: 100%; min-height: 270px; border: 1px solid var(--usage-border); border-radius: 10px; }
+.usage-fields label { display: grid; gap: 5px; font-size: 12px; font-weight: 650; }
+.usage-fields input { width: 100%; padding: 7px 9px; border: 1px solid var(--usage-border); border-radius: 8px; background: var(--usage-panel); }
 .usage-error { color: #bb3150; font-size: 13px; }
-@media (max-width: 950px) { .usage-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .usage-button { transition: none; } }

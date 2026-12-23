@@ -221,8 +221,7 @@ export default {
         await ensureDashboardAccessTable(env.DB);
         const { results: users } = await env.DB.prepare(`
           SELECT u.email, COALESCE(NULLIF(p.name, ''), u.display_name) AS name, u.last_login_at AS lastLogin,
-            COALESCE(d.lookups, 0) AS lookups, COALESCE(c.credits, 0) AS credits,
-            p.location, p.latitude, p.longitude
+            COALESCE(d.lookups, 0) AS lookups, COALESCE(c.credits, 0) AS credits
           FROM users u LEFT JOIN dashboard_usage d ON d.email = u.email
           LEFT JOIN dashboard_credits c ON c.email = u.email
           LEFT JOIN dashboard_profiles p ON p.email = u.email
@@ -258,8 +257,7 @@ export default {
           const { results } = await env.DB.prepare(`WITH members AS (
             SELECT email FROM users UNION SELECT email FROM dashboard_members
           ) SELECT m.email, u.email IS NOT NULL AS signedIn,
-            COALESCE(NULLIF(p.name, ''), u.display_name, '') AS name,
-            p.location, p.latitude, p.longitude
+            COALESCE(NULLIF(p.name, ''), u.display_name, '') AS name
           FROM members m LEFT JOIN users u ON u.email = m.email
           LEFT JOIN dashboard_profiles p ON p.email = m.email ORDER BY m.email`).all();
           return jsonResponse({ members: results });
@@ -269,24 +267,16 @@ export default {
           const email = normalizeEmail(body?.email);
           if (!isValidEmail(email)) return jsonResponse({ error: 'Enter a valid email address.' }, 400);
           const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
-          const location = typeof body.location === 'string' ? body.location.trim().slice(0, 120) : '';
-          const { latitude = null, longitude = null } = body;
-          if ((latitude !== null || longitude !== null) &&
-              (!location || !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
-                Math.abs(latitude) > 85 || Math.abs(longitude) > 180)) {
-            return jsonResponse({ error: 'Enter a location and valid latitude and longitude, or leave both coordinates blank.' }, 400);
-          }
           if (method === 'PATCH' && !await env.DB.prepare(`SELECT email FROM users WHERE email = ?
             UNION SELECT email FROM dashboard_members WHERE email = ?`).bind(email, email).first()) {
             return jsonResponse({ error: 'User not found.' }, 404);
           }
-          const profile = method === 'PATCH' || name || location;
+          const profile = method === 'PATCH' || name;
           const statements = [];
           if (method === 'POST') statements.push(env.DB.prepare('INSERT OR IGNORE INTO dashboard_members (email) VALUES (?)').bind(email));
-          if (profile) statements.push(env.DB.prepare(`INSERT INTO dashboard_profiles (email, name, location, latitude, longitude)
-            VALUES (?, ?, ?, ?, ?) ON CONFLICT(email) DO UPDATE SET name = excluded.name,
-            location = excluded.location, latitude = excluded.latitude, longitude = excluded.longitude`)
-            .bind(email, name, location, latitude, longitude));
+          if (profile) statements.push(env.DB.prepare(`INSERT INTO dashboard_profiles (email, name)
+            VALUES (?, ?) ON CONFLICT(email) DO UPDATE SET name = excluded.name`)
+            .bind(email, name));
           await env.DB.batch(statements);
           return jsonResponse({ email });
         }
