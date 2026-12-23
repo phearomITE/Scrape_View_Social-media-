@@ -47,7 +47,7 @@ export default function DashboardUsagePage({ manage = false }) {
         <>
           <div className="grid gap-3 sm:grid-cols-3">
             {[
-              ['Total Credit', data.totalCredit?.toLocaleString() ?? 'Unavailable'],
+              ...(data.admin ? [['ScrapeCreators credits remaining', data.totalCredit?.toLocaleString() ?? 'Unavailable']] : []),
               ['Total Use', data.totalUse.toLocaleString()],
               ['Signed-in users', data.users.length]
             ].map(([label, value]) => (
@@ -57,7 +57,7 @@ export default function DashboardUsagePage({ manage = false }) {
               </div>
             ))}
           </div>
-          <p className="text-sm opacity-75">Usage counts recorded video lookup requests. Total Credit is the configured dashboard allocation.</p>
+          <p className="text-sm opacity-75">Total Use counts video lookup requests recorded by ContentPulse.{data.admin ? ' Credits remaining is the live ScrapeCreators team balance.' : ''}</p>
         </>
       )}
       {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}

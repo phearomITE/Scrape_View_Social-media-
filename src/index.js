@@ -209,10 +209,24 @@ export default {
           FROM users u LEFT JOIN dashboard_usage d ON d.email = u.email
           WHERE ? = 1 OR u.email = ? ORDER BY u.last_login_at DESC
         `).bind(admin ? 1 : 0, ownerEmail).all();
-        const credit = Number(env.DASHBOARD_TOTAL_CREDITS);
+        let totalCredit = null;
+        if (admin && env.SCRAPECREATORS_API_KEY) {
+          try {
+            const response = await fetch('https://api.scrapecreators.com/v1/account/credit-balance', {
+              headers: { 'x-api-key': env.SCRAPECREATORS_API_KEY },
+              signal: AbortSignal.timeout(4000)
+            });
+            if (response.ok) {
+              const { success, creditCount } = await response.json();
+              if (success && Number.isSafeInteger(creditCount) && creditCount >= 0) totalCredit = creditCount;
+            }
+          } catch {
+            // Keep usage available if the provider balance lookup fails.
+          }
+        }
         return jsonResponse({
           users, admin,
-          totalCredit: admin && env.DASHBOARD_TOTAL_CREDITS && Number.isSafeInteger(credit) && credit >= 0 ? credit : null,
+          totalCredit,
           totalUse: users.reduce((sum, user) => sum + user.lookups, 0)
         });
       }
