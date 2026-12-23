@@ -187,6 +187,23 @@ function buildSignInAlertHtml(email, signedInAtIso) {
   </div>`;
 }
 
+export function isDashboardAdmin(email, env) {
+  return Boolean(email && env.DASHBOARD_ADMIN_EMAIL &&
+    normalizeEmail(email) === normalizeEmail(env.DASHBOARD_ADMIN_EMAIL));
+}
+
+export async function ensureDashboardAccessTable(db) {
+  await db.prepare('CREATE TABLE IF NOT EXISTS dashboard_members (email TEXT PRIMARY KEY)').run();
+}
+
+async function canSignIn(db, email, env) {
+  if (!env.DASHBOARD_ADMIN_EMAIL || isDashboardAdmin(email, env)) return true;
+  await ensureDashboardAccessTable(db);
+  return Boolean(await db.prepare(
+    'SELECT email FROM users WHERE email = ? UNION SELECT email FROM dashboard_members WHERE email = ?'
+  ).bind(email, email).first());
+}
+
 export async function requestEmailCode(db, rawEmail, env) {
   const email = normalizeEmail(rawEmail);
   if (!isValidEmail(email)) {
@@ -194,6 +211,8 @@ export async function requestEmailCode(db, rawEmail, env) {
   }
 
   await ensureAuthTables(db);
+
+  if (!await canSignIn(db, email, env)) return { error: 'Ask your dashboard admin to add your email.', status: 403 };
 
   // Invalidate any previous unused codes for this email
   await db
@@ -235,6 +254,8 @@ export async function verifyEmailCode(db, rawEmail, rawCode, env = {}) {
   }
 
   await ensureAuthTables(db);
+
+  if (!await canSignIn(db, email, env)) return { error: 'Ask your dashboard admin to add your email.', status: 403 };
 
   const row = await db
     .prepare(

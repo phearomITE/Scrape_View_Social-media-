@@ -14,7 +14,7 @@ export function calculateEngagementRate({ views = 0, likes = 0, comments = 0, sh
   return Number(((totalEng / v) * 100).toFixed(2));
 }
 
-export function classifyUrl(rawUrl) {
+export function classifyUrl(rawUrl, { includeInstagram = false } = {}) {
   const trimmed = String(rawUrl || '').trim();
   if (!trimmed) return null;
 
@@ -26,6 +26,11 @@ export function classifyUrl(rawUrl) {
   try {
     const parsed = new URL(normalizedUrl);
     const host = parsed.hostname.toLowerCase();
+
+    if (includeInstagram && ['instagram.com', 'www.instagram.com', 'm.instagram.com'].includes(host) &&
+        /^\/(?:reel|reels|p|tv|share(?:\/(?:reel|reels|p))?)\/[\w-]+\/?$/.test(parsed.pathname)) {
+      return { valid: true, platform: 'instagram', url: parsed.href, parsed };
+    }
 
     if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) {
       return { valid: true, platform: 'tiktok', url: normalizedUrl, parsed };
@@ -1017,7 +1022,7 @@ export function normalizeBrightDataRecord(raw, classified) {
   };
 }
 
-async function resolveCanonicalUrl(classified) {
+async function resolveCanonicalUrl(classified, redirectBudgetMs = 21_000) {
   const host = classified.parsed?.hostname?.toLowerCase() || '';
   const pathname = classified.parsed?.pathname?.toLowerCase() || '';
 
@@ -1048,6 +1053,7 @@ async function resolveCanonicalUrl(classified) {
   }
 
   let current = classified;
+  const deadline = Date.now() + redirectBudgetMs;
   for (let hop = 0; hop < 3; hop++) {
     const h = current.parsed?.hostname?.toLowerCase() || '';
     const p = current.parsed?.pathname?.toLowerCase() || '';
@@ -1057,10 +1063,12 @@ async function resolveCanonicalUrl(classified) {
       h.startsWith('m.tiktok.com') ||
       p.startsWith('/t/') ||
       h.includes('fb.watch') ||
-      h.includes('fb.me') ||
+      h === 'fb.me' || h.endsWith('.fb.me') ||
+      h === 'fb.com' || h.endsWith('.fb.com') ||
       p.startsWith('/share/');
 
-    if (!needsHop) break;
+    const remainingMs = deadline - Date.now();
+    if (!needsHop || remainingMs <= 0) break;
 
     try {
       const res = await safeFetch(
@@ -1077,7 +1085,7 @@ async function resolveCanonicalUrl(classified) {
             'Sec-Fetch-Site': 'none'
           }
         },
-        7000
+        Math.min(7000, remainingMs)
       );
       const loc = res.headers.get('location');
       if (!loc) break;
@@ -1094,8 +1102,11 @@ async function resolveCanonicalUrl(classified) {
         u.searchParams.delete('mibextid');
         cleanUrl = u.toString();
       }
-      const reclass = classifyUrl(cleanUrl);
-      if (reclass?.valid && reclass.url !== current.url) {
+      const reclass = classifyUrl(cleanUrl, { includeInstagram: current.platform === 'instagram' });
+      if (reclass?.valid && reclass.platform === current.platform &&
+          ['http:', 'https:'].includes(reclass.parsed.protocol) &&
+          !reclass.parsed.username && !reclass.parsed.password && !reclass.parsed.port &&
+          reclass.url !== current.url) {
         current = reclass;
       } else {
         break;
@@ -1572,7 +1583,8 @@ export async function scrapeViaScrapeCreators(classified, { apiKey, videoMetrics
   }
 
   try {
-    const reqUrl = `${baseEndpoint}?url=${encodeURIComponent(classified.url)}`;
+    const resolved = await resolveCanonicalUrl(classified, 1800);
+    const reqUrl = `${baseEndpoint}?url=${encodeURIComponent(resolved.url)}`;
     const res = await safeFetch(
       reqUrl,
       {

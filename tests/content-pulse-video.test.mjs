@@ -12,7 +12,7 @@ const db = {
         expires_at: '2099-01-01T00:00:00.000Z'
       })
     };
-    assert.match(sql, /^(CREATE|SELECT)/);
+    assert.match(sql, /^(CREATE|SELECT|INSERT INTO dashboard_usage)/);
     return statement;
   }
 };
@@ -30,23 +30,30 @@ test('ContentPulse reads authenticated video metrics and preserves a real zero',
     ['https://vt.tiktok.com/example/', '/v2/tiktok/video', 'tiktok', {
       aweme_detail: { statistics: { play_count: 0 }, author: { nickname: 'Test creator' } }
     }, 0],
-    ['https://www.facebook.com/reel/123', '/v1/facebook/post', 'facebook', {
+    ['https://www.facebook.com/share/r/1EHUSRwQmh/', '/v1/facebook/post', 'facebook', {
       view_count: 200, author: { name: 'Test creator' }
-    }, 200],
+    }, 200, 'https://www.facebook.com/reel/4524710794449506/'],
     ['https://youtu.be/example', '/v1/youtube/video', 'youtube', {
       viewCountInt: 300, channel: { title: 'Test creator' }
-    }, 300],
+    }, 300, 'https://www.youtube.com/watch?v=example'],
     ['https://www.instagram.com/reel/example/', '/v1/instagram/post', 'instagram', {
       data: { xdt_shortcode_media: { video_play_count: 400, owner: { full_name: 'Test creator' } } }
     }, 400]
   ];
-  for (const [url, path, platform, data, views] of cases) {
+  for (const [url, path, platform, data, views, providerUrl = url] of cases) {
     await t.test(platform, async (scenario) => {
       scenario.mock.method(globalThis, 'fetch', async (target, options) => {
         const api = new URL(target);
+        if (target === url && platform === 'facebook') {
+          assert.equal(options.redirect, 'manual');
+          return Response.redirect(`${providerUrl}?rdid=tracking`, 302);
+        }
+        if (target === url && platform === 'tiktok') {
+          return new Response(null, { status: 404 });
+        }
         assert.equal(api.origin, 'https://api.scrapecreators.com');
         assert.equal(api.pathname, path);
-        assert.equal(api.searchParams.get('url'), url);
+        assert.equal(api.searchParams.get('url'), providerUrl);
         assert.equal(options.headers['x-api-key'], 'fixture-key');
         return Response.json({ success: true, ...data });
       });
@@ -90,7 +97,7 @@ test('Competitor marketing analysis uses SEA-LION and Khmer instructions', async
     assert.equal(model, '@cf/aisingapore/gemma-sea-lion-v4-27b-it');
     assert.match(options.messages[0].content, /Khmer.*Hook.*A\/B test/);
     assert.equal(JSON.parse(options.messages[1].content).videos[0].views, 12929);
-    return { response: 'លទ្ធផល៖ វីដេអូមាន 12,929 views។' };
+    return { choices: [{ message: { content: 'លទ្ធផល៖ វីដេអូមាន 12,929 views។' } }] };
   } } };
   assert.equal((await worker.fetch(call(false), env)).status, 401);
   assert.equal((await worker.fetch(call(true), { DB: db })).status, 503);

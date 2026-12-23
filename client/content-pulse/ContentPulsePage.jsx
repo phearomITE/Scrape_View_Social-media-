@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { isContentPulseView } from './views.js';
-import { fetchContentPulseVideoMetrics, generateCompetitorSummary } from '../lib/api.js';
+import { fetchContentPulseVideoMetrics, fetchPublicVideoMetrics, generateCompetitorSummary } from '../lib/api.js';
 import { readEventWorkbook } from './eventWorkbook.js';
 import dashboardHtml from './content-pulse.html?raw';
 import dashboardStyles from './dashboard.css?raw';
@@ -9,6 +9,7 @@ import dashboardStyles from './dashboard.css?raw';
 export default function ContentPulsePage({ view, onViewChange, ownerEmail, brightData, onPostTracked }) {
   const frameRef = useRef(null);
   const videoLookupRef = useRef(null);
+  const selectedLookups = useRef(new Set());
   const reduceMotion = useReducedMotion();
   const storageKey = `content-pulse:${ownerEmail}`;
   const [storageError, setStorageError] = useState(false);
@@ -52,11 +53,14 @@ export default function ContentPulsePage({ view, onViewChange, ownerEmail, brigh
       if (event.data?.type === 'content-pulse:video-metrics' &&
           typeof event.data.url === 'string' && event.ports.length === 1) {
         const [port] = event.ports;
-        videoLookupRef.current?.abort();
+        const selected = event.data.selected === true;
+        if (!selected) videoLookupRef.current?.abort();
         const controller = new AbortController();
-        videoLookupRef.current = controller;
+        if (selected) selectedLookups.current.add(controller);
+        else videoLookupRef.current = controller;
         const timeout = setTimeout(() => controller.abort(), 9_000);
-        fetchContentPulseVideoMetrics(event.data.url, {
+        const lookup = selected ? fetchPublicVideoMetrics : fetchContentPulseVideoMetrics;
+        lookup(event.data.url, {
           brightData,
           signal: controller.signal
         })
@@ -71,6 +75,7 @@ export default function ContentPulsePage({ view, onViewChange, ownerEmail, brigh
           }))
           .finally(() => {
             clearTimeout(timeout);
+            selectedLookups.current.delete(controller);
             if (videoLookupRef.current === controller) videoLookupRef.current = null;
             port.close();
           });
@@ -95,7 +100,13 @@ export default function ContentPulsePage({ view, onViewChange, ownerEmail, brigh
     return () => window.removeEventListener('message', receiveMessage);
   }, [brightData, onPostTracked, onViewChange, storageKey]);
 
-  useEffect(() => () => videoLookupRef.current?.abort(), []);
+  useEffect(() => {
+    const pending = selectedLookups.current;
+    return () => {
+      videoLookupRef.current?.abort();
+      pending.forEach(controller => controller.abort());
+    };
+  }, []);
 
   function showSelectedView() {
     frameRef.current?.contentWindow?.postMessage({ type: 'content-pulse:select-view', view }, '*');

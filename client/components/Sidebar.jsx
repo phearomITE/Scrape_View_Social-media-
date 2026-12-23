@@ -2,10 +2,9 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   Radar,
-  CalendarDays,
   ChartNoAxesCombined,
-  Presentation,
   FileText,
+  Users,
   X,
   LogOut,
   PanelLeftClose,
@@ -19,9 +18,8 @@ const NAV_GROUPS = [
     label: 'Workspace',
     items: [
       { id: 'scraper', label: 'Link Extractor', icon: Radar },
-      { id: 'monthly', label: 'Monthly Tracker', icon: CalendarDays },
-      { id: 'campaignReport', label: 'Campaign Report', icon: Presentation },
-      { id: 'reports', label: 'Executive Reports', icon: FileText }
+      { id: 'reports', label: 'Executive Reports', icon: FileText },
+      { id: 'users', label: 'User Management', icon: Users }
     ]
   }
 ];
@@ -115,7 +113,7 @@ function SidebarContent({
                   {group.label}
                 </div>
               )}
-              {group.items.map((item) => {
+              {group.items.filter(item => item.id !== 'users' || user?.isAdmin).map((item) => {
                 const Icon = item.icon;
                 const active = activeTab === item.id;
                 return (

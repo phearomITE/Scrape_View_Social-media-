@@ -63,6 +63,13 @@ export async function fetchHealth() {
   return requestJson('/api/health');
 }
 
+export const fetchDashboardUsage = signal => requestJson('/api/dashboard/usage', { signal });
+export const fetchDashboardMembers = signal => requestJson('/api/dashboard/members', { signal });
+export const addDashboardMember = email => requestJson('/api/dashboard/members', {
+  method: 'POST',
+  body: JSON.stringify({ email })
+});
+
 export function generateCompetitorSummary(metrics) {
   return requestJson('/api/content-pulse/competitor-summary', {
     method: 'POST',
@@ -71,15 +78,19 @@ export function generateCompetitorSummary(metrics) {
   });
 }
 
+export function fetchPublicVideoMetrics(url, { signal } = {}) {
+  return requestJson('/api/content-pulse/video-metrics', {
+    method: 'POST',
+    signal,
+    body: JSON.stringify({ url })
+  });
+}
+
 export async function fetchContentPulseVideoMetrics(url, { brightData = {}, signal } = {}) {
   const host = new URL(url).hostname;
   if (host === 'instagram.com' || host.endsWith('.instagram.com')) {
     try {
-      return await requestJson('/api/content-pulse/video-metrics', {
-        method: 'POST',
-        signal,
-        body: JSON.stringify({ url })
-      });
+      return await fetchPublicVideoMetrics(url, { signal });
     } catch (error) {
       if (error.status === 404) {
         throw new Error('Instagram lookup is unavailable on this Worker. Enter the metrics manually.');

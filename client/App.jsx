@@ -11,9 +11,7 @@ import ActiveJobsBanner from './components/ActiveJobsBanner.jsx';
 import AnalyticsCharts from './components/AnalyticsCharts.jsx';
 import CreatorLeaderboardPage from './components/CreatorLeaderboardPage.jsx';
 import ContentIntelligencePage from './components/ContentIntelligencePage.jsx';
-import ExecutiveReportPage from './components/ExecutiveReportPage.jsx';
-import MonthlyTrackerPage from './components/MonthlyTrackerPage.jsx';
-import CampaignReportBuilderPage from './components/CampaignReportBuilderPage.jsx';
+import DashboardUsagePage from './components/DashboardUsagePage.jsx';
 import PostsView from './components/PostsView.jsx';
 import EditMetricsModal from './components/EditMetricsModal.jsx';
 import HistoryDrawer from './components/HistoryDrawer.jsx';
@@ -647,49 +645,8 @@ export default function App() {
               </motion.div>
             )}
 
-            {activeTab === 'monthly' && (
-              <motion.div
-                key="monthly"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.25 }}
-                className="space-y-5"
-              >
-                <MonthlyTrackerPage posts={posts} />
-              </motion.div>
-            )}
-
-            {activeTab === 'campaignReport' && (
-              <motion.div
-                key="campaignReport"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.25 }}
-                className="space-y-5"
-              >
-                <CampaignReportBuilderPage posts={posts} onNotify={pushToast} />
-              </motion.div>
-            )}
-
-            {activeTab === 'reports' && (
-              <motion.div
-                key="reports"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.25 }}
-                className="space-y-5"
-              >
-                <ExecutiveReportPage
-                  posts={posts}
-                  user={user}
-                  onExportCsv={handleExportCsv}
-                  onNotify={pushToast}
-                />
-              </motion.div>
-            )}
+            {activeTab === 'reports' && <DashboardUsagePage key="reports" />}
+            {activeTab === 'users' && user?.isAdmin && <DashboardUsagePage key="users" manage />}
           </AnimatePresence>
         </main>
       </div>

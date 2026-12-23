@@ -473,6 +473,11 @@
           </div>
 
           <!-- Responsive Matrix Table -->
+          <div class="flex items-center gap-2 px-4 py-2 border-b border-slate-200">
+            <button type="button" onclick="selectVisibleVideos(this)" class="rounded-lg px-2 py-1 text-xs font-semibold text-emerald-800">Select all videos</button>
+            <button type="button" data-rescrape onclick="rescrapeSelectedVideos()" disabled class="rounded-lg bg-[#116149] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Rescrape selected</button>
+            <span data-rescrape-status role="status" class="text-xs text-slate-600"></span>
+          </div>
           <div class="cp-table-scroll">
             <table class="cp-table cp-matrix w-full text-left" role="table">
               <thead>
@@ -567,14 +572,22 @@
               <p class="text-xs text-slate-500">មើលសកម្មភាព វីដេអូ និងចំនួន Views របស់ដៃគូ</p>
             </div>
           </div>
+          <div class="flex items-center gap-2 px-4 py-2 border-b border-slate-200">
+            <button type="button" onclick="selectVisibleVideos(this)" class="rounded-lg px-2 py-1 text-xs font-semibold text-emerald-800">Select all videos</button>
+            <button type="button" data-rescrape onclick="rescrapeSelectedVideos()" disabled class="rounded-lg bg-[#116149] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Rescrape selected</button>
+            <span data-rescrape-status role="status" class="text-xs text-slate-600"></span>
+          </div>
           <div class="cp-table-scroll">
-            <table class="cp-table cp-competitors w-full text-left" role="table">
+            <table class="cp-table cp-matrix cp-competitors w-full text-left" role="table">
               <thead>
-                <tr class="bg-slate-100 text-slate-700 text-xs font-semibold">
+                <tr class="bg-[#116149] text-white text-xs font-semibold tracking-wide">
                   <th class="py-3 px-4 w-40">សប្តាហ៍ (Week)</th>
                   <th class="py-3 px-4 w-44">ក្រុមហ៊ុន / Brand ដៃគូ</th>
                   <th class="py-3 px-4 min-w-[200px]">កម្មវិធី / យុទ្ធនាការ</th>
-                  <th class="py-3 px-3 text-center w-36">សរុប Videos & Views</th>
+                  <th class="py-3 px-3">Brand Page</th>
+                  <th class="py-3 px-3">Artist / KOL</th>
+                  <th class="py-3 px-3">Admin Page</th>
+                  <th class="py-3 px-3">Ghost Account</th>
                   <th class="py-3 px-4 min-w-[190px]">ការវិភាគ (Insights)</th>
                   <th class="py-3 px-4 w-64">AI Video Summary</th>
                 </tr>
@@ -1958,7 +1971,9 @@
                 return `
                   <div class="p-1.5 rounded-xl border ${rowClass} flex items-center justify-between gap-1.5 text-[11px] transition">
                     <div class="min-w-0 flex items-center gap-1">
-                      <span class="text-[10px] font-bold text-slate-400 tabular-nums">${idx + 1}.</span>
+                      <input type="checkbox" data-video-selection
+                        data-entity="${escapeVideoText(entityId)}" data-type="${entityType}" data-channel="${channelKey}" data-index="${idx}"
+                        aria-label="Select ${escapeVideoText(v.name)}" onclick="event.stopPropagation()" onchange="updateRescrapeControls()" />
                       ${badgeHtml}
                       <span class="text-slate-800 font-semibold truncate" title="${escapeVideoText(v.name)}">${escapeVideoText(v.name)}</span>
                     </div>
@@ -2082,11 +2097,8 @@
 
             <!-- Remark & Actions -->
             <td class="py-3.5 px-3">
-              <p class="text-xs text-slate-600 leading-relaxed mb-2">${escapeVideoText(ev.remark || '-')}</p>
+              ${ev.remark ? `<p class="text-xs text-slate-600 leading-relaxed mb-2">${escapeVideoText(ev.remark)}</p>` : ''}
               <div class="flex items-center gap-1.5">
-                <button onclick="openVideoDrawer('event', '${ev.id}', 'brandPage')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-[#116149] text-[#116149] hover:text-white text-[11px] font-bold transition cursor-pointer">
-                  គ្រប់គ្រងវីដេអូ
-                </button>
                 <button onclick="openEventModal('${ev.id}')" title="កែប្រែកម្មវិធី" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer">
                   <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                 </button>
@@ -2209,14 +2221,14 @@
 
       const tbody = document.getElementById('competitor-table-body');
       if (comps.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-400">មិនទាន់មានទិន្នន័យដៃគូប្រកួតប្រជែងសម្រាប់សប្តាហ៍ ឬ Brand នេះទេ</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="py-10 text-center text-slate-400">មិនទាន់មានទិន្នន័យដៃគូប្រកួតប្រជែងសម្រាប់សប្តាហ៍ ឬ Brand នេះទេ</td></tr>`;
       } else {
         tbody.innerHTML = comps.map(c => {
           const t = getEntityTotals(c.videos);
           const wMeta = getWeekMetadata(c.weekKey);
           const cbMeta = getCompBrandMeta(c.brand);
           return `
-            <tr class="hover:bg-slate-50/80 transition align-top">
+            <tr class="cp-event-row hover:bg-slate-50/80 transition align-top">
               <td class="py-3.5 px-4 tabular-nums">
                 <span class="font-bold text-slate-800 block">${wMeta.label} (${wMeta.year})</span>
                 <span class="text-[11px] text-slate-500">${c.activityDate || wMeta.shortRange}</span>
@@ -2224,21 +2236,18 @@
               <td class="py-3.5 px-4">
                 <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-50/80 border border-amber-200/80 font-bold text-slate-900 text-xs">
                   <span class="w-2 h-2 rounded-full" style="background-color: ${cbMeta.color}"></span>
-                  <span>[${cbMeta.code}] ${c.brand}</span>
+                  <span>[${cbMeta.code}] ${escapeVideoText(c.brand)}</span>
                 </div>
                 <span class="block text-[10px] text-slate-400 mt-1">${cbMeta.category || 'Beer'}</span>
               </td>
               <td class="py-3.5 px-4">
-                <div class="font-bold text-slate-900">${c.campaign}</div>
-                <div class="text-[11px] text-slate-500 mt-0.5">${c.location || '-'}</div>
+                <div class="font-bold text-slate-900">${escapeVideoText(c.campaign)}</div>
+                <div class="mt-1 text-xs font-semibold text-emerald-800">${formatExact(t.totalViews)} views · ${t.totalVideos} videos</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">${escapeVideoText(c.location || '-')}</div>
               </td>
-              <td class="py-3.5 px-3 text-center tabular-nums">
-                <div class="text-sm font-bold text-amber-700">${formatViews(t.totalViews)}</div>
-                <div class="text-[11px] text-slate-500">${t.totalVideos} Vids</div>
-                <button onclick="openVideoDrawer('competitor', '${c.id}', 'brandPage')" class="mt-1 px-2.5 py-0.5 rounded-lg bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white text-[11px] font-bold transition cursor-pointer">
-                  + វីដេអូដៃគូ
-                </button>
-              </td>
+              ${CHANNELS.map(channel => `<td class="cp-channel-cell" data-label="${channel.label}">
+                ${renderChannelCellPreview('competitor', c.id, c.videos, channel.key)}
+              </td>`).join('')}
               <td class="py-3.5 px-4 text-xs text-slate-600">
                 <div class="flex items-start justify-between gap-2">
                   <span>${escapeVideoText(c.notes || '-')}</span>
@@ -2705,6 +2714,82 @@
         .forEach(id => { document.getElementById(id).disabled = pending; });
     }
 
+    function lookupVideoMetrics(url, selected = false) {
+      return new Promise((resolve, reject) => {
+          const channel = new MessageChannel();
+          const timer = setTimeout(() => {
+            channel.port1.close();
+            reject(new Error('The lookup timed out. Try again or enter the metrics manually.'));
+          }, 10_000);
+          channel.port1.onmessage = ({ data }) => {
+            clearTimeout(timer);
+            channel.port1.close();
+            if (data.error) reject(new Error(data.error));
+            else resolve(data.metrics);
+          };
+          window.parent.postMessage({ type: 'content-pulse:video-metrics', url, selected }, '*', [channel.port2]);
+        });
+    }
+
+    let rescrapingSelection = false;
+
+    function updateRescrapeControls() {
+      document.querySelectorAll('[data-rescrape]').forEach(button => {
+        const count = button.closest('.cp-view').querySelectorAll('[data-video-selection]:checked').length;
+        button.disabled = rescrapingSelection || count === 0;
+        button.textContent = count ? `Rescrape selected (${count})` : 'Rescrape selected';
+      });
+    }
+
+    function selectVisibleVideos(button) {
+      const boxes = [...button.closest('.cp-view').querySelectorAll('[data-video-selection]')];
+      const select = boxes.some(box => !box.checked);
+      boxes.forEach(box => { box.checked = select; });
+      updateRescrapeControls();
+    }
+
+    async function rescrapeSelectedVideos() {
+      if (rescrapingSelection) return;
+      const view = document.querySelector('.cp-view:not(.hidden)');
+      const status = view?.querySelector('[data-rescrape-status]');
+      const targets = [...(view?.querySelectorAll('[data-video-selection]:checked') || [])].map(box => {
+        const { entity, type, channel, index } = box.dataset;
+        const rows = type === 'event' ? getFilteredEvents() : getFilteredCompetitors();
+        const row = rows.find(row => String(row.id) === entity);
+        const list = row?.videos?.[channel];
+        const video = list?.[Number(index)];
+        return { row, channel, list, video, url: publicVideoUrl(video?.url || '') };
+      });
+      if (!targets.length || !status) return;
+      rescrapingSelection = true;
+      updateRescrapeControls();
+      status.textContent = `Refreshing ${targets.length} selected videos…`;
+      let updated = 0;
+      try {
+        for (let offset = 0; offset < targets.length; offset += 3) {
+          await Promise.allSettled(targets.slice(offset, offset + 3).map(async ({ row, channel, list, video, url }) => {
+            if (!url) return;
+            const metrics = await lookupVideoMetrics(url, true);
+            if ((!appState.events.includes(row) && !appState.competitors.includes(row)) ||
+                row.videos?.[channel] !== list || !list.includes(video) || publicVideoUrl(video.url) !== url ||
+                !Number.isSafeInteger(metrics?.views) || metrics.views < 0) return;
+            video.views = metrics.views;
+            video.scrapedAt = metrics.scrapedAt || new Date().toISOString();
+            if (metrics.scrapeSource) video.scrapeSource = metrics.scrapeSource;
+            updated++;
+          }));
+        }
+        if (updated) {
+          saveState();
+          renderAll();
+        }
+        status.textContent = `${updated} refreshed · ${targets.length - updated} unavailable`;
+      } finally {
+        rescrapingSelection = false;
+        updateRescrapeControls();
+      }
+    }
+
     async function fillVideoMetrics({ overwrite = true } = {}) {
       if (videoLookupPending || !canAddVideo()) return false;
       const urlInput = document.getElementById('video-url');
@@ -2719,20 +2804,7 @@
       setVideoLookupPending(true);
       status.textContent = 'Scraping video metrics…';
       try {
-        const metrics = await new Promise((resolve, reject) => {
-          const channel = new MessageChannel();
-          const timer = setTimeout(() => {
-            channel.port1.close();
-            reject(new Error('The lookup timed out. Try again or enter the metrics manually.'));
-          }, 10_000);
-          channel.port1.onmessage = ({ data }) => {
-            clearTimeout(timer);
-            channel.port1.close();
-            if (data.error) reject(new Error(data.error));
-            else resolve(data.metrics);
-          };
-          window.parent.postMessage({ type: 'content-pulse:video-metrics', url }, '*', [channel.port2]);
-        });
+        const metrics = await lookupVideoMetrics(url);
         if (version !== videoFormVersion) return false;
 
         const platforms = { facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', instagram: 'Instagram' };
@@ -3100,6 +3172,7 @@
         renderOverview();
         renderMatrixTable();
         renderCompetitorView();
+        updateRescrapeControls();
         renderSettingsView();
         if (window.lucide) {
           lucide.createIcons();

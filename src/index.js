@@ -38,6 +38,10 @@ import {
   requestEmailCode,
   verifyEmailCode,
   getSessionUser,
+  isDashboardAdmin,
+  ensureDashboardAccessTable,
+  normalizeEmail,
+  isValidEmail,
   revokeSession
 } from './auth.js';
 
@@ -46,6 +50,19 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization'
 };
+
+function usageTable(db) {
+  return db.prepare(`CREATE TABLE IF NOT EXISTS dashboard_usage (
+    email TEXT PRIMARY KEY, lookups INTEGER NOT NULL DEFAULT 0
+  )`).run();
+}
+
+async function recordLookups(db, email, count) {
+  if (!count) return;
+  await usageTable(db);
+  await db.prepare(`INSERT INTO dashboard_usage (email, lookups) VALUES (?, ?)
+    ON CONFLICT(email) DO UPDATE SET lookups = lookups + excluded.lookups`).bind(email, count).run();
+}
 
 const GITHUB_DIST_BASE =
   'https://raw.githubusercontent.com/phearomITE/Scrape_View_Social-media-/main/dist';
@@ -160,7 +177,7 @@ export default {
         if (result.error) {
           return jsonResponse({ error: result.error }, result.status || 400);
         }
-        return jsonResponse(result);
+        return jsonResponse({ ...result, user: { ...result.user, isAdmin: isDashboardAdmin(result.user?.email, env) } });
       }
 
       if (pathname === '/api/auth/me' && method === 'GET') {
@@ -168,7 +185,7 @@ export default {
         if (!user) {
           return jsonResponse({ authenticated: false, user: null }, 401);
         }
-        return jsonResponse({ authenticated: true, user });
+        return jsonResponse({ authenticated: true, user: { ...user, isAdmin: isDashboardAdmin(user.email, env) } });
       }
 
       if (pathname === '/api/auth/logout' && method === 'POST') {
@@ -182,6 +199,41 @@ export default {
         return jsonResponse({ error: 'Authentication required. Please sign in with your email.' }, 401);
       }
       const ownerEmail = sessionUser.email;
+
+      if (pathname === '/api/dashboard/usage' && method === 'GET') {
+        const admin = isDashboardAdmin(ownerEmail, env);
+        await usageTable(env.DB);
+        const { results: users } = await env.DB.prepare(`
+          SELECT u.email, u.display_name AS name, u.last_login_at AS lastLogin,
+            COALESCE(d.lookups, 0) AS lookups
+          FROM users u LEFT JOIN dashboard_usage d ON d.email = u.email
+          WHERE ? = 1 OR u.email = ? ORDER BY u.last_login_at DESC
+        `).bind(admin ? 1 : 0, ownerEmail).all();
+        const credit = Number(env.DASHBOARD_TOTAL_CREDITS);
+        return jsonResponse({
+          users, admin,
+          totalCredit: admin && env.DASHBOARD_TOTAL_CREDITS && Number.isSafeInteger(credit) && credit >= 0 ? credit : null,
+          totalUse: users.reduce((sum, user) => sum + user.lookups, 0)
+        });
+      }
+
+      if (pathname === '/api/dashboard/members') {
+        if (!isDashboardAdmin(ownerEmail, env)) return jsonResponse({ error: 'Dashboard admin access required.' }, 403);
+        await ensureDashboardAccessTable(env.DB);
+        if (method === 'GET') {
+          const { results } = await env.DB.prepare(`SELECT email, 1 AS signedIn FROM users
+            UNION ALL SELECT email, 0 FROM dashboard_members m WHERE NOT EXISTS
+            (SELECT 1 FROM users u WHERE u.email = m.email) ORDER BY email`).all();
+          return jsonResponse({ members: results });
+        }
+        if (method === 'POST') {
+          const body = await request.json().catch(() => null);
+          const email = normalizeEmail(body?.email);
+          if (!isValidEmail(email)) return jsonResponse({ error: 'Enter a valid email address.' }, 400);
+          await env.DB.prepare('INSERT OR IGNORE INTO dashboard_members (email) VALUES (?)').bind(email).run();
+          return jsonResponse({ email });
+        }
+      }
 
       if (pathname === '/api/content-pulse/competitor-summary' && method === 'POST') {
         if (!env.AI) return jsonResponse({ error: 'AI summaries are unavailable on this Worker.' }, 503);
@@ -209,7 +261,9 @@ export default {
             ],
             max_tokens: 700
           });
-          const summary = typeof result?.response === 'string' ? result.response.trim().slice(0, 2500) : '';
+          const content = result?.choices?.[0]?.message?.content;
+          const summary = [content, result?.response]
+            .find(text => typeof text === 'string' && text.trim())?.trim().slice(0, 2500);
           return summary ? jsonResponse({ summary }) : jsonResponse({ error: 'AI returned an empty summary.' }, 502);
         } catch {
           return jsonResponse({ error: 'AI could not generate a summary. Try again later.' }, 502);
@@ -222,14 +276,7 @@ export default {
           return jsonResponse({ error: 'Enter a public video URL.' }, 400);
         }
 
-        let video = classifyUrl(body.url);
-        if (!video?.valid) {
-          const url = URL.parse(body.url.trim());
-          if (['instagram.com', 'www.instagram.com'].includes(url?.hostname) &&
-              /^\/(?:reel|reels|p)\/[\w-]+\/?$/.test(url.pathname)) {
-            video = { valid: true, platform: 'instagram', url: url.href, parsed: url };
-          }
-        }
+        const video = classifyUrl(body.url, { includeInstagram: true });
         if (!video?.valid || !['http:', 'https:'].includes(video.parsed.protocol) ||
             video.parsed.username || video.parsed.password || video.parsed.port) {
           return jsonResponse({ error: 'Enter a public Facebook, TikTok, YouTube, or Instagram link.' }, 400);
@@ -240,6 +287,7 @@ export default {
           return jsonResponse({ error: 'ScrapeCreators is not configured on this Worker.' }, 503);
         }
         const metrics = await scrapeViaScrapeCreators(video, { apiKey, videoMetricsOnly: true });
+        await recordLookups(env.DB, ownerEmail, 1);
         return metrics.error
           ? jsonResponse({ error: typeof metrics.message === 'string' ? metrics.message : 'ScrapeCreators returned no data.' }, 502)
           : jsonResponse(metrics);
@@ -337,6 +385,7 @@ export default {
         }
 
         if (provider === 'brightdata') {
+          await recordLookups(env.DB, ownerEmail, urls.slice(0, 15).filter(url => classifyUrl(url)?.valid).length);
           const { jobs, errors } = await triggerBrightDataBatch(urls, { env, brightData });
           return jsonResponse({
             mode: 'brightdata',
@@ -360,6 +409,8 @@ export default {
             errors: runRes.errors
           });
         }
+
+        await recordLookups(env.DB, ownerEmail, batch.filter(url => classifyUrl(url)?.valid).length);
 
         // Pure Live Edge mode
         const results = [];
@@ -439,6 +490,7 @@ export default {
         const brightData = body?.brightData || {};
         const posts = await listPosts(env.DB, { ownerEmail, sort: 'newest' });
         const targets = posts.slice(0, 10);
+        await recordLookups(env.DB, ownerEmail, targets.length);
         const updated = [];
 
         for (const post of targets) {
@@ -465,6 +517,7 @@ export default {
           const body = await request.json().catch(() => ({}));
           const provider = body?.provider === 'brightdata' ? 'brightdata' : 'live';
           const brightData = body?.brightData || {};
+          await recordLookups(env.DB, ownerEmail, 1);
           const saved = await refreshOnePost(env.DB, post, env, {
             provider,
             brightData,
@@ -690,6 +743,8 @@ async function runSmartScrapeBatch(env, ownerEmail, urls, brightData = {}, fastO
       bdQueue.push(rawUrl);
     }
   }
+
+  await recordLookups(env.DB, ownerEmail, fastCandidates.length + bdQueue.length);
 
   const results = [];
   if (fastCandidates.length > 0) {
