@@ -140,7 +140,11 @@ function SidebarContent({
                     <Icon className={`relative z-10 h-3.5 w-3.5 shrink-0 ${active ? 'accent-text' : ''}`} />
                     {!collapsed && <span className="relative z-10 truncate">{item.label}</span>}
                     {!collapsed && item.id === 'scraper' && (
-                      <span className="relative z-10 ml-auto rounded-full bg-emerald-600/10 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-[#008037] dark:bg-emerald-500/20 dark:text-emerald-300">
+                      <span
+                        title="Link Extractor tracked posts only; ContentPulse videos are counted separately"
+                        aria-label={`${totalPosts} Link Extractor posts; ContentPulse is counted separately`}
+                        className="relative z-10 ml-auto rounded-full bg-emerald-600/10 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-[#008037] dark:bg-emerald-500/20 dark:text-emerald-300"
+                      >
                         {totalPosts}
                       </span>
                     )}
