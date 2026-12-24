@@ -802,21 +802,21 @@
             </div>
           </div>
 
-          <div class="flex flex-col sm:flex-row gap-2.5">
+          <div class="flex flex-col gap-2.5">
             <div class="flex-1">
-              <label class="block text-[11px] font-semibold text-slate-700 mb-1">តំណភ្ជាប់វីដេអូ (Video URL Link) *</label>
-              <input type="url" id="video-url" required placeholder="https://www.facebook.com/... ឬ https://www.tiktok.com/..." class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#116149]" />
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">តំណភ្ជាប់វីដេអូ (Video URL Link) * <span class="font-normal text-slate-400">(Paste 1 or many links, one per line)</span></label>
+              <textarea id="video-url" rows="3" required placeholder="https://www.facebook.com/...&#10;https://www.tiktok.com/...&#10;https://youtu.be/..." class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#116149] resize-y leading-relaxed"></textarea>
             </div>
-            <div class="flex flex-wrap gap-2 sm:self-end">
-              <button type="button" id="btn-fetch-video" onclick="fillVideoMetrics()" class="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-bold text-emerald-800 disabled:opacity-50">
+            <div class="flex flex-wrap items-center justify-end gap-2">
+              <button type="button" id="btn-fetch-video" onclick="fillVideoMetrics()" class="px-4 py-2 rounded-xl bg-[#116149] hover:bg-[#103d30] text-white text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-50">
                 Scrape Video Metrics
               </button>
-              <button type="submit" id="btn-submit-video" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-[#116149] hover:bg-[#103d30] text-white text-xs font-bold shadow-xs transition cursor-pointer">
-                បញ្ចូលវីដេអូ (Add Video)
+              <button type="submit" id="btn-submit-video" class="hidden px-4 py-2 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 text-emerald-800 text-xs font-bold shadow-xs transition cursor-pointer">
+                រក្សាទុកការកែប្រែ (Save Changes)
               </button>
             </div>
           </div>
-          <p id="video-metrics-status" role="status" class="text-xs text-slate-600">Paste a public video link. Leave the name or views blank to fetch them when saving.</p>
+          <p id="video-metrics-status" role="status" class="text-xs text-slate-600">Paste one or multiple public video links (one per line) and click Scrape Video Metrics to fetch &amp; save automatically.</p>
         </form>
 
         <!-- List of All Videos in Active Channel -->
@@ -2637,7 +2637,7 @@
       if (window.lucide) lucide.createIcons();
     }
 
-    const MAX_EVENT_CHANNEL_VIDEOS = 5;
+    const MAX_EVENT_CHANNEL_VIDEOS = 50;
     let videoFormVersion = 0;
 
     function canAddVideo() {
@@ -2646,8 +2646,24 @@
       if (!entity) return false;
       if (editing || drawerContext.type !== 'event' ||
           getChannelStats(entity.videos, drawerContext.channel).count < MAX_EVENT_CHANNEL_VIDEOS) return true;
-      document.getElementById('video-metrics-status').textContent = 'This channel has reached the limit of five videos for this event. Edit or remove a video to continue.';
+      document.getElementById('video-metrics-status').textContent = `This channel has reached the limit of ${MAX_EVENT_CHANNEL_VIDEOS} videos for this event. Edit or remove a video to continue.`;
       return false;
+    }
+
+    function extractPublicVideoUrls(raw) {
+      const text = String(raw || '').trim();
+      if (!text) return [];
+      const tokens = text.split(/[\s,;\n\r]+/).map(s => s.trim()).filter(Boolean);
+      const seen = new Set();
+      const urls = [];
+      for (const token of tokens) {
+        const clean = publicVideoUrl(token);
+        if (clean && !seen.has(clean)) {
+          seen.add(clean);
+          urls.push(clean);
+        }
+      }
+      return urls;
     }
 
     let videoLookupPending = false;
@@ -2680,7 +2696,7 @@
           const timer = setTimeout(() => {
             channel.port1.close();
             reject(new Error('The lookup timed out. Try again or enter the metrics manually.'));
-          }, 10_000);
+          }, 32_000);
           channel.port1.onmessage = ({ data }) => {
             clearTimeout(timer);
             channel.port1.close();
@@ -2754,41 +2770,135 @@
       if (videoLookupPending || !canAddVideo()) return false;
       const urlInput = document.getElementById('video-url');
       const status = document.getElementById('video-metrics-status');
-      const url = publicVideoUrl(urlInput.value.trim());
-      if (!url) {
-        status.textContent = 'Enter a valid public video link.';
+      const urls = extractPublicVideoUrls(urlInput.value);
+      if (urls.length === 0) {
+        status.textContent = 'Enter one or more valid public video links (https://...).';
         return false;
       }
 
+      const editIdx = Number(document.getElementById('video-edit-index').value);
       const version = videoFormVersion;
-      setVideoLookupPending(true);
-      status.textContent = 'Scraping video metrics…';
-      try {
-        const metrics = await lookupVideoMetrics(url);
-        if (version !== videoFormVersion) return false;
+      const platforms = { facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', instagram: 'Instagram' };
 
-        const platforms = { facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', instagram: 'Instagram' };
-        if (!Object.hasOwn(platforms, metrics?.platform) || !Number.isSafeInteger(metrics.views) || metrics.views < 0) {
-          throw new Error('The scraper did not return a usable view count.');
+      // Editing a single existing row: scrape the first URL and populate the form fields
+      if (editIdx >= 0) {
+        const url = urls[0];
+        setVideoLookupPending(true);
+        status.textContent = 'Scraping video metrics…';
+        try {
+          const metrics = await lookupVideoMetrics(url);
+          if (version !== videoFormVersion) return false;
+          if (!Object.hasOwn(platforms, metrics?.platform) || !Number.isSafeInteger(metrics.views) || metrics.views < 0) {
+            throw new Error('The scraper did not return a usable view count.');
+          }
+          const name = document.getElementById('video-name');
+          const views = document.getElementById('video-views');
+          if (overwrite || !name.value.trim()) name.value = metrics.creator || name.value;
+          if (overwrite || views.value === '') views.value = metrics.views;
+          document.getElementById('video-platform').value = platforms[metrics.platform];
+          fetchedVideoMetrics = { url, ...metrics };
+          status.textContent = 'Metrics updated. Click Save Changes to apply.';
+          return true;
+        } catch (error) {
+          if (version === videoFormVersion) status.textContent = error.message;
+          return false;
+        } finally {
+          if (version === videoFormVersion) setVideoLookupPending(false);
+        }
+      }
+
+      // Adding 1 or MANY links: scrape in parallel batches of 3 and save directly!
+      const entity = getActiveDrawerEntity();
+      if (!entity) return false;
+      if (!entity.videos) {
+        entity.videos = { brandPage: [], kolPage: [], adminPage: [], ghostAccount: [] };
+      }
+      if (!entity.videos[drawerContext.channel]) {
+        entity.videos[drawerContext.channel] = [];
+      }
+
+      const existingCount = entity.videos[drawerContext.channel].length;
+      const remainingSlots = drawerContext.type === 'event'
+        ? Math.max(0, MAX_EVENT_CHANNEL_VIDEOS - existingCount)
+        : urls.length;
+      const batchUrls = urls.slice(0, remainingSlots);
+      if (batchUrls.length === 0) {
+        status.textContent = `This channel has reached the limit of ${MAX_EVENT_CHANNEL_VIDEOS} videos.`;
+        return false;
+      }
+
+      const fallbackName = document.getElementById('video-name').value.trim();
+      const fallbackViewsRaw = document.getElementById('video-views').value;
+      const fallbackPlatform = document.getElementById('video-platform').value || 'Facebook';
+
+      setVideoLookupPending(true);
+      let completed = 0;
+      let addedCount = 0;
+      const failedUrls = [];
+
+      status.textContent = batchUrls.length === 1
+        ? 'Scraping video metrics…'
+        : `Scraping ${batchUrls.length} video links (0/${batchUrls.length})…`;
+
+      try {
+        for (let offset = 0; offset < batchUrls.length; offset += 3) {
+          const chunk = batchUrls.slice(offset, offset + 3);
+          const settled = await Promise.allSettled(chunk.map(async (url) => {
+            const metrics = await lookupVideoMetrics(url, true);
+            return { url, metrics };
+          }));
+          if (version !== videoFormVersion) return false;
+
+          for (let i = 0; i < settled.length; i++) {
+            completed++;
+            const res = settled[i];
+            const url = chunk[i];
+            if (res.status === 'fulfilled' && res.value?.metrics) {
+              const m = res.value.metrics;
+              const plat = Object.hasOwn(platforms, m.platform) ? platforms[m.platform] : fallbackPlatform;
+              const viewsNum = Number.isSafeInteger(m.views) && m.views >= 0
+                ? m.views
+                : Math.max(0, Number(fallbackViewsRaw) || 0);
+              const creatorName = String(m.creator || '').trim() || fallbackName || `${plat} Page`;
+              entity.videos[drawerContext.channel].push({
+                name: creatorName,
+                views: viewsNum,
+                platform: plat,
+                url,
+                scrapeSource: m.scrapeSource || 'scrapecreators',
+                scrapedAt: m.scrapedAt || new Date().toISOString()
+              });
+              addedCount++;
+            } else {
+              failedUrls.push({ url, reason: res.reason?.message || 'Scrape failed' });
+            }
+          }
+
+          if (batchUrls.length > 1) {
+            status.textContent = `Scraping ${batchUrls.length} video links (${completed}/${batchUrls.length})…`;
+          }
         }
 
-        const name = document.getElementById('video-name');
-        const views = document.getElementById('video-views');
-        if (overwrite || !name.value.trim()) name.value = metrics.creator || name.value;
-        if (overwrite || views.value === '') views.value = metrics.views;
-        document.getElementById('video-platform').value = platforms[metrics.platform];
-        fetchedVideoMetrics = { url, ...metrics };
-        const editing = Number(document.getElementById('video-edit-index').value) >= 0;
-        document.getElementById('btn-submit-video').textContent = editing
-          ? 'រក្សាទុកការកែប្រែ (Save Changes)'
-          : 'រក្សាទុកវីដេអូ (Save Video)';
-        status.textContent = name.value.trim()
-          ? `Metrics loaded. Click ${editing ? 'Save Changes' : 'Save Video'} to apply them to this event.`
-          : 'Views loaded. Enter the creator or page name to save.';
-        return true;
-      } catch (error) {
-        if (version === videoFormVersion) status.textContent = error.message;
-        return false;
+        if (addedCount > 0) {
+          saveState();
+          renderAll();
+          renderVideoDrawer();
+          showToast(`បានបន្ថែមវីដេអូ ${addedCount} ដោយជោគជ័យ!`);
+        }
+
+        if (failedUrls.length === 0) {
+          resetVideoForm();
+          document.getElementById('video-metrics-status').textContent =
+            addedCount === 1
+              ? 'Scraped and added 1 video. Event totals updated.'
+              : `Scraped and added ${addedCount} videos. Event totals updated.`;
+        } else {
+          urlInput.value = failedUrls.map(f => f.url).join('\n');
+          status.textContent = addedCount > 0
+            ? `Added ${addedCount} video(s). ${failedUrls.length} failed (${failedUrls[0].reason}) — failed links kept in box to retry.`
+            : `Failed to scrape: ${failedUrls[0].reason}`;
+        }
+        return addedCount > 0;
       } finally {
         if (version === videoFormVersion) setVideoLookupPending(false);
       }
@@ -2797,18 +2907,16 @@
     async function saveVideoItem(e) {
       e.preventDefault();
       if (videoLookupPending || !canAddVideo()) return;
-      const version = videoFormVersion;
-      const name = document.getElementById('video-name');
-      const views = document.getElementById('video-views');
+      const editIdx = Number(document.getElementById('video-edit-index').value);
+      if (editIdx < 0) {
+        await fillVideoMetrics({ overwrite: true });
+        return;
+      }
+      const url = extractPublicVideoUrls(document.getElementById('video-url').value)[0] || '';
       const status = document.getElementById('video-metrics-status');
-      const url = publicVideoUrl(document.getElementById('video-url').value.trim());
       if (!url) {
         status.textContent = 'Enter a valid public video link.';
         return;
-      }
-      if (!name.value.trim() || views.value === '') {
-        const loaded = await fillVideoMetrics({ overwrite: false });
-        if (!loaded || version !== videoFormVersion || !name.value.trim()) return;
       }
       const entity = getActiveDrawerEntity();
       if (!entity) return;
@@ -2821,7 +2929,7 @@
       }
 
       const videoData = {
-        name: document.getElementById('video-name').value.trim(),
+        name: document.getElementById('video-name').value.trim() || 'Video',
         views: Math.max(0, Number(document.getElementById('video-views').value) || 0),
         platform: document.getElementById('video-platform').value,
         url
@@ -2829,23 +2937,16 @@
       if (fetchedVideoMetrics?.url === url && fetchedVideoMetrics.views === videoData.views) {
         videoData.scrapeSource = fetchedVideoMetrics.scrapeSource || 'scrapecreators';
         videoData.scrapedAt = fetchedVideoMetrics.scrapedAt;
-        if (fetchedVideoMetrics.id) videoData.trackedPostId = fetchedVideoMetrics.id;
       }
 
-      const editIdx = Number(document.getElementById('video-edit-index').value);
-      if (editIdx >= 0) {
-        entity.videos[drawerContext.channel][editIdx] = videoData;
-        showToast('បានកែប្រែព័ត៌មានវីដេអូ!');
-      } else {
-        entity.videos[drawerContext.channel].push(videoData);
-        showToast('បានបន្ថែមវីដេអូថ្មីដោយជោគជ័យ!');
-      }
+      entity.videos[drawerContext.channel][editIdx] = videoData;
+      showToast('បានកែប្រែព័ត៌មានវីដេអូ!');
 
       saveState();
       resetVideoForm();
       renderAll();
       renderVideoDrawer();
-      document.getElementById('video-metrics-status').textContent = 'Video saved. The event totals are updated.';
+      document.getElementById('video-metrics-status').textContent = 'Video updated. The event totals are updated.';
     }
 
     function editVideoItem(index) {
@@ -2857,7 +2958,6 @@
       resetVideoForm();
       if (v.scrapedAt) {
         fetchedVideoMetrics = {
-          id: v.trackedPostId,
           url: publicVideoUrl(v.url),
           views: v.views,
           scrapeSource: v.scrapeSource,
@@ -2869,7 +2969,9 @@
       document.getElementById('video-views').value = v.views;
       document.getElementById('video-platform').value = v.platform || 'Facebook';
       document.getElementById('video-url').value = v.url;
-      document.getElementById('btn-submit-video').textContent = 'រក្សាទុកការកែប្រែ';
+      const submitBtn = document.getElementById('btn-submit-video');
+      submitBtn.textContent = 'រក្សាទុកការកែប្រែ (Save Changes)';
+      submitBtn.classList.remove('hidden');
       document.getElementById('btn-cancel-video-edit').classList.remove('hidden');
       renderVideoDrawer();
     }
@@ -2888,10 +2990,12 @@
       videoFormVersion++;
       fetchedVideoMetrics = null;
       setVideoLookupPending(false);
-      document.getElementById('video-metrics-status').textContent = 'Paste a public video link. Leave the name or views blank to fetch them when saving.';
+      document.getElementById('video-metrics-status').textContent = 'Paste one or multiple public video links (one per line) and click Scrape Video Metrics to fetch & save automatically.';
       document.getElementById('video-item-form').reset();
       document.getElementById('video-edit-index').value = '-1';
-      document.getElementById('btn-submit-video').textContent = 'បញ្ចូលវីដេអូ (Add Video)';
+      const submitBtn = document.getElementById('btn-submit-video');
+      submitBtn.textContent = 'រក្សាទុកការកែប្រែ (Save Changes)';
+      submitBtn.classList.add('hidden');
       document.getElementById('btn-cancel-video-edit').classList.add('hidden');
     }
 

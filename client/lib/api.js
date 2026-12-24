@@ -86,27 +86,15 @@ export function fetchPublicVideoMetrics(url, { signal } = {}) {
   });
 }
 
-export async function fetchContentPulseVideoMetrics(url, { brightData = {}, signal } = {}) {
-  const host = new URL(url).hostname;
-  if (host === 'instagram.com' || host.endsWith('.instagram.com')) {
-    try {
-      return await fetchPublicVideoMetrics(url, { signal });
-    } catch (error) {
-      if (error.status === 404) {
-        throw new Error('Instagram lookup is unavailable on this Worker. Enter the metrics manually.');
-      }
-      throw error;
+export async function fetchContentPulseVideoMetrics(url, { signal } = {}) {
+  try {
+    return await fetchPublicVideoMetrics(url, { signal });
+  } catch (error) {
+    if (error.status === 404) {
+      throw new Error('ContentPulse video lookup is unavailable on this Worker. Enter the metrics manually.');
     }
+    throw error;
   }
-
-  const result = await scrapeUrls({ urls: [url], mode: 'smart', brightData, signal, fastOnly: true });
-  const post = result.results?.[0];
-  if (post) return post;
-  if (result.jobs?.length) {
-    throw new Error('No quick result for this link. Try again or enter the metrics manually.');
-  }
-  throw new Error(result.errors?.[0]?.message || result.message ||
-    'Smart Fast could not read this link. Check that the video is public, or enter the metrics manually.');
 }
 
 export async function fetchPosts({ platform = 'all', q = '', sort = 'newest' } = {}) {

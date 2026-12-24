@@ -53,30 +53,23 @@ export default function ContentPulsePage({ view, onViewChange, ownerEmail, brigh
       if (event.data?.type === 'content-pulse:video-metrics' &&
           typeof event.data.url === 'string' && event.ports.length === 1) {
         const [port] = event.ports;
-        const selected = event.data.selected === true;
-        if (!selected) videoLookupRef.current?.abort();
         const controller = new AbortController();
-        if (selected) selectedLookups.current.add(controller);
-        else videoLookupRef.current = controller;
-        const timeout = setTimeout(() => controller.abort(), 9_000);
-        const lookup = selected ? fetchPublicVideoMetrics : fetchContentPulseVideoMetrics;
-        lookup(event.data.url, {
-          brightData,
+        selectedLookups.current.add(controller);
+        const timeout = setTimeout(() => controller.abort(), 30_000);
+        fetchPublicVideoMetrics(event.data.url, {
           signal: controller.signal
         })
           .then(metrics => {
             port.postMessage({ metrics });
-            if (metrics.id) onPostTracked();
           })
           .catch(error => port.postMessage({
             error: controller.signal.aborted
-              ? 'No result within 10 seconds. Try again or enter the metrics manually.'
+              ? 'No result within 30 seconds. Try again or enter the metrics manually.'
               : error.message
           }))
           .finally(() => {
             clearTimeout(timeout);
             selectedLookups.current.delete(controller);
-            if (videoLookupRef.current === controller) videoLookupRef.current = null;
             port.close();
           });
         return;
