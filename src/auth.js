@@ -194,6 +194,9 @@ export function isDashboardAdmin(email, env) {
 
 export async function ensureDashboardAccessTable(db) {
   await db.prepare('CREATE TABLE IF NOT EXISTS dashboard_members (email TEXT PRIMARY KEY)').run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS dashboard_roles (
+    email TEXT PRIMARY KEY, role TEXT NOT NULL DEFAULT 'User' CHECK (role IN ('Admin', 'User'))
+  )`).run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS dashboard_profiles (
     email TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', location TEXT NOT NULL DEFAULT '',
     latitude REAL, longitude REAL
@@ -206,6 +209,14 @@ async function canSignIn(db, email, env) {
   return Boolean(await db.prepare(
     'SELECT email FROM users WHERE email = ? UNION SELECT email FROM dashboard_members WHERE email = ?'
   ).bind(email, email).first());
+}
+
+export async function isDashboardAdminUser(db, user, env) {
+  if (isDashboardAdmin(user?.email, env)) return true;
+  if (!user?.email) return false;
+  await ensureDashboardAccessTable(db);
+  const member = await db.prepare('SELECT role FROM dashboard_roles WHERE email = ?').bind(user.email).first();
+  return String(member?.role || user.role || '').toLowerCase() === 'admin';
 }
 
 export async function requestEmailCode(db, rawEmail, env) {
@@ -258,6 +269,7 @@ export async function verifyEmailCode(db, rawEmail, rawCode, env = {}) {
   }
 
   await ensureAuthTables(db);
+  await ensureDashboardAccessTable(db);
 
   if (!await canSignIn(db, email, env)) return { error: 'Ask your dashboard admin to add your email.', status: 403 };
 
@@ -328,17 +340,19 @@ export async function verifyEmailCode(db, rawEmail, rawCode, env = {}) {
     .bind(token, email, sessionExpiresAt)
     .run();
 
+  const membership = await db.prepare('SELECT role FROM dashboard_roles WHERE email = ?').bind(email).first();
+  const role = isDashboardAdmin(email, env) ? 'Admin' : membership?.role || 'User';
   const user = existingUser
     ? {
         email: existingUser.email,
         displayName: existingUser.display_name || displayName,
-        role: existingUser.role || 'Senior Analyst',
+        role,
         lastLoginAt: nowIso
       }
     : {
         email,
         displayName,
-        role: 'Senior Analyst',
+        role,
         lastLoginAt: nowIso
       };
 
@@ -375,6 +389,7 @@ export async function getSessionUser(db, request) {
   if (!token) return null;
 
   await ensureAuthTables(db);
+  await ensureDashboardAccessTable(db);
   const session = await db
     .prepare('SELECT token, email, expires_at FROM auth_sessions WHERE token = ? LIMIT 1')
     .bind(token)
@@ -392,10 +407,11 @@ export async function getSessionUser(db, request) {
     .first();
 
   if (!user) return null;
+  const membership = await db.prepare('SELECT role FROM dashboard_roles WHERE email = ?').bind(user.email).first();
   return {
     email: user.email,
     displayName: user.display_name || deriveDisplayName(user.email),
-    role: user.role || 'Senior Analyst',
+    role: membership?.role || 'User',
     lastLoginAt: user.last_login_at
   };
 }

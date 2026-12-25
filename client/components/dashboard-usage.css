@@ -25,12 +25,13 @@
 .usage-table-scroll small { display: block; margin-top: 2px; }
 .usage-status { display: inline-block; white-space: nowrap; padding: 3px 8px; border-radius: 999px; background: var(--usage-border); color: var(--usage-ink); font-size: 11px; }
 .usage-active { background: var(--usage-soft); color: var(--usage-accent); }
+.usage-admin { background: #fff2d8; color: #8a4b00; font-weight: 700; }
 .usage-search { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--usage-border); border-radius: 8px; color: var(--usage-muted); }
 .usage-search input { width: min(130px, 100%); padding: 3px; font-size: 12px; }
 .usage-editor { display: grid; gap: 10px; }
 .usage-editor > button { justify-self: start; }
 .usage-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 10px; }
 .usage-fields label { display: grid; gap: 5px; font-size: 12px; font-weight: 650; }
-.usage-fields input { width: 100%; padding: 7px 9px; border: 1px solid var(--usage-border); border-radius: 8px; background: var(--usage-panel); }
+.usage-fields input, .usage-fields select { width: 100%; min-height: 35px; padding: 7px 9px; border: 1px solid var(--usage-border); border-radius: 8px; background: var(--usage-panel); color: var(--usage-ink); }
 .usage-error { color: #bb3150; font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .usage-button { transition: none; } }

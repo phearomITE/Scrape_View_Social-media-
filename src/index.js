@@ -39,6 +39,7 @@ import {
   verifyEmailCode,
   getSessionUser,
   isDashboardAdmin,
+  isDashboardAdminUser,
   ensureDashboardAccessTable,
   normalizeEmail,
   isValidEmail,
@@ -190,7 +191,7 @@ export default {
         if (result.error) {
           return jsonResponse({ error: result.error }, result.status || 400);
         }
-        return jsonResponse({ ...result, user: { ...result.user, isAdmin: isDashboardAdmin(result.user?.email, env) } });
+        return jsonResponse({ ...result, user: { ...result.user, isAdmin: isDashboardAdmin(result.user?.email, env) || result.user?.role === 'Admin' } });
       }
 
       if (pathname === '/api/auth/me' && method === 'GET') {
@@ -198,7 +199,7 @@ export default {
         if (!user) {
           return jsonResponse({ authenticated: false, user: null }, 401);
         }
-        return jsonResponse({ authenticated: true, user: { ...user, isAdmin: isDashboardAdmin(user.email, env) } });
+        return jsonResponse({ authenticated: true, user: { ...user, isAdmin: await isDashboardAdminUser(env.DB, user, env) } });
       }
 
       if (pathname === '/api/auth/logout' && method === 'POST') {
@@ -215,7 +216,7 @@ export default {
       const onCredits = credits => recordCredits(env.DB, ownerEmail, credits);
 
       if (pathname === '/api/dashboard/usage' && method === 'GET') {
-        const admin = isDashboardAdmin(ownerEmail, env);
+        const admin = await isDashboardAdminUser(env.DB, sessionUser, env);
         await usageTable(env.DB);
         await creditTable(env.DB);
         await ensureDashboardAccessTable(env.DB);
@@ -251,15 +252,17 @@ export default {
       }
 
       if (pathname === '/api/dashboard/members') {
-        if (!isDashboardAdmin(ownerEmail, env)) return jsonResponse({ error: 'Dashboard admin access required.' }, 403);
+        if (!await isDashboardAdminUser(env.DB, sessionUser, env)) return jsonResponse({ error: 'Dashboard admin access required.' }, 403);
         await ensureDashboardAccessTable(env.DB);
         if (method === 'GET') {
           const { results } = await env.DB.prepare(`WITH members AS (
             SELECT email FROM users UNION SELECT email FROM dashboard_members
           ) SELECT m.email, u.email IS NOT NULL AS signedIn,
-            COALESCE(NULLIF(p.name, ''), u.display_name, '') AS name
+            COALESCE(NULLIF(p.name, ''), u.display_name, '') AS name,
+            CASE WHEN m.email = ? THEN 'Admin' ELSE COALESCE(r.role, 'User') END AS role
           FROM members m LEFT JOIN users u ON u.email = m.email
-          LEFT JOIN dashboard_profiles p ON p.email = m.email ORDER BY m.email`).all();
+          LEFT JOIN dashboard_profiles p ON p.email = m.email
+          LEFT JOIN dashboard_roles r ON r.email = m.email ORDER BY name, m.email`).bind(normalizeEmail(env.DASHBOARD_ADMIN_EMAIL)).all();
           return jsonResponse({ members: results });
         }
         if (method === 'POST' || method === 'PATCH') {
@@ -267,18 +270,20 @@ export default {
           const email = normalizeEmail(body?.email);
           if (!isValidEmail(email)) return jsonResponse({ error: 'Enter a valid email address.' }, 400);
           const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
+          const role = String(body.role || 'User');
+          if (!['Admin', 'User'].includes(role)) return jsonResponse({ error: 'Choose Admin or User.' }, 400);
           if (method === 'PATCH' && !await env.DB.prepare(`SELECT email FROM users WHERE email = ?
             UNION SELECT email FROM dashboard_members WHERE email = ?`).bind(email, email).first()) {
             return jsonResponse({ error: 'User not found.' }, 404);
           }
-          const profile = method === 'PATCH' || name;
-          const statements = [];
+          const statements = [env.DB.prepare(`INSERT INTO dashboard_roles (email, role) VALUES (?, ?)
+            ON CONFLICT(email) DO UPDATE SET role = excluded.role`).bind(email, role)];
           if (method === 'POST') statements.push(env.DB.prepare('INSERT OR IGNORE INTO dashboard_members (email) VALUES (?)').bind(email));
-          if (profile) statements.push(env.DB.prepare(`INSERT INTO dashboard_profiles (email, name)
+          if (method === 'PATCH' || name) statements.push(env.DB.prepare(`INSERT INTO dashboard_profiles (email, name)
             VALUES (?, ?) ON CONFLICT(email) DO UPDATE SET name = excluded.name`)
             .bind(email, name));
           await env.DB.batch(statements);
-          return jsonResponse({ email });
+          return jsonResponse({ email, role });
         }
       }
 

@@ -5,7 +5,7 @@ import { fetchDashboardMembers, fetchDashboardUsage, saveDashboardMember } from 
 import './dashboard-usage.css';
 
 const DashboardContext = createContext(null);
-const blankMember = { name: '', email: '' };
+const blankMember = { name: '', email: '', role: 'User' };
 const number = new Intl.NumberFormat();
 
 function DashboardProvider({ manage, children }) {
@@ -32,7 +32,7 @@ function DashboardProvider({ manage, children }) {
 function MemberEditor({ member, onClose }) {
   const { refresh } = useContext(DashboardContext);
   const editing = Boolean(member);
-  const [fields, setFields] = useState(member ? { name: member.name, email: member.email } : blankMember);
+  const [fields, setFields] = useState(member ? { name: member.name, email: member.email, role: member.role || 'User' } : blankMember);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
 
@@ -68,7 +68,14 @@ function MemberEditor({ member, onClose }) {
               onChange={event => setFields({ ...fields, [key]: event.target.value })} />
           </label>
         ))}
+        <label>Dashboard role
+          <select value={fields.role} onChange={event => setFields({ ...fields, role: event.target.value })}>
+            <option value="User">User</option>
+            <option value="Admin">Admin</option>
+          </select>
+        </label>
       </div>
+      <p className="usage-muted">Admin: manage dashboard access and view team usage. User: use the dashboard and view their own usage.</p>
       {error && <p role="alert" className="usage-error">{error}</p>}
       <button className="usage-button usage-primary" disabled={pending}>{pending ? 'Saving…' : editing ? 'Save changes' : 'Approve email'}</button>
     </form>
@@ -122,17 +129,18 @@ function DashboardContent({ manage }) {
           </div>
           <div className="usage-table-scroll">
             <table>
-              <thead><tr><th scope="col">Name</th><th scope="col">{manage ? 'Access' : 'Last sign-in'}</th>
+              <thead><tr><th scope="col">Name</th>{manage && <th scope="col">Role</th>}<th scope="col">{manage ? 'Sign-in status' : 'Last sign-in'}</th>
                 <th scope="col">{manage ? 'Actions' : 'Credits used'}</th></tr></thead>
               <tbody>
                 {matching.map(user => <tr key={user.email}>
                   <td><strong>{user.name || user.email}</strong>{user.name && <small>{user.email}</small>}</td>
+                  {manage && <td><span className={`usage-status ${user.role === 'Admin' ? 'usage-admin' : ''}`}>{user.role || 'User'}</span></td>}
                   <td>{manage ? <span className={`usage-status ${user.signedIn ? 'usage-active' : ''}`}>{user.signedIn ? 'Signed in' : 'Approved'}</span>
                     : user.lastLogin ? new Date(user.lastLogin).toLocaleString() : '—'}</td>
                   <td>{manage ? <button className="usage-button" onClick={() => setEditor(user)} aria-label={`Edit ${user.name || user.email}`}><Pencil size={14} /> Edit</button>
                     : <><strong>{number.format(user.credits)}</strong><small>{number.format(user.lookups)} lookups</small></>}</td>
                 </tr>)}
-                {!matching.length && <tr><td colSpan={3}>No matching users.</td></tr>}
+                {!matching.length && <tr><td colSpan={manage ? 4 : 3}>No matching users.</td></tr>}
               </tbody>
             </table>
           </div>
