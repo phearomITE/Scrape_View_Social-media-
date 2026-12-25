@@ -284,7 +284,7 @@ export default function Sidebar({
     <>
       <aside
         className={`no-print hidden shrink-0 border-r border-slate-200/80 bg-[#f8faf8]/90 backdrop-blur-xl transition-all duration-200 dark:border-white/[0.08] dark:bg-[#0a100d]/90 lg:block ${
-          collapsed ? 'w-14' : 'w-48'
+          collapsed ? 'w-[4.5rem]' : 'w-64'
         }`}
       >
         <div className="sticky top-0 h-screen overflow-y-auto">
@@ -317,7 +317,7 @@ export default function Sidebar({
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-              className="fixed inset-y-0 left-0 z-50 w-56 overflow-y-auto border-r border-slate-200 bg-[#f8faf8] shadow-2xl dark:border-white/10 dark:bg-[#0a100d] lg:hidden"
+              className="fixed inset-y-0 left-0 z-50 w-72 overflow-y-auto border-r border-slate-200 bg-[#f8faf8] shadow-2xl dark:border-white/10 dark:bg-[#0a100d] lg:hidden"
             >
               <SidebarContent
                 activeTab={activeTab}

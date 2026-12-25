@@ -509,7 +509,7 @@ export default function App() {
   );
 
   return (
-    <div className="ambient-bg flex min-h-screen bg-[#f4f7f5] text-slate-900 dark:bg-[#070c0a] dark:text-slate-100">
+    <div className="dashboard-shell ambient-bg flex min-h-screen bg-[#f4f7f5] text-slate-900 dark:bg-[#070c0a] dark:text-slate-100">
       <Sidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -539,7 +539,7 @@ export default function App() {
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
 
-        <main className="w-full flex-1 px-4 py-5 sm:px-6">
+        <main className="dashboard-main w-full flex-1 px-4 py-5 sm:px-6">
           <AnimatePresence mode="wait">
             {activeTab === 'contentPulse' && (
               <ContentPulsePage

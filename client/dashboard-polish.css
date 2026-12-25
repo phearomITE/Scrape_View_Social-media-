@@ -1,0 +1,143 @@
+/* Shared visual system for every dashboard section. */
+:root {
+  --ui-canvas: #f5f7f6;
+  --ui-surface: #ffffff;
+  --ui-ink: #17241f;
+  --ui-muted: #718079;
+  --ui-line: #e4ebe7;
+  --ui-shadow: 0 2px 5px rgb(23 36 31 / 3%), 0 16px 44px -30px rgb(23 56 42 / 22%);
+  --ui-shadow-hover: 0 8px 24px -17px rgb(23 56 42 / 32%);
+}
+
+.dark {
+  --ui-canvas: #0b100e;
+  --ui-surface: #111a16;
+  --ui-ink: #edf5f0;
+  --ui-muted: #9aa9a1;
+  --ui-line: rgb(226 242 233 / 9%);
+  --ui-shadow: 0 2px 5px rgb(0 0 0 / 12%), 0 16px 44px -30px rgb(0 0 0 / 40%);
+  --ui-shadow-hover: 0 8px 24px -17px rgb(0 0 0 / 50%);
+}
+
+html { scroll-behavior: smooth; }
+body {
+  background: var(--ui-canvas);
+  color: var(--ui-ink);
+  letter-spacing: -.008em;
+  text-rendering: optimizeLegibility;
+}
+
+.dashboard-shell {
+  min-height: 100dvh;
+  background-color: var(--ui-canvas);
+  background-image:
+    radial-gradient(ellipse 60% 32% at 6% 0%, rgb(0 128 55 / 6%), transparent),
+    radial-gradient(ellipse 40% 26% at 100% 4%, rgb(200 16 46 / 3%), transparent);
+}
+.dark .dashboard-shell {
+  background-image:
+    radial-gradient(ellipse 65% 38% at 8% -6%, rgb(16 185 129 / 9%), transparent),
+    radial-gradient(ellipse 45% 30% at 100% 0%, rgb(200 16 46 / 6%), transparent);
+}
+
+.dashboard-shell > aside:first-child {
+  border-color: var(--ui-line);
+  background: color-mix(in srgb, var(--ui-surface) 92%, transparent);
+  box-shadow: 8px 0 28px -28px rgb(21 49 36 / 30%);
+}
+.dashboard-shell > aside:first-child > div { scrollbar-width: thin; }
+.dashboard-shell aside button { transition: color .18s ease, background-color .18s ease, border-color .18s ease, transform .18s ease; }
+.dashboard-shell aside nav button { min-height: 40px; border-radius: 12px; font-size: 12px; }
+.dashboard-shell aside nav button:hover { transform: translateX(2px); }
+.dashboard-shell aside nav button[aria-current="page"] { font-weight: 700; }
+.dashboard-shell aside nav button > span:last-child { letter-spacing: -.01em; }
+.dashboard-shell aside h2 { min-height: 42px; }
+.dashboard-shell aside [class*="rounded-xl"][class*="border"] { border-radius: 16px; }
+
+.dashboard-shell header {
+  border-color: var(--ui-line);
+  background: color-mix(in srgb, var(--ui-surface) 88%, transparent);
+  box-shadow: 0 6px 24px -24px rgb(23 36 31 / 24%);
+}
+.dashboard-shell header .brand-ribbon { height: 2px; opacity: .82; }
+.dashboard-shell header h1 { letter-spacing: -.045em; }
+.dashboard-shell header button {
+  min-height: 40px;
+  border-radius: 12px;
+  transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease;
+}
+.dashboard-shell header button:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--ui-shadow-hover); }
+
+.dashboard-main {
+  width: min(100%, 1800px);
+  margin-inline: auto;
+  padding: clamp(14px, 2.1vw, 30px) clamp(14px, 2vw, 30px) 34px;
+}
+.dashboard-main > * { min-width: 0; }
+.dashboard-main :is(h1, h2, h3, h4) { letter-spacing: -.04em; }
+.dashboard-main :is(input, select, textarea) {
+  min-height: 40px;
+  border-radius: 12px;
+  transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
+}
+.dashboard-main :is(input, select, textarea):focus-visible {
+  outline: none;
+  border-color: rgba(var(--accent-rgb), .58);
+  box-shadow: 0 0 0 4px rgba(var(--accent-rgb), .10);
+}
+.dashboard-main button:not(:disabled) { transition: transform .16s ease, box-shadow .2s ease, background-color .18s ease, border-color .18s ease; }
+.dashboard-main button:not(:disabled):active { transform: scale(.985); }
+.dashboard-main :is(section, article, .glass-card, .usage-panel, .cp-dashboard .apple-card) {
+  min-width: 0;
+  border-radius: 20px;
+  box-shadow: var(--ui-shadow);
+}
+.dashboard-main :is(.bg-white, [class*="bg-white/"]) {
+  border-color: var(--ui-line);
+}
+.dashboard-main table { font-variant-numeric: tabular-nums; }
+.dashboard-main :is(th, td) { line-height: 1.5; }
+.dashboard-main :is(.space-y-5 > * + *) { margin-top: 18px; }
+.dashboard-main :is(.space-y-4 > * + *) { margin-top: 14px; }
+
+/* ContentPulse renders its own view system, so align it with the same surfaces. */
+.cp-dashboard {
+  --cp-canvas: var(--ui-canvas);
+  --cp-surface: var(--ui-surface);
+  --cp-ink: var(--ui-ink);
+  --cp-muted: var(--ui-muted);
+  --cp-line: var(--ui-line);
+  --cp-shadow: var(--ui-shadow);
+}
+.cp-dashboard .cp-container { max-width: 1800px; padding-inline: clamp(12px, 1.7vw, 26px); }
+.cp-dashboard .cp-header { background: color-mix(in srgb, var(--ui-surface) 90%, transparent); }
+.cp-dashboard .apple-card { border-radius: 19px; transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
+.cp-dashboard .apple-card:hover { box-shadow: var(--ui-shadow-hover); }
+.cp-dashboard .cp-table tbody tr { transition: background-color .16s ease; }
+.cp-dashboard .cp-table tbody tr:hover td { background: color-mix(in srgb, var(--cp-tint) 46%, var(--cp-surface)); }
+.cp-dashboard :is(input, select, textarea, button) { border-radius: 11px; }
+
+/* Gentle entrance for route changes, respecting the user's motion preference. */
+@keyframes dashboard-enter {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.dashboard-main > .space-y-5,
+.dashboard-main > .usage-dashboard,
+.dashboard-main > .cp-dashboard { animation: dashboard-enter .32s cubic-bezier(.2,.7,.2,1) both; }
+
+@media (max-width: 1023px) {
+  .dashboard-main { padding-top: 14px; }
+  .dashboard-main :is(section, article, .glass-card, .usage-panel, .cp-dashboard .apple-card) { border-radius: 16px; }
+}
+@media (max-width: 640px) {
+  .dashboard-main { padding-inline: 12px; padding-bottom: 20px; }
+  .dashboard-shell header { position: sticky; }
+  .dashboard-shell header > div:nth-child(2) { padding: 10px 12px; }
+  .dashboard-main :is(.grid) { min-width: 0; }
+  .dashboard-main :is(table) { font-size: 12px; }
+  .cp-container { padding-inline: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
