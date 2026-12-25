@@ -335,6 +335,53 @@
           </div>
         </div>
 
+        <!-- Own vs competitor comparison tables -->
+        <section id="overview-comparison" class="cp-comparison-wrap">
+          <div class="cp-comparison-heading">
+            <div>
+              <span class="cp-eyebrow">WEEKLY COMPARISON</span>
+              <h2>Own vs Competitor</h2>
+              <p>Compare channel performance and tracked event activity for the selected week.</p>
+            </div>
+            <span id="comparison-week-badge" class="cp-comparison-week"></span>
+          </div>
+          <div class="cp-comparison-grid">
+            <article class="cp-comparison-card">
+              <div class="cp-comparison-card-head">
+                <div>
+                  <h3>Performance by page type</h3>
+                  <p>Videos and views by channel</p>
+                </div>
+                <span class="cp-comparison-icon"><i data-lucide="columns-3" class="w-4 h-4"></i></span>
+              </div>
+              <div class="cp-compare-scroll">
+                <table class="cp-compare-table" aria-label="Own and competitor performance by page type">
+                  <thead><tr><th>Page type</th><th>Own</th><th>Competitor</th><th>View gap</th></tr></thead>
+                  <tbody id="overview-channel-compare-body"></tbody>
+                  <tfoot id="overview-channel-compare-foot"></tfoot>
+                </table>
+              </div>
+              <p class="cp-comparison-note">View gap = Own views minus Competitor views.</p>
+            </article>
+            <article class="cp-comparison-card">
+              <div class="cp-comparison-card-head">
+                <div>
+                  <h3>Event &amp; location</h3>
+                  <p>Tracked activity and video results by source</p>
+                </div>
+                <span class="cp-comparison-icon cp-comparison-icon-alt"><i data-lucide="map-pin" class="w-4 h-4"></i></span>
+              </div>
+              <div class="cp-compare-scroll">
+                <table class="cp-compare-table cp-activity-compare" aria-label="Own and competitor event and location comparison">
+                  <thead><tr><th>Measure</th><th>Own events <span id="own-activity-count"></span></th><th>Competitor activities <span id="competitor-activity-count"></span></th></tr></thead>
+                  <tbody id="overview-activity-compare-body"></tbody>
+                </table>
+              </div>
+              <p class="cp-comparison-note">Activities are listed by source; names are not treated as matched events.</p>
+            </article>
+          </div>
+        </section>
+
         <div id="overview-empty" class="cp-empty" hidden>
           <span class="cp-empty-icon"><i data-lucide="calendar-plus" class="h-6 w-6"></i></span>
           <h3>មិនទាន់មានកម្មវិធី <span class="font-normal text-slate-400">/</span> No events to show</h3>
@@ -1714,6 +1761,88 @@
       `;
     }
 
+    function renderOverviewComparisons(events, competitors, ownChannelTotals) {
+      const competitorChannelTotals = Object.fromEntries(CHANNELS.map(channel => [channel.key, { count: 0, views: 0 }]));
+      competitors.forEach(activity => {
+        CHANNELS.forEach(channel => {
+          const stats = getChannelStats(activity.videos, channel.key);
+          competitorChannelTotals[channel.key].count += stats.count;
+          competitorChannelTotals[channel.key].views += stats.views;
+        });
+      });
+
+      const channelBody = document.getElementById('overview-channel-compare-body');
+      const channelFoot = document.getElementById('overview-channel-compare-foot');
+      let ownVideos = 0;
+      let ownViews = 0;
+      let competitorVideos = 0;
+      let competitorViews = 0;
+      channelBody.innerHTML = CHANNELS.map(channel => {
+        const own = ownChannelTotals[channel.key];
+        const competitor = competitorChannelTotals[channel.key];
+        ownVideos += own.count;
+        ownViews += own.views;
+        competitorVideos += competitor.count;
+        competitorViews += competitor.views;
+        const gap = own.views - competitor.views;
+        const gapLabel = `${gap > 0 ? '+' : gap < 0 ? '−' : ''}${formatExact(Math.abs(gap))}`;
+        const gapClass = gap > 0 ? 'is-own-ahead' : gap < 0 ? 'is-competitor-ahead' : 'is-even';
+        return `<tr>
+          <th scope="row"><span class="cp-type-dot cp-type-${channel.key}"></span>${channel.label}</th>
+          <td><strong>${formatExact(own.views)}</strong><small>${formatExact(own.count)} videos</small></td>
+          <td><strong>${formatExact(competitor.views)}</strong><small>${formatExact(competitor.count)} videos</small></td>
+          <td><span class="cp-gap ${gapClass}">${gapLabel}</span></td>
+        </tr>`;
+      }).join('');
+
+      const totalGap = ownViews - competitorViews;
+      channelFoot.innerHTML = `<tr>
+        <th scope="row">All page types</th>
+        <td><strong>${formatExact(ownViews)}</strong><small>${formatExact(ownVideos)} videos</small></td>
+        <td><strong>${formatExact(competitorViews)}</strong><small>${formatExact(competitorVideos)} videos</small></td>
+        <td><span class="cp-gap ${totalGap > 0 ? 'is-own-ahead' : totalGap < 0 ? 'is-competitor-ahead' : 'is-even'}">${totalGap > 0 ? '+' : totalGap < 0 ? '−' : ''}${formatExact(Math.abs(totalGap))}</span></td>
+      </tr>`;
+
+      const ownTotals = events.reduce((sum, activity) => {
+        const totals = getEntityTotals(activity.videos);
+        sum.videos += totals.totalVideos;
+        sum.views += totals.totalViews;
+        return sum;
+      }, { videos: 0, views: 0 });
+      const competitorTotals = competitors.reduce((sum, activity) => {
+        const totals = getEntityTotals(activity.videos);
+        sum.videos += totals.totalVideos;
+        sum.views += totals.totalViews;
+        return sum;
+      }, { videos: 0, views: 0 });
+
+      const renderActivityNames = (items, kind) => items.length
+        ? `<ul class="cp-activity-list">${items.slice(0, 4).map(item => {
+            const name = kind === 'own' ? item.event : item.campaign;
+            const brands = kind === 'own' ? (item.brands || []).join(' + ') : item.brand;
+            const location = [item.location, item.zone].filter(Boolean).join(' · ');
+            return `<li><strong>${escapeVideoText(name || 'Untitled activity')}</strong><span>${escapeVideoText([brands, location].filter(Boolean).join(' · ') || 'Location not set')}</span></li>`;
+          }).join('')}${items.length > 4 ? `<li class="cp-activity-more">+${items.length - 4} more activities</li>` : ''}</ul>`
+        : '<span class="cp-compare-empty">No activities recorded</span>';
+
+      document.getElementById('overview-activity-compare-body').innerHTML = `
+        <tr class="cp-activity-names-row">
+          <th scope="row">Event &amp; location</th>
+          <td>${renderActivityNames(events, 'own')}</td>
+          <td>${renderActivityNames(competitors, 'competitor')}</td>
+        </tr>
+        <tr><th scope="row">Activities</th><td><strong>${formatExact(events.length)}</strong><small>own events</small></td><td><strong>${formatExact(competitors.length)}</strong><small>competitor activities</small></td></tr>
+        <tr><th scope="row">Videos</th><td><strong>${formatExact(ownTotals.videos)}</strong></td><td><strong>${formatExact(competitorTotals.videos)}</strong></td></tr>
+        <tr><th scope="row">Total views</th><td><strong>${formatExact(ownTotals.views)}</strong></td><td><strong>${formatExact(competitorTotals.views)}</strong></td></tr>
+        <tr><th scope="row">Avg. views / video</th><td><strong>${formatExact(ownTotals.videos ? Math.round(ownTotals.views / ownTotals.videos) : 0)}</strong></td><td><strong>${formatExact(competitorTotals.videos ? Math.round(competitorTotals.views / competitorTotals.videos) : 0)}</strong></td></tr>
+      `;
+
+      const week = getWeekMetadata(appState.selectedWeek);
+      document.getElementById('comparison-week-badge').textContent = `${week.label} · ${week.year}`;
+      document.getElementById('own-activity-count').textContent = events.length;
+      document.getElementById('competitor-activity-count').textContent = competitors.length;
+    }
+
     function renderOverview() {
       const events = getFilteredEvents(true);
       const comps = getFilteredCompetitors();
@@ -1760,6 +1889,8 @@
           });
         });
       });
+
+      renderOverviewComparisons(events, comps, channelTotals);
 
       document.getElementById('sidebar-total-videos').textContent = formatExact(totalVideos);
       document.getElementById('sidebar-total-views').textContent = formatViews(totalViews);
