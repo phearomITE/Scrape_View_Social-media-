@@ -6,7 +6,6 @@ import {
   FileText,
   Users,
   X,
-  LogOut,
   PanelLeftClose,
   PanelLeftOpen
 } from 'lucide-react';
@@ -237,29 +236,20 @@ function SidebarContent({
       {/* Compact Bottom User Session */}
       {user && (
         <div className="pt-2.5">
-          <div className={`flex items-center ${collapsed ? 'flex-col gap-1.5 p-1.5' : 'justify-between gap-1.5 p-2'} rounded-xl border border-slate-200/85 bg-white/90 dark:border-white/[0.08] dark:bg-white/[0.04]`}>
-            <div className="flex min-w-0 items-center gap-2">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#008037]/15 font-display text-[10px] font-extrabold text-[#008037] dark:bg-emerald-500/20 dark:text-emerald-300">
-                {initials}
-              </div>
-              {!collapsed && (
-                <div className="min-w-0">
-                  <div className="truncate text-[11px] font-bold text-slate-800 dark:text-white">
-                    {user.displayName || 'Senior Analyst'}
-                  </div>
-                  <div className="truncate text-[9.5px] text-slate-500 dark:text-slate-400">
-                    {user.email}
-                  </div>
-                </div>
-              )}
+          <div className={`flex items-center ${collapsed ? 'justify-center p-1.5' : 'gap-2 p-2'} rounded-xl border border-slate-200/85 bg-white/90 dark:border-white/[0.08] dark:bg-white/[0.04]`}>
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#008037]/15 font-display text-[10px] font-extrabold text-[#008037] dark:bg-emerald-500/20 dark:text-emerald-300">
+              {initials}
             </div>
-            <button
-              onClick={onLogout}
-              title="Sign out"
-              className="rounded-md p-1 text-slate-400 transition hover:bg-rose-500/10 hover:text-[#c8102e]"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-            </button>
+            {!collapsed && (
+              <div className="min-w-0">
+                <div className="truncate text-[11px] font-bold text-slate-800 dark:text-white">
+                  {user.displayName || 'Senior Analyst'}
+                </div>
+                <div className="truncate text-[9.5px] text-slate-500 dark:text-slate-400">
+                  {user.email}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
