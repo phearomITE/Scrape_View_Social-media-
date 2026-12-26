@@ -254,15 +254,25 @@ export default {
       if (pathname === '/api/dashboard/members') {
         if (!await isDashboardAdminUser(env.DB, sessionUser, env)) return jsonResponse({ error: 'Dashboard admin access required.' }, 403);
         await ensureDashboardAccessTable(env.DB);
+        await usageTable(env.DB);
+        await creditTable(env.DB);
+        const primaryAdminEmail = normalizeEmail(env.DASHBOARD_ADMIN_EMAIL);
         if (method === 'GET') {
           const { results } = await env.DB.prepare(`WITH members AS (
             SELECT email FROM users UNION SELECT email FROM dashboard_members
           ) SELECT m.email, u.email IS NOT NULL AS signedIn,
+            u.last_login_at AS lastLogin,
+            COALESCE(d.lookups, 0) AS lookups,
+            COALESCE(c.credits, 0) AS credits,
             COALESCE(NULLIF(p.name, ''), u.display_name, '') AS name,
-            CASE WHEN m.email = ? THEN 'Admin' ELSE COALESCE(r.role, 'User') END AS role
+            CASE WHEN m.email = ? THEN 'Admin' ELSE COALESCE(r.role, 'User') END AS role,
+            (m.email = ?) AS isPrimaryAdmin
           FROM members m LEFT JOIN users u ON u.email = m.email
           LEFT JOIN dashboard_profiles p ON p.email = m.email
-          LEFT JOIN dashboard_roles r ON r.email = m.email ORDER BY name, m.email`).bind(normalizeEmail(env.DASHBOARD_ADMIN_EMAIL)).all();
+          LEFT JOIN dashboard_roles r ON r.email = m.email
+          LEFT JOIN dashboard_usage d ON d.email = m.email
+          LEFT JOIN dashboard_credits c ON c.email = m.email
+          ORDER BY isPrimaryAdmin DESC, role ASC, name, m.email`).bind(primaryAdminEmail, primaryAdminEmail).all();
           return jsonResponse({ members: results });
         }
         if (method === 'POST' || method === 'PATCH') {
@@ -270,7 +280,7 @@ export default {
           const email = normalizeEmail(body?.email);
           if (!isValidEmail(email)) return jsonResponse({ error: 'Enter a valid email address.' }, 400);
           const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
-          const role = String(body.role || 'User');
+          const role = email === primaryAdminEmail ? 'Admin' : String(body.role || 'User');
           if (!['Admin', 'User'].includes(role)) return jsonResponse({ error: 'Choose Admin or User.' }, 400);
           if (method === 'PATCH' && !await env.DB.prepare(`SELECT email FROM users WHERE email = ?
             UNION SELECT email FROM dashboard_members WHERE email = ?`).bind(email, email).first()) {
@@ -284,6 +294,26 @@ export default {
             .bind(email, name));
           await env.DB.batch(statements);
           return jsonResponse({ email, role });
+        }
+        if (method === 'DELETE') {
+          const body = await request.json().catch(() => null);
+          const email = normalizeEmail(body?.email || searchParams.get('email'));
+          if (!isValidEmail(email)) return jsonResponse({ error: 'Enter a valid email address.' }, 400);
+          if (email === primaryAdminEmail) {
+            return jsonResponse({ error: 'Primary admin account cannot be removed.' }, 400);
+          }
+          if (email === ownerEmail) {
+            return jsonResponse({ error: 'You cannot delete your own active admin account.' }, 400);
+          }
+          await env.DB.batch([
+            env.DB.prepare('DELETE FROM auth_sessions WHERE email = ?').bind(email),
+            env.DB.prepare('DELETE FROM auth_codes WHERE email = ?').bind(email),
+            env.DB.prepare('DELETE FROM dashboard_members WHERE email = ?').bind(email),
+            env.DB.prepare('DELETE FROM dashboard_roles WHERE email = ?').bind(email),
+            env.DB.prepare('DELETE FROM dashboard_profiles WHERE email = ?').bind(email),
+            env.DB.prepare('DELETE FROM users WHERE email = ?').bind(email)
+          ]);
+          return jsonResponse({ deleted: true, email });
         }
       }
 

@@ -69,6 +69,10 @@ export const saveDashboardMember = (member, editing) => requestJson('/api/dashbo
   method: editing ? 'PATCH' : 'POST',
   body: JSON.stringify(member)
 });
+export const deleteDashboardMember = email => requestJson('/api/dashboard/members', {
+  method: 'DELETE',
+  body: JSON.stringify({ email })
+});
 
 export function generateCompetitorSummary(metrics) {
   return requestJson('/api/content-pulse/competitor-summary', {

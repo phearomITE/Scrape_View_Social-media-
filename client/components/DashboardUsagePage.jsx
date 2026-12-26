@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Coins, CreditCard, Pencil, Plus, RefreshCw, Search, Users, X } from 'lucide-react';
-import { fetchDashboardMembers, fetchDashboardUsage, saveDashboardMember } from '../lib/api.js';
+import { Coins, CreditCard, Pencil, Plus, RefreshCw, Search, Trash2, Users, X } from 'lucide-react';
+import { deleteDashboardMember, fetchDashboardMembers, fetchDashboardUsage, saveDashboardMember } from '../lib/api.js';
 import './dashboard-usage.css';
 
 const DashboardContext = createContext(null);
@@ -76,7 +76,7 @@ function MemberEditor({ member, onClose }) {
         </label>
       </div>
       <p className="usage-muted">Admin: manage dashboard access and view team usage. User: use the dashboard and view their own usage.</p>
-      {error && <p role="alert" className="usage-error">{error}</p>}
+      {(error || actionError) && <p role="alert" className="usage-error">{actionError || error}</p>}
       <button className="usage-button usage-primary" disabled={pending}>{pending ? 'Saving…' : editing ? 'Save changes' : 'Approve email'}</button>
     </form>
   );
@@ -86,7 +86,24 @@ function DashboardContent({ manage }) {
   const { data, error, loading, refresh } = useContext(DashboardContext);
   const [editor, setEditor] = useState(undefined);
   const [filter, setFilter] = useState('');
+  const [deletingEmail, setDeletingEmail] = useState('');
+  const [actionError, setActionError] = useState('');
   const reduceMotion = useReducedMotion();
+
+  async function removeUser(user) {
+    const label = user.name || user.email;
+    if (!window.confirm(`Remove "${label}" (${user.email}) and revoke their active sessions?`)) return;
+    setDeletingEmail(user.email);
+    setActionError('');
+    try {
+      await deleteDashboardMember(user.email);
+      refresh();
+    } catch (err) {
+      setActionError(err.message || 'Failed to delete user.');
+    } finally {
+      setDeletingEmail('');
+    }
+  }
   const rows = (manage ? data?.members : data?.users) || [];
   const query = filter.trim().toLowerCase();
   const matching = rows.filter(user => [user.name, user.email].some(value => value?.toLowerCase().includes(query)));
@@ -111,7 +128,7 @@ function DashboardContent({ manage }) {
           {manage && <button className="usage-button usage-primary" onClick={() => setEditor(null)}><Plus size={16} /> Add user</button>}
         </div>
       </div>
-      {error && <p role="alert" className="usage-error">{error}</p>}
+      {(error || actionError) && <p role="alert" className="usage-error">{actionError || error}</p>}
       {loading && !data && <p role="status" className="usage-muted">Loading dashboard…</p>}
       {data && <div className="usage-cards">
         {cards.map(([label, value, Icon, helper]) => <div className="usage-panel usage-card" key={label}>
@@ -129,18 +146,42 @@ function DashboardContent({ manage }) {
           </div>
           <div className="usage-table-scroll">
             <table>
-              <thead><tr><th scope="col">Name</th>{manage && <th scope="col">Role</th>}<th scope="col">{manage ? 'Sign-in status' : 'Last sign-in'}</th>
-                <th scope="col">{manage ? 'Actions' : 'Credits used'}</th></tr></thead>
+              <thead><tr>
+                <th scope="col">Name</th>
+                {manage && <th scope="col">Role</th>}
+                <th scope="col">{manage ? 'Status' : 'Last sign-in'}</th>
+                {manage && <th scope="col">Usage</th>}
+                <th scope="col">{manage ? 'Actions' : 'Credits used'}</th>
+              </tr></thead>
               <tbody>
                 {matching.map(user => <tr key={user.email}>
                   <td><strong>{user.name || user.email}</strong>{user.name && <small>{user.email}</small>}</td>
                   {manage && <td><span className={`usage-status ${user.role === 'Admin' ? 'usage-admin' : ''}`}>{user.role || 'User'}</span></td>}
-                  <td>{manage ? <span className={`usage-status ${user.signedIn ? 'usage-active' : ''}`}>{user.signedIn ? 'Signed in' : 'Approved'}</span>
-                    : user.lastLogin ? new Date(user.lastLogin).toLocaleString() : '—'}</td>
-                  <td>{manage ? <button className="usage-button" onClick={() => setEditor(user)} aria-label={`Edit ${user.name || user.email}`}><Pencil size={14} /> Edit</button>
-                    : <><strong>{number.format(user.credits)}</strong><small>{number.format(user.lookups)} lookups</small></>}</td>
+                  <td>{manage ? (
+                    <>
+                      <span className={`usage-status ${user.signedIn ? 'usage-active' : ''}`}>{user.signedIn ? 'Signed in' : 'Approved'}</span>
+                      {user.lastLogin && <small>{new Date(user.lastLogin).toLocaleDateString()}</small>}
+                    </>
+                  ) : user.lastLogin ? new Date(user.lastLogin).toLocaleString() : '—'}</td>
+                  {manage && <td><strong>{number.format(user.credits || 0)}</strong><small>{number.format(user.lookups || 0)} lookups</small></td>}
+                  <td>{manage ? (
+                    <div className="usage-actions" style={{ justifyContent: 'flex-end' }}>
+                      <button className="usage-button" onClick={() => setEditor(user)} aria-label={`Edit ${user.name || user.email}`}><Pencil size={14} /> Edit</button>
+                      {!user.isPrimaryAdmin && (
+                        <button
+                          className="usage-button"
+                          style={{ color: '#c8102e', borderColor: '#fecdd3' }}
+                          disabled={deletingEmail === user.email}
+                          onClick={() => removeUser(user)}
+                          aria-label={`Remove ${user.name || user.email}`}
+                        >
+                          <Trash2 size={14} /> {deletingEmail === user.email ? '…' : 'Remove'}
+                        </button>
+                      )}
+                    </div>
+                  ) : <><strong>{number.format(user.credits)}</strong><small>{number.format(user.lookups)} lookups</small></>}</td>
                 </tr>)}
-                {!matching.length && <tr><td colSpan={manage ? 4 : 3}>No matching users.</td></tr>}
+                {!matching.length && <tr><td colSpan={manage ? 5 : 3}>No matching users.</td></tr>}
               </tbody>
             </table>
           </div>
