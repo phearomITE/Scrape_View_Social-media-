@@ -494,24 +494,6 @@
           </div>
         </div>
 
-        <!-- Own vs Competitor Detailed Comparison Tables -->
-        <section id="overview-comparison" class="cp-comparison-wrap">
-          <div class="cp-comparison-heading">
-            <div>
-              <span class="cp-eyebrow">WEEKLY VIDEO PERFORMANCE</span>
-              <h2>Own vs Competitor Breakdown</h2>
-              <p>Compare tracked event views side-by-side across all four page types.</p>
-            </div>
-            <span id="comparison-week-badge" class="cp-comparison-week"></span>
-          </div>
-          <div class="cp-comparison-grid cp-channel-tables">
-            <article class="cp-comparison-card"><div class="cp-comparison-card-head"><h3>Brand Page</h3><span class="cp-type-dot"></span></div><div class="cp-compare-scroll"><table class="cp-compare-table cp-activity-compare"><thead><tr><th>Event &amp; location</th><th>Brand</th><th>View</th></tr></thead><tbody id="overview-brandPage-compare"></tbody></table></div></article>
-            <article class="cp-comparison-card"><div class="cp-comparison-card-head"><h3>Artist / KOL</h3><span class="cp-type-dot cp-type-kolPage"></span></div><div class="cp-compare-scroll"><table class="cp-compare-table cp-activity-compare"><thead><tr><th>Event &amp; location</th><th>Brand</th><th>View</th></tr></thead><tbody id="overview-kolPage-compare"></tbody></table></div></article>
-            <article class="cp-comparison-card"><div class="cp-comparison-card-head"><h3>Admin Page</h3><span class="cp-type-dot cp-type-adminPage"></span></div><div class="cp-compare-scroll"><table class="cp-compare-table cp-activity-compare"><thead><tr><th>Event &amp; location</th><th>Brand</th><th>View</th></tr></thead><tbody id="overview-adminPage-compare"></tbody></table></div></article>
-            <article class="cp-comparison-card"><div class="cp-comparison-card-head"><h3>Ghost Account</h3><span class="cp-type-dot cp-type-ghostAccount"></span></div><div class="cp-compare-scroll"><table class="cp-compare-table cp-activity-compare"><thead><tr><th>Event &amp; location</th><th>Brand</th><th>View</th></tr></thead><tbody id="overview-ghostAccount-compare"></tbody></table></div></article>
-          </div>
-        </section>
-
       </section>
 
       <!-- ===================================================================== -->
@@ -1786,28 +1768,6 @@
       `;
     }
 
-    function renderOverviewComparisons(events, competitors) {
-      const rowsFor = (activity, kind, channelKey) => {
-        const stats = getChannelStats(activity.videos, channelKey);
-        const eventName = kind === 'own' ? activity.event : activity.campaign;
-        const location = [activity.location, activity.zone].filter(Boolean).join(' · ');
-        const brands = kind === 'own' ? (activity.brands || []) : [activity.brand];
-        return `<tr>
-          <td><div class="cp-compare-event"><strong>${escapeVideoText(eventName || 'Untitled activity')}</strong><span>${escapeVideoText(location || 'Location not set')}</span><em class="${kind === 'own' ? 'is-own' : 'is-competitor'}">${kind === 'own' ? 'Own' : 'Competitor'}</em></div></td>
-          <td><div class="cp-compare-brands">${brands.filter(Boolean).map(brand => `<span>${escapeVideoText(brand)}</span>`).join('') || '<span>—</span>'}</div></td>
-          <td class="cp-compare-views">${formatExact(stats.views)}</td>
-        </tr>`;
-      };
-
-      CHANNELS.forEach(channel => {
-        const table = document.getElementById(`overview-${channel.key}-compare`);
-        const ownRows = events.map(activity => rowsFor(activity, 'own', channel.key));
-        const competitorRows = competitors.map(activity => rowsFor(activity, 'competitor', channel.key));
-        const markup = [...ownRows, ...competitorRows].join('');
-        table.innerHTML = markup || `<tr><td colspan="3" class="cp-compare-empty-cell">No events or competitor activities recorded this week.</td></tr>`;
-      });
-    }
-
     function renderOverview() {
       const events = getFilteredEvents(true);
       const comps = getFilteredCompetitors();
@@ -1854,8 +1814,6 @@
           });
         });
       });
-
-      renderOverviewComparisons(events, comps);
 
       // Update Big Picture Executive Hero Banner
       const compViewsTotal = comps.reduce((sum, c) => sum + getEntityTotals(c.videos).totalViews, 0);
