@@ -160,11 +160,6 @@ export default function App() {
   }, [user?.email, platform, search, sort, pushToast]);
 
   useEffect(() => {
-    const token = getStoredAuthToken();
-    if (!token) {
-      setAuthChecking(false);
-      return;
-    }
     fetchCurrentUser()
       .then((res) => {
         if (res?.authenticated && res?.user) {

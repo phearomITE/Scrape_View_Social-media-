@@ -194,8 +194,22 @@ export default {
         return jsonResponse({ ...result, user: { ...result.user, isAdmin: isDashboardAdmin(result.user?.email, env) || result.user?.role === 'Admin' } });
       }
 
+      const resolveActiveUser = async () => {
+        const authed = await getSessionUser(env.DB, request);
+        if (authed) return authed;
+        const defaultEmail = normalizeEmail(env.DASHBOARD_ADMIN_EMAIL);
+        if (env.REQUIRE_AUTH !== 'true' && isValidEmail(defaultEmail)) {
+          return {
+            email: defaultEmail,
+            displayName: 'Phearomkhra',
+            role: 'Admin'
+          };
+        }
+        return null;
+      };
+
       if (pathname === '/api/auth/me' && method === 'GET') {
-        const user = await getSessionUser(env.DB, request);
+        const user = await resolveActiveUser();
         if (!user) {
           return jsonResponse({ authenticated: false, user: null }, 401);
         }
@@ -207,8 +221,8 @@ export default {
         return jsonResponse({ ok: true });
       }
 
-      // Require authenticated user for all data & scraper endpoints (strict per-user isolation)
-      const sessionUser = await getSessionUser(env.DB, request);
+      // Require authenticated user when REQUIRE_AUTH=true or no default workspace email is set
+      const sessionUser = await resolveActiveUser();
       if (!sessionUser) {
         return jsonResponse({ error: 'Authentication required. Please sign in with your email.' }, 401);
       }
