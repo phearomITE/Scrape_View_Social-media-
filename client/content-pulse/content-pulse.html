@@ -392,6 +392,9 @@
           </div>
         </div>
 
+        <!-- Live Executive Big-Picture Signals (Auto-calculated from weekly data) -->
+        <div id="overview-signals" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5"></div>
+
         <div id="overview-empty" class="cp-empty" hidden>
           <span class="cp-empty-icon"><i data-lucide="calendar-plus" class="h-6 w-6"></i></span>
           <h3>មិនទាន់មានកម្មវិធី <span class="font-normal text-slate-400">/</span> No events to show</h3>
@@ -1875,6 +1878,66 @@
 
       const topBrandEntry = Object.entries(brandViewsMap).sort((a, b) => b[1] - a[1])[0];
       document.getElementById('kpi-top-brand').textContent = topBrandEntry?.[1] > 0 ? `${topBrandEntry[0]} (${formatViews(topBrandEntry[1])})` : '—';
+
+      // Executive Big-Picture Signals Strip (Top Event, Strongest Channel, Coverage Gap, Top Competitor Threat)
+      const signalsEl = document.getElementById('overview-signals');
+      if (signalsEl) {
+        const topEventObj = [...events]
+          .map(ev => ({ ev, totals: getEntityTotals(ev.videos) }))
+          .sort((a, b) => b.totals.totalViews - a.totals.totalViews)[0];
+        const missingKolCount = events.filter(ev => getChannelStats(ev.videos, 'kolPage').count === 0).length;
+        const missingAdminCount = events.filter(ev => getChannelStats(ev.videos, 'adminPage').count === 0).length;
+        const topCompObj = [...comps]
+          .map(c => ({ c, totals: getEntityTotals(c.videos) }))
+          .sort((a, b) => b.totals.totalViews - a.totals.totalViews)[0];
+        const topChShare = topCh && totalViews > 0 ? Math.round((topCh.views / totalViews) * 100) : 0;
+
+        signalsEl.innerHTML = `
+          <div class="apple-card cp-kpi-card rounded-2xl p-4 flex items-start gap-3">
+            <span class="w-9 h-9 rounded-xl bg-emerald-50 text-[#008037] flex items-center justify-center shrink-0">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+            </span>
+            <div class="min-w-0">
+              <p class="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Top Winning Event</p>
+              <p class="text-sm font-bold text-slate-900 truncate mt-0.5">${escapeVideoText(topEventObj?.totals.totalViews > 0 ? topEventObj.ev.event : '—')}</p>
+              <p class="text-[11px] text-slate-500 tabular-nums mt-0.5">${topEventObj?.totals.totalViews > 0 ? `${formatViews(topEventObj.totals.totalViews)} views · ${topEventObj.totals.totalVideos} vids` : 'No event views yet'}</p>
+            </div>
+          </div>
+
+          <div class="apple-card cp-kpi-card rounded-2xl p-4 flex items-start gap-3">
+            <span class="w-9 h-9 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center shrink-0">
+              <i data-lucide="layers" class="w-4 h-4"></i>
+            </span>
+            <div class="min-w-0">
+              <p class="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Strongest Channel</p>
+              <p class="text-sm font-bold text-slate-900 truncate mt-0.5">${topCh && topCh.views > 0 ? escapeVideoText(topCh.label) : '—'}</p>
+              <p class="text-[11px] text-slate-500 tabular-nums mt-0.5">${topCh && topCh.views > 0 ? `${topChShare}% of total views (${topCh.count} vids)` : 'Add videos to compare'}</p>
+            </div>
+          </div>
+
+          <div class="apple-card cp-kpi-card rounded-2xl p-4 flex items-start gap-3">
+            <span class="w-9 h-9 rounded-xl ${missingKolCount + missingAdminCount > 0 ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-[#008037]'} flex items-center justify-center shrink-0">
+              <i data-lucide="alert-circle" class="w-4 h-4"></i>
+            </span>
+            <div class="min-w-0">
+              <p class="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Coverage Gaps</p>
+              <p class="text-sm font-bold text-slate-900 truncate mt-0.5">${events.length === 0 ? '—' : missingKolCount === 0 && missingAdminCount === 0 ? 'All covered' : `${missingKolCount} missing KOL · ${missingAdminCount} Admin`}</p>
+              <p class="text-[11px] text-slate-500 tabular-nums mt-0.5">${events.length === 0 ? 'No events this week' : `Across ${events.length} active event${events.length === 1 ? '' : 's'}`}</p>
+            </div>
+          </div>
+
+          <div class="apple-card cp-kpi-card rounded-2xl p-4 flex items-start gap-3">
+            <span class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+              <i data-lucide="flame" class="w-4 h-4"></i>
+            </span>
+            <div class="min-w-0">
+              <p class="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Top Competitor Threat</p>
+              <p class="text-sm font-bold text-slate-900 truncate mt-0.5">${topCompObj?.totals.totalViews > 0 ? escapeVideoText(topCompObj.c.campaign || topCompObj.c.brand) : '—'}</p>
+              <p class="text-[11px] text-slate-500 tabular-nums mt-0.5">${topCompObj?.totals.totalViews > 0 ? `${escapeVideoText(topCompObj.c.brand)} · ${formatViews(topCompObj.totals.totalViews)} views` : 'No competitor views yet'}</p>
+            </div>
+          </div>
+        `;
+      }
 
       const channelCardMeta = [
         { key: 'brandPage', title: 'Brand Page', desc: 'ផេកផ្លូវការរបស់ Brand', icon: 'award', color: 'bg-emerald-50 text-[#116149]', bar: '#116149' },
