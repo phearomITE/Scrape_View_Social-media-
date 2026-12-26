@@ -62,7 +62,7 @@ export default function Header({
   const meta = TAB_TITLES[activeTab] || TAB_TITLES.overview;
 
   return (
-    <header className="no-print sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#070c0a]/85">
+    <header className="no-print sticky top-0 z-30 border-b border-slate-200/75 bg-white/80 backdrop-blur-2xl dark:border-white/[0.07] dark:bg-[#070c0a]/85">
       <div className="brand-ribbon h-[3px] w-full" />
       <div className="flex w-full items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">

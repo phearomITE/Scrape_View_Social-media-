@@ -283,7 +283,7 @@ export default function Sidebar({
   return (
     <>
       <aside
-        className={`no-print hidden shrink-0 border-r border-slate-200/80 bg-[#f8faf8]/90 backdrop-blur-xl transition-all duration-200 dark:border-white/[0.08] dark:bg-[#0a100d]/90 lg:block ${
+        className={`no-print hidden shrink-0 border-r border-slate-200/75 bg-white/80 backdrop-blur-2xl transition-all duration-200 dark:border-white/[0.07] dark:bg-[#090f0c]/90 lg:block ${
           collapsed ? 'w-[4.5rem]' : 'w-64'
         }`}
       >

@@ -260,20 +260,74 @@
     <main class="cp-container cp-main flex-1 w-full">
 
       <!-- ===================================================================== -->
-      <!-- VIEW 1: OVERVIEW & ANALYTICS (ទិដ្ឋភាពទូទៅ & វិភាគ + TOP/BELOW 10)    -->
+      <!-- VIEW 1: OVERVIEW & ANALYTICS (BIG PICTURE EXECUTIVE DASHBOARD)        -->
       <!-- ===================================================================== -->
-      <section id="view-overview" class="cp-view space-y-4">
-        
-        <!-- Overview metrics -->
+      <section id="view-overview" class="cp-view space-y-5">
+
+        <!-- Executive Big Picture Hero Banner -->
+        <div id="overview-hero" class="cp-hero-card">
+          <div class="cp-hero-glow"></div>
+          <div class="cp-hero-inner">
+            <div class="cp-hero-top">
+              <div class="min-w-0">
+                <div class="cp-hero-badge">
+                  <span class="cp-live-dot"></span>
+                  <span>Executive Big Picture</span>
+                </div>
+                <h3 class="cp-hero-title">Overall Performance Snapshot</h3>
+                <p class="cp-hero-subtitle">Combined view of your events, videos, channel share, and competitor pressure this week.</p>
+              </div>
+              <div class="cp-hero-actions">
+                <button type="button" onclick="switchView('matrix')" class="cp-hero-btn cp-hero-btn-ghost">
+                  <i data-lucide="table-2" class="w-3.5 h-3.5"></i>
+                  <span>Event Matrix</span>
+                </button>
+                <button type="button" onclick="switchView('competitor')" class="cp-hero-btn cp-hero-btn-solid">
+                  <i data-lucide="swords" class="w-3.5 h-3.5"></i>
+                  <span>Competitors</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="cp-hero-stats">
+              <div class="cp-hero-stat">
+                <span class="cp-hero-stat-label">Our Total Views</span>
+                <strong id="hero-own-views" class="cp-hero-stat-value tabular-nums">0</strong>
+                <span id="hero-own-meta" class="cp-hero-stat-meta tabular-nums">0 events · 0 videos</span>
+              </div>
+              <div class="cp-hero-stat">
+                <span class="cp-hero-stat-label">Competitor Views</span>
+                <strong id="hero-comp-views" class="cp-hero-stat-value tabular-nums">0</strong>
+                <span id="hero-comp-meta" class="cp-hero-stat-meta tabular-nums">0 activities</span>
+              </div>
+              <div class="cp-hero-stat cp-hero-stat-sov">
+                <div class="cp-sov-head">
+                  <span class="cp-hero-stat-label">Share of Voice</span>
+                  <span id="hero-sov-label" class="cp-sov-pct tabular-nums">0% Own</span>
+                </div>
+                <div class="cp-sov-track" aria-hidden="true">
+                  <div id="hero-sov-bar" class="cp-sov-fill" style="width: 50%"></div>
+                </div>
+                <div class="cp-sov-foot">
+                  <span id="hero-gap-pill" class="cp-gap-badge">No comparison yet</span>
+                  <span id="hero-active-brands" class="cp-hero-stat-meta tabular-nums">0 active brands</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Overview KPI Metrics -->
         <div id="overview-metrics" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           <!-- KPI 1: Total Events -->
-          <div class="apple-card rounded-2xl p-5 flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div>
-                <p class="text-xs font-semibold text-slate-500">កម្មវិធីសរុប (Total Events)</p>
-                <h3 id="kpi-events-count" class="text-3xl font-bold text-slate-900 mt-1 tabular-nums">0</h3>
+          <div class="apple-card cp-kpi-card rounded-2xl p-5 flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total Events</p>
+                <h3 id="kpi-events-count" class="text-3xl font-extrabold text-slate-900 mt-1.5 tabular-nums tracking-tight">0</h3>
+                <p class="text-[11px] text-slate-400 mt-0.5">កម្មវិធីសរុប</p>
               </div>
-              <div class="w-10 h-10 rounded-2xl bg-emerald-50 text-[#116149] flex items-center justify-center">
+              <div class="cp-kpi-icon w-10 h-10 rounded-xl bg-emerald-50 text-[#116149] flex items-center justify-center shrink-0">
                 <i data-lucide="calendar-check-2" class="w-5 h-5"></i>
               </div>
             </div>
@@ -284,74 +338,59 @@
           </div>
 
           <!-- KPI 2: Total Videos Published -->
-          <div class="apple-card rounded-2xl p-5 flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div>
-                <p class="text-xs font-semibold text-slate-500">វីដេអូសរុប (Total Videos)</p>
-                <h3 id="kpi-videos-count" class="text-3xl font-bold text-slate-900 mt-1 tabular-nums">0</h3>
+          <div class="apple-card cp-kpi-card rounded-2xl p-5 flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total Videos</p>
+                <h3 id="kpi-videos-count" class="text-3xl font-extrabold text-slate-900 mt-1.5 tabular-nums tracking-tight">0</h3>
+                <p class="text-[11px] text-slate-400 mt-0.5">វីដេអូសរុប</p>
               </div>
-              <div class="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+              <div class="cp-kpi-icon w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
                 <i data-lucide="video" class="w-5 h-5"></i>
               </div>
             </div>
-            <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-              <span>មធ្យមក្នុង ១ កម្មវិធី</span>
+            <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11.5px] text-slate-500">
+              <span>Avg / event</span>
               <span id="kpi-avg-videos" class="font-bold text-slate-900 tabular-nums">0 Videos</span>
             </div>
           </div>
 
           <!-- KPI 3: Total Video Views -->
-          <div class="apple-card rounded-2xl p-5 flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div>
-                <p class="text-xs font-semibold text-slate-500">អ្នកទស្សនាសរុប (Total Views)</p>
-                <h3 id="kpi-total-views" class="text-3xl font-bold text-[#116149] mt-1 tabular-nums">0</h3>
+          <div class="apple-card cp-kpi-card rounded-2xl p-5 flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total Views</p>
+                <h3 id="kpi-total-views" class="text-3xl font-extrabold text-[#116149] mt-1.5 tabular-nums tracking-tight">0</h3>
+                <p class="text-[11px] text-slate-400 mt-0.5">អ្នកទស្សនាសរុប</p>
               </div>
-              <div class="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
+              <div class="cp-kpi-icon w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
                 <i data-lucide="eye" class="w-5 h-5"></i>
               </div>
             </div>
-            <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-              <span class="text-slate-500">មធ្យមក្នុង ១ វីដេអូ</span>
+            <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11.5px]">
+              <span class="text-slate-500">Avg / video</span>
               <span id="kpi-avg-views" class="font-bold text-slate-900 tabular-nums">0 Views</span>
             </div>
           </div>
 
           <!-- KPI 4: Top Channel & Top Brand -->
-          <div class="apple-card rounded-2xl p-5 flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div>
-                <p class="text-xs font-semibold text-slate-500">ប្រភពទាក់ទាញ Views ខ្ពស់បំផុត</p>
-                <h3 id="kpi-top-channel" class="text-lg font-bold text-slate-900 mt-1">-</h3>
+          <div class="apple-card cp-kpi-card rounded-2xl p-5 flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Top Channel</p>
+                <h3 id="kpi-top-channel" class="text-lg font-extrabold text-slate-900 mt-1.5 leading-snug">-</h3>
+                <p class="text-[11px] text-slate-400 mt-0.5">ប្រភពទាក់ទាញ Views ខ្ពស់បំផុត</p>
               </div>
-              <div class="w-10 h-10 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center">
+              <div class="cp-kpi-icon w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
                 <i data-lucide="trophy" class="w-5 h-5"></i>
               </div>
             </div>
-            <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-              <span class="text-slate-500">Brand នាំមុខគេ</span>
+            <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11.5px]">
+              <span class="text-slate-500">Leading Brand</span>
               <span id="kpi-top-brand" class="font-bold text-[#116149] truncate max-w-[165px]">-</span>
             </div>
           </div>
         </div>
-
-        <!-- Own vs competitor comparison tables -->
-        <section id="overview-comparison" class="cp-comparison-wrap">
-          <div class="cp-comparison-heading">
-            <div>
-              <span class="cp-eyebrow">WEEKLY VIDEO PERFORMANCE</span>
-              <h2>Own vs Competitor</h2>
-              <p>Compare tracked event views across the four page types.</p>
-            </div>
-            <span id="comparison-week-badge" class="cp-comparison-week"></span>
-          </div>
-          <div class="cp-comparison-grid cp-channel-tables">
-            <article class="cp-comparison-card"><div class="cp-comparison-card-head"><h3>Brand Page</h3><span class="cp-type-dot"></span></div><div class="cp-compare-scroll"><table class="cp-compare-table cp-activity-compare"><thead><tr><th>Event &amp; location</th><th>Brand</th><th>View</th></tr></thead><tbody id="overview-brandPage-compare"></tbody></table></div></article>
-            <article class="cp-comparison-card"><div class="cp-comparison-card-head"><h3>Artist / KOL</h3><span class="cp-type-dot cp-type-kolPage"></span></div><div class="cp-compare-scroll"><table class="cp-compare-table cp-activity-compare"><thead><tr><th>Event &amp; location</th><th>Brand</th><th>View</th></tr></thead><tbody id="overview-kolPage-compare"></tbody></table></div></article>
-            <article class="cp-comparison-card"><div class="cp-comparison-card-head"><h3>Admin Page</h3><span class="cp-type-dot cp-type-adminPage"></span></div><div class="cp-compare-scroll"><table class="cp-compare-table cp-activity-compare"><thead><tr><th>Event &amp; location</th><th>Brand</th><th>View</th></tr></thead><tbody id="overview-adminPage-compare"></tbody></table></div></article>
-            <article class="cp-comparison-card"><div class="cp-comparison-card-head"><h3>Ghost Account</h3><span class="cp-type-dot cp-type-ghostAccount"></span></div><div class="cp-compare-scroll"><table class="cp-compare-table cp-activity-compare"><thead><tr><th>Event &amp; location</th><th>Brand</th><th>View</th></tr></thead><tbody id="overview-ghostAccount-compare"></tbody></table></div></article>
-          </div>
-        </section>
 
         <div id="overview-empty" class="cp-empty" hidden>
           <span class="cp-empty-icon"><i data-lucide="calendar-plus" class="h-6 w-6"></i></span>
@@ -372,92 +411,107 @@
           </button>
         </div>
 
-        <div id="overview-detail" class="space-y-4">
-        <!-- Bottom Row: Side-by-Side Top 10 & Below 10 Videos Leaderboards -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          
-          <!-- Top 10 Highest-Viewed Videos -->
-          <div class="lg:col-span-6 apple-card cp-ranking rounded-2xl p-5 sm:p-6 flex flex-col">
-            <div class="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
-              <div>
-                <div class="flex items-center gap-2">
-                  <span class="w-7 h-7 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
-                    <i data-lucide="trending-up" class="w-4 h-4"></i>
-                  </span>
-                  <h3 class="text-base font-bold text-slate-900">វីដេអូដែលមានអ្នកមើលច្រើនជាងគេ (Top 10 Videos)</h3>
+        <div id="overview-detail" class="space-y-5">
+          <!-- Primary Big Picture Charts Row (Above the fold!) -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <!-- Brand Performance Chart -->
+            <div class="lg:col-span-7 apple-card rounded-2xl p-5 sm:p-6">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                  <h3 class="text-base font-bold text-slate-900 tracking-tight">Brand Performance</h3>
+                  <p class="text-xs text-slate-500 mt-0.5">ការវិភាគ Views &amp; ចំនួនវីដេអូតាម Brand ក្នុងសប្តាហ៍</p>
                 </div>
-                <p class="text-xs text-slate-500 mt-1">ចំណាត់ថ្នាក់ពីខ្ពស់ទៅទាប • ចុចលើតំណភ្ជាប់ដើម្បីបើកមើលផ្ទាល់</p>
-              </div>
-              <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200/80 shrink-0">
-                Top 10
-              </span>
-            </div>
-            <div id="top-videos-list" class="space-y-2.5 flex-1">
-              <!-- Populated dynamically -->
-            </div>
-          </div>
-
-          <!-- Below 10 / Bottom 10 Least-Viewed Videos -->
-          <div class="lg:col-span-6 apple-card cp-ranking rounded-2xl p-5 sm:p-6 flex flex-col">
-            <div class="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
-              <div>
-                <div class="flex items-center gap-2">
-                  <span class="w-7 h-7 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
-                    <i data-lucide="trending-down" class="w-4 h-4"></i>
-                  </span>
-                  <h3 class="text-base font-bold text-slate-900">វីដេអូដែលមានអ្នកមើលតិចជាងគេ (Below 10 Videos)</h3>
+                <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+                  <button onclick="setBrandChartMode('views')" id="btn-chart-views" class="px-3 py-1 rounded-lg bg-[#116149] text-white cursor-pointer transition">Views</button>
+                  <button onclick="setBrandChartMode('videos')" id="btn-chart-videos" class="px-3 py-1 rounded-lg text-slate-600 cursor-pointer transition">Videos</button>
                 </div>
-                <p class="text-xs text-slate-500 mt-1">ចំណាត់ថ្នាក់ពីទាបទៅខ្ពស់ • សម្រាប់ពិនិត្យកែលម្អ ឬ Boost បន្ថែម</p>
               </div>
-              <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200/80 shrink-0">
-                Below 10
-              </span>
+              <div class="h-72 relative">
+                <canvas id="brandBreakdownChart"></canvas>
+              </div>
             </div>
-            <div id="bottom-videos-list" class="space-y-2.5 flex-1">
-              <!-- Populated dynamically -->
+
+            <!-- Channel Share Doughnut -->
+            <div class="lg:col-span-5 apple-card rounded-2xl p-5 sm:p-6">
+              <div class="mb-4">
+                <h3 class="text-base font-bold text-slate-900 tracking-tight">Channel Distribution</h3>
+                <p class="text-xs text-slate-500 mt-0.5">សមាមាត្រ Views តាមប្រភេទផេក · Brand / KOL / Admin / Ghost</p>
+              </div>
+              <div class="h-72 relative flex items-center justify-center">
+                <canvas id="channelShareChart"></canvas>
+              </div>
             </div>
           </div>
 
-        </div>
-
-
-        <!-- 4 Channel Breakdown Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5" id="overview-channel-cards">
-          <!-- Populated dynamically -->
-        </div>
-
-        <!-- Charts Grid -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <!-- Brand Performance Chart -->
-          <div class="lg:col-span-7 apple-card rounded-2xl p-5 sm:p-6">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <div>
-                <h3 class="text-base font-bold text-slate-900">ការវិភាគ Views & ចំនួនវីដេអូតាម Brand</h3>
-                <p class="text-xs text-slate-500">ប្រៀបធៀបសមិទ្ធផលរវាង Brand នីមួយៗក្នុងសប្តាហ៍</p>
-              </div>
-              <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
-                <button onclick="setBrandChartMode('views')" id="btn-chart-views" class="px-3 py-1 rounded-lg bg-[#116149] text-white cursor-pointer transition">Views</button>
-                <button onclick="setBrandChartMode('videos')" id="btn-chart-videos" class="px-3 py-1 rounded-lg text-slate-600 cursor-pointer transition">Videos</button>
-              </div>
-            </div>
-            <div class="h-72 relative">
-              <canvas id="brandBreakdownChart"></canvas>
-            </div>
+          <!-- 4 Channel Breakdown Cards with Share Progress Bars -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5" id="overview-channel-cards">
+            <!-- Populated dynamically -->
           </div>
 
-          <!-- Channel Share Doughnut -->
-          <div class="lg:col-span-5 apple-card rounded-2xl p-5 sm:p-6">
-            <div class="mb-4">
-              <h3 class="text-base font-bold text-slate-900">សមាមាត្រ Views តាមប្រភេទផេក (Channels)</h3>
-              <p class="text-xs text-slate-500">Brand Page • Artist/KOL • Admin Page • Ghost Account</p>
+          <!-- Side-by-Side Top 10 & Below 10 Videos Leaderboards -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <!-- Top 10 Highest-Viewed Videos -->
+            <div class="lg:col-span-6 apple-card cp-ranking rounded-2xl p-5 sm:p-6 flex flex-col">
+              <div class="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                      <i data-lucide="trending-up" class="w-4 h-4"></i>
+                    </span>
+                    <h3 class="text-sm sm:text-base font-bold text-slate-900">Top 10 Highest-Viewed Videos</h3>
+                  </div>
+                  <p class="text-[11px] text-slate-500 mt-1">ចំណាត់ថ្នាក់ពីខ្ពស់ទៅទាប • ចុចតំណភ្ជាប់ដើម្បីបើកមើលផ្ទាល់</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200/80 shrink-0">
+                  Top 10
+                </span>
+              </div>
+              <div id="top-videos-list" class="space-y-2 flex-1">
+                <!-- Populated dynamically -->
+              </div>
             </div>
-            <div class="h-72 relative flex items-center justify-center">
-              <canvas id="channelShareChart"></canvas>
+
+            <!-- Below 10 / Bottom 10 Least-Viewed Videos -->
+            <div class="lg:col-span-6 apple-card cp-ranking rounded-2xl p-5 sm:p-6 flex flex-col">
+              <div class="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                      <i data-lucide="trending-down" class="w-4 h-4"></i>
+                    </span>
+                    <h3 class="text-sm sm:text-base font-bold text-slate-900">Below 10 Least-Viewed Videos</h3>
+                  </div>
+                  <p class="text-[11px] text-slate-500 mt-1">ចំណាត់ថ្នាក់ពីទាបទៅខ្ពស់ • សម្រាប់ពិនិត្យកែលម្អ ឬ Boost បន្ថែម</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200/80 shrink-0">
+                  Below 10
+                </span>
+              </div>
+              <div id="bottom-videos-list" class="space-y-2 flex-1">
+                <!-- Populated dynamically -->
+              </div>
             </div>
           </div>
         </div>
 
-        </div>
+        <!-- Own vs Competitor Detailed Comparison Tables -->
+        <section id="overview-comparison" class="cp-comparison-wrap">
+          <div class="cp-comparison-heading">
+            <div>
+              <span class="cp-eyebrow">WEEKLY VIDEO PERFORMANCE</span>
+              <h2>Own vs Competitor Breakdown</h2>
+              <p>Compare tracked event views side-by-side across all four page types.</p>
+            </div>
+            <span id="comparison-week-badge" class="cp-comparison-week"></span>
+          </div>
+          <div class="cp-comparison-grid cp-channel-tables">
+            <article class="cp-comparison-card"><div class="cp-comparison-card-head"><h3>Brand Page</h3><span class="cp-type-dot"></span></div><div class="cp-compare-scroll"><table class="cp-compare-table cp-activity-compare"><thead><tr><th>Event &amp; location</th><th>Brand</th><th>View</th></tr></thead><tbody id="overview-brandPage-compare"></tbody></table></div></article>
+            <article class="cp-comparison-card"><div class="cp-comparison-card-head"><h3>Artist / KOL</h3><span class="cp-type-dot cp-type-kolPage"></span></div><div class="cp-compare-scroll"><table class="cp-compare-table cp-activity-compare"><thead><tr><th>Event &amp; location</th><th>Brand</th><th>View</th></tr></thead><tbody id="overview-kolPage-compare"></tbody></table></div></article>
+            <article class="cp-comparison-card"><div class="cp-comparison-card-head"><h3>Admin Page</h3><span class="cp-type-dot cp-type-adminPage"></span></div><div class="cp-compare-scroll"><table class="cp-compare-table cp-activity-compare"><thead><tr><th>Event &amp; location</th><th>Brand</th><th>View</th></tr></thead><tbody id="overview-adminPage-compare"></tbody></table></div></article>
+            <article class="cp-comparison-card"><div class="cp-comparison-card-head"><h3>Ghost Account</h3><span class="cp-type-dot cp-type-ghostAccount"></span></div><div class="cp-compare-scroll"><table class="cp-compare-table cp-activity-compare"><thead><tr><th>Event &amp; location</th><th>Brand</th><th>View</th></tr></thead><tbody id="overview-ghostAccount-compare"></tbody></table></div></article>
+          </div>
+        </section>
+
       </section>
 
       <!-- ===================================================================== -->
@@ -1803,6 +1857,41 @@
 
       renderOverviewComparisons(events, comps);
 
+      // Update Big Picture Executive Hero Banner
+      const compViewsTotal = comps.reduce((sum, c) => sum + getEntityTotals(c.videos).totalViews, 0);
+      const combinedViews = totalViews + compViewsTotal;
+      const sovPct = combinedViews > 0 ? Math.round((totalViews / combinedViews) * 100) : 0;
+      const diffViews = totalViews - compViewsTotal;
+      const activeBrandCount = Object.keys(brandViewsMap).length;
+
+      const heroOwnEl = document.getElementById('hero-own-views');
+      if (heroOwnEl) heroOwnEl.textContent = formatViews(totalViews);
+      const heroOwnMeta = document.getElementById('hero-own-meta');
+      if (heroOwnMeta) heroOwnMeta.textContent = `${events.length} event${events.length === 1 ? '' : 's'} · ${totalVideos} video${totalVideos === 1 ? '' : 's'}`;
+      const heroCompEl = document.getElementById('hero-comp-views');
+      if (heroCompEl) heroCompEl.textContent = formatViews(compViewsTotal);
+      const heroCompMeta = document.getElementById('hero-comp-meta');
+      if (heroCompMeta) heroCompMeta.textContent = `${comps.length} activit${comps.length === 1 ? 'y' : 'ies'}`;
+      const heroSovLabel = document.getElementById('hero-sov-label');
+      if (heroSovLabel) heroSovLabel.textContent = combinedViews > 0 ? `${sovPct}% Own` : '—';
+      const heroSovBar = document.getElementById('hero-sov-bar');
+      if (heroSovBar) heroSovBar.style.width = `${combinedViews > 0 ? sovPct : 50}%`;
+      const heroActiveBrands = document.getElementById('hero-active-brands');
+      if (heroActiveBrands) heroActiveBrands.textContent = `${activeBrandCount} active brand${activeBrandCount === 1 ? '' : 's'}`;
+      const heroGapPill = document.getElementById('hero-gap-pill');
+      if (heroGapPill) {
+        if (combinedViews === 0) {
+          heroGapPill.textContent = 'No views recorded yet';
+          heroGapPill.className = 'cp-gap-badge';
+        } else if (diffViews >= 0) {
+          heroGapPill.textContent = `Leading +${formatViews(diffViews)} views`;
+          heroGapPill.className = 'cp-gap-badge is-ahead';
+        } else {
+          heroGapPill.textContent = `Trailing ${formatViews(Math.abs(diffViews))} views`;
+          heroGapPill.className = 'cp-gap-badge is-behind';
+        }
+      }
+
       document.getElementById('sidebar-total-videos').textContent = formatExact(totalVideos);
       document.getElementById('sidebar-total-views').textContent = formatViews(totalViews);
 
@@ -1830,28 +1919,35 @@
       document.getElementById('kpi-top-brand').textContent = topBrandEntry?.[1] > 0 ? `${topBrandEntry[0]} (${formatViews(topBrandEntry[1])})` : '—';
 
       const channelCardMeta = [
-        { key: 'brandPage', title: 'Brand Page', desc: 'ផេកផ្លូវការរបស់ Brand', icon: 'award', color: 'bg-emerald-50 text-[#116149]' },
-        { key: 'kolPage', title: 'Artist / KOL', desc: 'តារា & Influencer', icon: 'mic-2', color: 'bg-amber-50 text-amber-700' },
-        { key: 'adminPage', title: 'Admin Page', desc: 'ផេកព័ត៌មាន & សហគមន៍', icon: 'megaphone', color: 'bg-sky-50 text-sky-700' },
-        { key: 'ghostAccount', title: 'Ghost Account', desc: 'គណនីជំនួយរបស់ក្រុមការងារ', icon: 'users', color: 'bg-purple-50 text-purple-700' }
+        { key: 'brandPage', title: 'Brand Page', desc: 'ផេកផ្លូវការរបស់ Brand', icon: 'award', color: 'bg-emerald-50 text-[#116149]', bar: '#116149' },
+        { key: 'kolPage', title: 'Artist / KOL', desc: 'តារា & Influencer', icon: 'mic-2', color: 'bg-amber-50 text-amber-700', bar: '#d97706' },
+        { key: 'adminPage', title: 'Admin Page', desc: 'ផេកព័ត៌មាន & សហគមន៍', icon: 'megaphone', color: 'bg-sky-50 text-sky-700', bar: '#0284c7' },
+        { key: 'ghostAccount', title: 'Ghost Account', desc: 'គណនីជំនួយរបស់ក្រុមការងារ', icon: 'users', color: 'bg-purple-50 text-purple-700', bar: '#7c3aed' }
       ];
 
       document.getElementById('overview-channel-cards').innerHTML = channelCardMeta.map(c => {
         const st = channelTotals[c.key];
         const sharePct = totalViews > 0 ? Math.round((st.views / totalViews) * 100) : 0;
         return `
-          <div class="apple-card rounded-2xl p-4 flex items-center justify-between gap-3">
-            <div class="min-w-0">
-              <p class="text-xs font-bold text-slate-900">${c.title}</p>
-              <p class="text-[11px] text-slate-500">${c.desc}</p>
-              <div class="flex items-baseline gap-2 mt-1.5 tabular-nums">
-                <span class="text-xl font-bold text-slate-900">${formatViews(st.views)}</span>
-                <span class="text-xs text-slate-500">Views</span>
-                <span class="text-[11px] font-bold px-1.5 py-0.2 rounded-md bg-slate-100 text-slate-700">${st.count} Vids (${sharePct}%)</span>
+          <div class="apple-card cp-channel-card rounded-2xl p-4 flex flex-col gap-2.5">
+            <div class="flex items-start justify-between gap-2.5">
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-slate-900">${c.title}</p>
+                <p class="text-[11px] text-slate-500">${c.desc}</p>
+              </div>
+              <div class="w-9 h-9 rounded-xl ${c.color} flex items-center justify-center shrink-0">
+                <i data-lucide="${c.icon}" class="w-4 h-4"></i>
               </div>
             </div>
-            <div class="w-10 h-10 rounded-xl ${c.color} flex items-center justify-center shrink-0">
-              <i data-lucide="${c.icon}" class="w-5 h-5"></i>
+            <div class="flex items-baseline justify-between gap-2 tabular-nums">
+              <div class="flex items-baseline gap-1.5">
+                <span class="text-xl font-extrabold text-slate-900 tracking-tight">${formatViews(st.views)}</span>
+                <span class="text-[11px] font-medium text-slate-400">views</span>
+              </div>
+              <span class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${st.count} vids · ${sharePct}%</span>
+            </div>
+            <div class="cp-share-track">
+              <div class="cp-share-fill" style="width:${sharePct}%; background:${c.bar}"></div>
             </div>
           </div>
         `;
