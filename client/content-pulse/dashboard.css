@@ -585,3 +585,74 @@
 }
 
 .cp-week-context { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:14px 18px; border:1px solid var(--cp-line); border-radius:14px; background:var(--cp-tint); color:var(--cp-brand-deep); } .cp-week-context[hidden] { display:none; } .cp-week-context strong { display:block; font-size:12px; } .cp-week-context span { display:block; margin-top:3px; font-size:11px; } .cp-week-context button { padding:8px 12px; border:1px solid var(--cp-line); border-radius:9px; background:var(--cp-surface); font-size:11px; font-weight:700; }
+
+/* Compact overview, sized to the embedded workspace rather than the outer screen. */
+[data-view="overview"] .cp-header-inner { padding-block: 10px; }
+[data-view="overview"] #header-view-title { font-size: clamp(17px, 1.5vw, 21px); }
+[data-view="overview"] .cp-filters { margin-top: 10px; padding-top: 10px; }
+[data-view="overview"] .cp-main { padding-block: 10px 18px; }
+#view-overview > * + *, #overview-detail > * + * { margin-top: 10px; }
+#view-overview .apple-card { border-radius: 13px; }
+#view-overview .cp-hero-card { border-radius: 16px; }
+#view-overview .cp-hero-inner { padding: 14px 16px; gap: 12px; }
+#view-overview .cp-hero-top { gap: 10px; align-items: center; }
+#view-overview .cp-hero-title { font-size: clamp(17px, 1.6vw, 21px); margin-top: 5px; }
+#view-overview .cp-hero-subtitle { font-size: 11px; line-height: 1.5; }
+#view-overview .cp-hero-badge { padding: 3px 8px; font-size: 8px; letter-spacing: .06em; }
+#view-overview .cp-hero-btn { padding: 7px 10px; min-height: 34px; font-size: 11px; border-radius: 9px; }
+#view-overview .cp-hero-stats { gap: 8px; }
+#view-overview .cp-hero-stat { padding: 10px 12px; border-radius: 11px; gap: 2px; }
+#view-overview .cp-hero-stat-value { font-size: clamp(21px, 2vw, 27px); }
+#view-overview .cp-hero-stat-label { font-size: 9px; }
+#view-overview .cp-hero-stat-meta, #view-overview .cp-gap-badge { font-size: 10px; }
+#view-overview .cp-sov-track { height: 7px; margin-block: 5px; }
+#overview-metrics, #overview-signals, #overview-channel-cards { gap: 8px; }
+#overview-metrics .apple-card { min-height: 112px; padding: 11px 12px; }
+#overview-metrics .apple-card h3 { font-size: 24px; margin-top: 4px; line-height: 1.2; }
+#overview-metrics #kpi-top-channel { font-size: 14px; }
+#overview-metrics .cp-kpi-icon { width: 30px; height: 30px; border-radius: 9px; }
+#overview-metrics .cp-kpi-icon svg { width: 16px; height: 16px; }
+#overview-metrics .apple-card > div:last-child { margin-top: 8px; padding-top: 7px; font-size: 10px; }
+#overview-signals > .apple-card { padding: 11px 12px; gap: 9px; }
+#overview-signals > .apple-card > div:first-child { width: 28px; height: 28px; border-radius: 9px; }
+#overview-signals p { overflow-wrap: anywhere; }
+#overview-signals p.text-sm { font-size: 12px; }
+#overview-channel-cards > .apple-card { padding: 12px; gap: 8px; }
+#overview-detail > .grid { gap: 10px; }
+#overview-detail > .grid > .apple-card { padding: 14px; }
+#overview-detail .h-72 { height: 210px; }
+#view-overview .cp-week-context { padding: 9px 12px; gap: 8px; border-radius: 11px; }
+#view-overview .cp-week-context button, #ranking-source { min-height: 34px; }
+#view-overview .cp-ranking > div:first-child { margin-bottom: 10px; padding-bottom: 9px; }
+#view-overview .cp-ranking [id$="videos-list"] > div { padding: 8px 9px; }
+#view-overview .cp-ranking [id$="videos-list"] { max-height: 460px; overflow-y: auto; }
+#view-overview .cp-empty { padding: 22px 14px; }
+
+@media (max-width: 1000px) {
+  #overview-signals, #overview-channel-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #overview-detail > .grid:not(#overview-channel-cards) { grid-template-columns: 1fr; }
+  #overview-detail > .grid:not(#overview-channel-cards) > .apple-card { grid-column: auto; }
+  [data-view="overview"] .cp-brand-filter { flex-basis: 100%; }
+}
+@media (max-width: 600px) {
+  #view-overview .cp-hero-inner { padding: 12px; }
+  #view-overview .cp-hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #view-overview .cp-hero-stat-sov { grid-column: 1 / -1; }
+  #view-overview .cp-sov-foot { flex-wrap: wrap; }
+  #view-overview .cp-hero-actions { gap: 6px; }
+  #view-overview .cp-hero-btn { min-height: 40px; }
+  #overview-metrics .apple-card { min-height: 104px; padding: 10px; }
+  #overview-metrics .apple-card h3 { font-size: 21px; }
+  #overview-metrics .apple-card > div:last-child { flex-wrap: wrap; gap: 3px; }
+  #overview-detail .h-72 { height: 190px; }
+  [data-view="overview"] .cp-filter-controls { width: 100%; }
+  [data-view="overview"] .cp-filter-controls > * { flex: 1 1 130px; min-width: 0; }
+  [data-view="overview"] .cp-filter-controls input { width: 100%; }
+  [data-view="overview"] .cp-filter-controls :is(input, select, button), #ranking-source { min-height: 40px; }
+  #view-overview .cp-ranking [id$="videos-list"] > div { gap: 8px; }
+  #view-overview .cp-ranking [id$="videos-list"] a { padding: 10px; }
+}
+@media (max-width: 360px) {
+  #overview-metrics, #overview-signals, #overview-channel-cards { grid-template-columns: 1fr; }
+  #view-overview .cp-hero-stats { grid-template-columns: 1fr; }
+}
