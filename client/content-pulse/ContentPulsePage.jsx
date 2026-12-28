@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { isContentPulseView } from './views.js';
-import { fetchContentPulseVideoMetrics, fetchPublicVideoMetrics, generateCompetitorSummary } from '../lib/api.js';
+import { fetchPublicVideoMetrics, generateCompetitorSummary } from '../lib/api.js';
 import { readEventWorkbook } from './eventWorkbook.js';
 import dashboardHtml from './content-pulse.html?raw';
 import dashboardStyles from './dashboard.css?raw';
 
 export default function ContentPulsePage({ view, onViewChange, ownerEmail, brightData, onPostTracked }) {
   const frameRef = useRef(null);
-  const videoLookupRef = useRef(null);
   const selectedLookups = useRef(new Set());
   const reduceMotion = useReducedMotion();
   const storageKey = `content-pulse:${ownerEmail}`;
@@ -96,7 +95,6 @@ export default function ContentPulsePage({ view, onViewChange, ownerEmail, brigh
   useEffect(() => {
     const pending = selectedLookups.current;
     return () => {
-      videoLookupRef.current?.abort();
       pending.forEach(controller => controller.abort());
     };
   }, []);
@@ -115,6 +113,7 @@ export default function ContentPulsePage({ view, onViewChange, ownerEmail, brigh
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reduceMotion ? 0 : 0.24, ease: 'easeOut' }}
     >
+      <p className="mb-2 text-[11px] text-slate-500 dark:text-slate-400">ContentPulse events and brands are saved in this browser. Link Extractor posts and usage reports are stored on the server.</p>
       {storageError && (
         <p role="alert" className="mb-2 text-sm text-rose-600">
           ContentPulse could not save your changes to this browser.

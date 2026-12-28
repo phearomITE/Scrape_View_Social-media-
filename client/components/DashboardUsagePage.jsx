@@ -115,7 +115,7 @@ function DashboardContent({ manage }) {
   ] : [
     ...(data.admin ? [['Total Credit', data.totalCredit ?? 'Unavailable', CreditCard, 'ScrapeCreators team balance remaining']] : []),
     ['Total Use Credit', data.totalCreditsUsed, Coins, 'ScrapeCreators charges recorded by ContentPulse'],
-    ['Signed-in users', rows.length, Users, 'Users in this report']
+    ['Users in report', rows.length, Users, 'Users with recorded dashboard access']
   ]) : [];
 
   return (
@@ -161,7 +161,7 @@ function DashboardContent({ manage }) {
                   {manage && <td><span className={`usage-status ${user.role === 'Admin' ? 'usage-admin' : ''}`}>{user.isPrimaryAdmin ? 'Primary Admin' : user.role || 'User'}</span></td>}
                   <td>{manage ? (
                     <>
-                      <span className={`usage-status ${user.signedIn ? 'usage-active' : ''}`}>{user.signedIn ? 'Signed in' : 'Approved'}</span>
+                      <span className={`usage-status ${user.signedIn ? 'usage-active' : ''}`}>{user.signedIn ? 'Has signed in' : 'Approved'}</span>
                       {user.lastLogin && <small>{new Date(user.lastLogin).toLocaleDateString()}</small>}
                     </>
                   ) : user.lastLogin ? new Date(user.lastLogin).toLocaleString() : '—'}</td>

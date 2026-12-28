@@ -31,11 +31,11 @@ const TAB_TITLES = {
   },
   scraper: {
     title: 'Social Link Extractor',
-    subtitle: 'Batch-extract public metrics from any link and store snapshots in Cloudflare D1'
+    subtitle: 'Collect public post metrics, review results, and refresh saved links'
   },
   users: {
     title: 'User Management',
-    subtitle: 'Add users to the dashboard'
+    subtitle: 'Manage approved emails, roles, and recorded usage'
   },
   reports: {
     title: 'Executive Reports & Briefs',

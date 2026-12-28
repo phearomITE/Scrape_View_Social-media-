@@ -1882,7 +1882,7 @@
       document.getElementById('sidebar-total-videos').textContent = formatExact(totalVideos);
       document.getElementById('sidebar-total-views').textContent = formatViews(totalViews);
 
-      document.getElementById('overview-empty').hidden = events.length > 0;
+      document.getElementById('overview-empty').hidden = events.length > 0 || competitorVideos.length > 0;
       document.getElementById('overview-no-videos').hidden = events.length === 0 || totalVideos + competitorVideos.length > 0;
       document.getElementById('overview-detail').hidden = totalVideos + competitorVideos.length === 0;
       document.getElementById('kpi-events-count').textContent = events.length;
@@ -2621,6 +2621,12 @@
     }
 
     function deleteInternalBrand(idx) {
+      const brand = appState.internalBrands[idx];
+      if (!brand) return;
+      if (appState.events.some(event => (event.brands || []).includes(brand.name))) {
+        showToast('This brand is assigned to events. Reassign those events before removing it.');
+        return;
+      }
       if (appState.internalBrands.length <= 1) {
         showToast('ត្រូវរក្សាទុកយ៉ាងហោចណាស់ ១ Internal Brand!');
         return;
@@ -2684,6 +2690,12 @@
     }
 
     function deleteCompBrand(idx) {
+      const brand = appState.competitorBrands[idx];
+      if (!brand) return;
+      if (appState.competitors.some(activity => activity.brand === brand.name)) {
+        showToast('This brand is assigned to competitor activities. Reassign those activities before removing it.');
+        return;
+      }
       if (appState.competitorBrands.length <= 1) {
         showToast('ត្រូវរក្សាទុកយ៉ាងហោចណាស់ ១ Competitor Brand!');
         return;
@@ -3006,7 +3018,14 @@
       const remainingSlots = drawerContext.type === 'event'
         ? Math.max(0, MAX_EVENT_CHANNEL_VIDEOS - existingCount)
         : urls.length;
-      const batchUrls = urls.slice(0, remainingSlots);
+      const savedUrls = new Set(entity.videos[drawerContext.channel].map(video => publicVideoUrl(video.url)));
+      const newUrls = urls.filter(url => !savedUrls.has(url));
+      if (!newUrls.length) {
+        status.textContent = 'These links are already saved in this channel. Use rescrape to refresh their metrics.';
+        return false;
+      }
+      const batchUrls = newUrls.slice(0, remainingSlots);
+      const deferredUrls = newUrls.slice(batchUrls.length);
       if (batchUrls.length === 0) {
         status.textContent = `This channel has reached the limit of ${MAX_EVENT_CHANNEL_VIDEOS} videos.`;
         return false;
@@ -3071,17 +3090,15 @@
           showToast(`បានបន្ថែមវីដេអូ ${addedCount} ដោយជោគជ័យ!`);
         }
 
-        if (failedUrls.length === 0) {
+        if (failedUrls.length === 0 && deferredUrls.length === 0) {
           resetVideoForm();
           document.getElementById('video-metrics-status').textContent =
             addedCount === 1
               ? 'Scraped and added 1 video. Event totals updated.'
               : `Scraped and added ${addedCount} videos. Event totals updated.`;
         } else {
-          urlInput.value = failedUrls.map(f => f.url).join('\n');
-          status.textContent = addedCount > 0
-            ? `Added ${addedCount} video(s). ${failedUrls.length} failed (${failedUrls[0].reason}) — failed links kept in box to retry.`
-            : `Failed to scrape: ${failedUrls[0].reason}`;
+          urlInput.value = [...failedUrls.map(f => f.url), ...deferredUrls].join('\n');
+          status.textContent = `Added ${addedCount} video(s). ${failedUrls.length} failed; ${deferredUrls.length} exceed this channel's available slots. Remaining links are kept in the box.`;
         }
         return addedCount > 0;
       } finally {

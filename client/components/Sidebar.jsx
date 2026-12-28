@@ -158,7 +158,7 @@ function SidebarContent({
         {!collapsed && (
           <div className="mt-3 rounded-xl border border-slate-200/80 bg-white/80 p-2.5 dark:border-white/[0.08] dark:bg-white/[0.03]">
             <div className="flex items-center justify-between text-[10px] font-bold text-slate-700 dark:text-slate-200">
-              <span>Channel Mix</span>
+              <span title="All saved Link Extractor posts; separate from ContentPulse videos">Link Extractor Mix</span>
               <span className="font-mono-num text-slate-400">{totalPosts}</span>
             </div>
             <div className="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">

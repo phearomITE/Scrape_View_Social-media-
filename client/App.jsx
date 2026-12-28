@@ -64,8 +64,16 @@ export default function App() {
     }
   });
 
-  const [activeTab, setActiveTab] = useState('contentPulse');
-  const [contentPulseView, setContentPulseView] = useState('overview');
+  const [activeTab, setActiveTab] = useState(() => {
+    let saved;
+    try { saved = sessionStorage.getItem('dashboard-page'); } catch {}
+    return ['scraper', 'reports', 'users', 'contentPulse'].includes(saved) ? saved : 'contentPulse';
+  });
+  const [contentPulseView, setContentPulseView] = useState(() => {
+    let saved;
+    try { saved = sessionStorage.getItem('dashboard-content-view'); } catch {}
+    return ['overview', 'matrix', 'competitor', 'settings'].includes(saved) ? saved : 'overview';
+  });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
 
@@ -74,6 +82,8 @@ export default function App() {
 
   const [health, setHealth] = useState(null);
   const [posts, setPosts] = useState([]);
+  const [workspacePosts, setWorkspacePosts] = useState([]);
+  const loadVersion = useRef(0);
   const [loading, setLoading] = useState(true);
 
   const [platform, setPlatform] = useState('all');
@@ -144,20 +154,38 @@ export default function App() {
   }, [brightDataConfig]);
 
   const loadPosts = useCallback(async () => {
+    const version = ++loadVersion.current;
     if (!user?.email) {
       setPosts([]);
+      setWorkspacePosts([]);
       setLoading(false);
       return;
     }
     try {
-      const data = await fetchPosts({ platform, q: search, sort });
+      const [data, workspace] = await Promise.all([
+        fetchPosts({ platform, q: search, sort }),
+        platform !== 'all' || search.trim() ? fetchPosts({}) : Promise.resolve(null)
+      ]);
+      if (version !== loadVersion.current) return;
       setPosts(data.results || []);
+      setWorkspacePosts((workspace || data).results || []);
     } catch (err) {
-      pushToast(err.message || 'Failed to load tracked posts', 'error');
+      if (version === loadVersion.current) pushToast(err.message || 'Failed to load tracked posts', 'error');
     } finally {
-      setLoading(false);
+      if (version === loadVersion.current) setLoading(false);
     }
   }, [user?.email, platform, search, sort, pushToast]);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem('dashboard-page', activeTab);
+      sessionStorage.setItem('dashboard-content-view', contentPulseView);
+    } catch {}
+  }, [activeTab, contentPulseView]);
+
+  useEffect(() => {
+    if (user && activeTab === 'users' && !user.isAdmin) setActiveTab('contentPulse');
+  }, [user, activeTab]);
 
   useEffect(() => {
     fetchCurrentUser()
@@ -513,7 +541,7 @@ export default function App() {
           setContentPulseView(view);
           setActiveTab('contentPulse');
         }}
-        posts={posts}
+        posts={workspacePosts}
         user={user}
         onLogout={handleLogout}
         mobileOpen={mobileMenuOpen}
