@@ -584,3 +584,4 @@
   .cp-competitors tbody td:nth-child(4) { text-align: left; }
 }
 
+.cp-week-context { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:14px 18px; border:1px solid var(--cp-line); border-radius:14px; background:var(--cp-tint); color:var(--cp-brand-deep); } .cp-week-context[hidden] { display:none; } .cp-week-context strong { display:block; font-size:12px; } .cp-week-context span { display:block; margin-top:3px; font-size:11px; } .cp-week-context button { padding:8px 12px; border:1px solid var(--cp-line); border-radius:9px; background:var(--cp-surface); font-size:11px; font-weight:700; }

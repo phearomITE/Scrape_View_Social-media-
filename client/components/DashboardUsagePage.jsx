@@ -69,14 +69,14 @@ function MemberEditor({ member, onClose }) {
           </label>
         ))}
         <label>Dashboard role
-          <select value={fields.role} onChange={event => setFields({ ...fields, role: event.target.value })}>
+          <select value={fields.role} disabled={member?.isPrimaryAdmin || pending} onChange={event => setFields({ ...fields, role: event.target.value })}>
             <option value="User">User</option>
             <option value="Admin">Admin</option>
           </select>
         </label>
       </div>
       <p className="usage-muted">Admin: manage dashboard access and view team usage. User: use the dashboard and view their own usage.</p>
-      {(error || actionError) && <p role="alert" className="usage-error">{actionError || error}</p>}
+      {error && <p role="alert" className="usage-error">{error}</p>}
       <button className="usage-button usage-primary" disabled={pending}>{pending ? 'Saving…' : editing ? 'Save changes' : 'Approve email'}</button>
     </form>
   );
@@ -86,6 +86,7 @@ function DashboardContent({ manage }) {
   const { data, error, loading, refresh } = useContext(DashboardContext);
   const [editor, setEditor] = useState(undefined);
   const [filter, setFilter] = useState('');
+  const [roleFilter, setRoleFilter] = useState('all');
   const [deletingEmail, setDeletingEmail] = useState('');
   const [actionError, setActionError] = useState('');
   const reduceMotion = useReducedMotion();
@@ -106,7 +107,7 @@ function DashboardContent({ manage }) {
   }
   const rows = (manage ? data?.members : data?.users) || [];
   const query = filter.trim().toLowerCase();
-  const matching = rows.filter(user => [user.name, user.email].some(value => value?.toLowerCase().includes(query)));
+  const matching = rows.filter(user => (roleFilter === 'all' || !manage || (user.role || 'User') === roleFilter) && [user.name, user.email].some(value => value?.toLowerCase().includes(query)));
   const cards = data ? (manage ? [
     ['Approved users', rows.length, Users],
     ['Have signed in', rows.filter(user => user.signedIn).length, CreditCard],
@@ -141,6 +142,7 @@ function DashboardContent({ manage }) {
       {data && <section className="usage-panel usage-directory">
           <div className="usage-toolbar">
             <h2>{manage ? 'User directory' : 'Total Use Credit by User'}</h2>
+            {manage && <label className="usage-search">Role <select aria-label="Filter users by role" value={roleFilter} onChange={event => setRoleFilter(event.target.value)}><option value="all">All roles</option><option value="Admin">Admin</option><option value="User">User</option></select></label>}
             <label className="usage-search"><Search size={16} /><input aria-label="Search users" placeholder="Search users" value={filter}
               onChange={event => setFilter(event.target.value)} /></label>
           </div>
@@ -156,7 +158,7 @@ function DashboardContent({ manage }) {
               <tbody>
                 {matching.map(user => <tr key={user.email}>
                   <td><strong>{user.name || user.email}</strong>{user.name && <small>{user.email}</small>}</td>
-                  {manage && <td><span className={`usage-status ${user.role === 'Admin' ? 'usage-admin' : ''}`}>{user.role || 'User'}</span></td>}
+                  {manage && <td><span className={`usage-status ${user.role === 'Admin' ? 'usage-admin' : ''}`}>{user.isPrimaryAdmin ? 'Primary Admin' : user.role || 'User'}</span></td>}
                   <td>{manage ? (
                     <>
                       <span className={`usage-status ${user.signedIn ? 'usage-active' : ''}`}>{user.signedIn ? 'Signed in' : 'Approved'}</span>

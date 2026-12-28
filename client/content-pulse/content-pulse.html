@@ -392,6 +392,11 @@
           </div>
         </div>
 
+        <div id="overview-week-context" class="cp-week-context" hidden>
+          <div><strong>Reporting period</strong><span id="overview-week-context-label"></span></div>
+          <button type="button" onclick="returnToCurrentWeek()">Go to current week →</button>
+        </div>
+
         <!-- Live Executive Big-Picture Signals (Auto-calculated from weekly data) -->
         <div id="overview-signals" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5"></div>
 
@@ -1367,6 +1372,9 @@
       document.getElementById('weekly-picker-sublabel').textContent = week.shortRange;
       document.getElementById('next-reporting-week').disabled = week.endDate >= getLatestReportingDate();
       document.getElementById('current-reporting-week').hidden = !browsedWeek;
+      const context = document.getElementById('overview-week-context');
+      context.hidden = !browsedWeek;
+      document.getElementById('overview-week-context-label').textContent = `Viewing ${week.fullTitle} · ${week.shortRange}`;
     }
 
     function stepReportingWeek(direction) {
@@ -3406,6 +3414,13 @@
     }
 
     function mountDashboard() {
+      const todayWeek = getWeekMetadata(getTodayWeekKey());
+      const videoWeeks = [...appState.events, ...appState.competitors]
+        .filter(item => getEntityTotals(item.videos).totalVideos > 0)
+        .map(item => item.weekKey || getDateWeekKey(item.startDate || item.activityDate))
+        .filter(key => key && getWeekMetadata(key).startDate <= todayWeek.startDate)
+        .sort((a, b) => getWeekMetadata(b).startDate.localeCompare(getWeekMetadata(a).startDate));
+      if (!videoWeeks.includes(todayWeek.key) && videoWeeks.length) browsedWeek = videoWeeks[0];
       switchView(initialState.view, false);
       setInterval(() => {
         if (!browsedWeek && appState.selectedWeek !== getTodayWeekKey()) renderAll();
