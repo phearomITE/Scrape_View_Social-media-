@@ -419,6 +419,10 @@
           </button>
         </div>
 
+        <div class="cp-week-context">
+          <div><strong>Video rankings · Own &amp; Competitor</strong><span id="ranking-source-counts"></span></div>
+          <label>Show <select id="ranking-source" aria-label="Video ranking source" onchange="renderOverview(); if(window.lucide) lucide.createIcons();"><option value="all">Own + Competitor</option><option value="own">Own only</option><option value="competitor">Competitor only</option></select></label>
+        </div>
         <div id="overview-detail" class="space-y-5">
           <!-- Primary Big Picture Charts Row (Above the fold!) -->
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -1761,6 +1765,7 @@
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="text-xs sm:text-[13px] font-bold text-slate-900 truncate">${escapeVideoText(v.name)}</span>
                 <span class="px-2 py-0.2 rounded-md text-[10px] font-semibold border ${v.channelBadge}">${v.channelLabel}</span>
+                <span class="px-2 py-0.2 rounded-md text-[10px] font-semibold ${v.source === 'competitor' || v.brandCodes ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-800'}">${v.source === 'competitor' || v.brandCodes ? 'Competitor' : 'Own'}</span>
               </div>
               <p class="text-[11px] text-slate-500 truncate">${escapeVideoText(v.eventName)} • [${escapeVideoText(brandCodes)}]</p>
             </div>
@@ -1819,12 +1824,25 @@
               ...v,
               channelLabel: ch.label,
               channelBadge: ch.badgeBg,
+              source: 'own',
               eventName: ev.event,
               brands: ev.brands || []
             });
           });
         });
       });
+
+      const competitorVideos = comps.flatMap(activity => CHANNELS.flatMap(channel =>
+        getChannelStats(activity.videos, channel.key).list.map(video => ({
+          ...video, source: 'competitor', channelLabel: channel.label,
+          channelBadge: channel.badgeBg, eventName: activity.campaign,
+          brandCodes: getCompBrandMeta(activity.brand).code
+        }))
+      ));
+      const rankingSource = document.getElementById('ranking-source').value;
+      const rankingVideos = [...allVideosFlat, ...competitorVideos].filter(video =>
+        rankingSource === 'all' || video.source === rankingSource);
+      document.getElementById('ranking-source-counts').textContent = `${totalVideos} own videos · ${competitorVideos.length} competitor videos · selected week`;
 
       // Update Big Picture Executive Hero Banner
       const compViewsTotal = comps.reduce((sum, c) => sum + getEntityTotals(c.videos).totalViews, 0);
@@ -1865,8 +1883,8 @@
       document.getElementById('sidebar-total-views').textContent = formatViews(totalViews);
 
       document.getElementById('overview-empty').hidden = events.length > 0;
-      document.getElementById('overview-no-videos').hidden = events.length === 0 || totalVideos > 0;
-      document.getElementById('overview-detail').hidden = totalVideos === 0;
+      document.getElementById('overview-no-videos').hidden = events.length === 0 || totalVideos + competitorVideos.length > 0;
+      document.getElementById('overview-detail').hidden = totalVideos + competitorVideos.length === 0;
       document.getElementById('kpi-events-count').textContent = events.length;
       document.getElementById('kpi-events-breakdown').innerHTML = [...catCounts].filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1]).map(([category, count]) =>
         `<span class="rounded-lg bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">${escapeVideoText(category)}: ${count}</span>`
@@ -1982,18 +2000,18 @@
         `;
       }).join('');
 
-      const top10 = [...allVideosFlat].sort((a, b) => Number(b.views || 0) - Number(a.views || 0)).slice(0, 10);
+      const top10 = [...rankingVideos].sort((a, b) => Number(b.views || 0) - Number(a.views || 0)).slice(0, 10);
       const topListEl = document.getElementById('top-videos-list');
       if (top10.length === 0) {
-        topListEl.innerHTML = `<p class="text-xs text-slate-400 py-8 text-center">មិនទាន់មានទិន្នន័យវីដេអូសម្រាប់សប្តាហ៍នេះទេ</p>`;
+        topListEl.innerHTML = `<p class="text-xs text-slate-400 py-8 text-center">No videos for this source in the selected week.</p>`;
       } else {
         topListEl.innerHTML = top10.map((v, i) => renderVideoLeaderboardRow(v, i + 1, true)).join('');
       }
 
-      const bottom10 = [...allVideosFlat].sort((a, b) => Number(a.views || 0) - Number(b.views || 0)).slice(0, 10);
+      const bottom10 = [...rankingVideos].sort((a, b) => Number(a.views || 0) - Number(b.views || 0)).slice(0, 10);
       const bottomListEl = document.getElementById('bottom-videos-list');
       if (bottom10.length === 0) {
-        bottomListEl.innerHTML = `<p class="text-xs text-slate-400 py-8 text-center">មិនទាន់មានទិន្នន័យវីដេអូសម្រាប់សប្តាហ៍នេះទេ</p>`;
+        bottomListEl.innerHTML = `<p class="text-xs text-slate-400 py-8 text-center">No videos for this source in the selected week.</p>`;
       } else {
         bottomListEl.innerHTML = bottom10.map((v, i) => renderVideoLeaderboardRow(v, i + 1, false)).join('');
       }
