@@ -199,10 +199,15 @@ function selectedAnalysisModel() {
 
 let analysisSource = 'all';
 let analysisPerformance = 'all';
+let analysisFormat = 'all';
 let analysisWeeks = 6;
 let analysisTrendMode = 'area';
 function setAnalysisTrendMode(mode) {
   analysisTrendMode = mode === 'bar' ? 'bar' : 'area';
+  renderAnalysisPages();
+}
+function setAnalysisFormat(value) {
+  analysisFormat = value || 'all';
   renderAnalysisPages();
 }
 let marketingAiPending = false;
@@ -517,14 +522,20 @@ function renderAnalysisPages() {
   const template = ANALYSIS_TEMPLATES[templateKey];
   const colors = template.colors;
   const model = selectedAnalysisModel();
-  const allMatching = model.videos.filter(v => (analysisSource === 'all' || v.source === analysisSource) && (analysisPerformance === 'all' || v.performance.code === analysisPerformance));
+  const matchesFormat = v => analysisFormat === 'all' || v.format === analysisFormat || v.creativeFormat === analysisFormat;
+  const allMatching = model.videos.filter(v => (analysisSource === 'all' || v.source === analysisSource) && (analysisPerformance === 'all' || v.performance.code === analysisPerformance) && matchesFormat(v));
   const disabledCount = allMatching.filter(v => v.disabled).length;
   const videos = allMatching.filter(v => !v.disabled);
+  const ownVideos = videos.filter(v => v.source === 'own');
+  const compVideos = videos.filter(v => v.source === 'competitor');
   const activities = model.activities.filter(v => analysisSource === 'all' || v.source === analysisSource);
   const views = videos.reduce((sum,v) => sum+v.views,0);
+  const ownViewsTotal = ownVideos.reduce((sum,v) => sum+v.views,0);
+  const compViewsTotal = compVideos.reduce((sum,v) => sum+v.views,0);
   const measuredCount = videos.filter(v=>v.hasViews).length;
   const groups = analysisGroup(videos, 'channel');
-  const platforms = analysisGroup(videos, 'platform');
+  const ownPlatforms = analysisGroup(ownVideos, 'platform');
+  const compPlatforms = analysisGroup(compVideos, 'platform');
   const week = getWeekMetadata(appState.selectedWeek);
   const prevWeekKey = getDateWeekKey(new Date(Date.parse(week.startDate + 'T00:00:00Z') - WEEK_MS).toISOString().slice(0, 10));
   const allCohort = buildAnalysisModel(appState.events, appState.competitors, []).videos.filter(v => !v.disabled);
@@ -548,7 +559,7 @@ function renderAnalysisPages() {
     ? document.getElementById('overview-marketing-analysis')
     : document.getElementById(`view-${currentView}`);
   if (!root) return;
-  const toolbar = `<div class="an-toolbar"><div><h2 style="margin:0;font-size:17px">${escapeVideoText(week.fullTitle)} <span style="font-size:12px;font-weight:500;color:#64748b;margin-left:6px">${escapeVideoText(week.shortRange)}</span></h2></div><div class="an-controls"><button onclick="exportAnalysisCsv()">Export CSV ↓</button></div></div>`;
+  const toolbar = `<div class="an-toolbar"><div><h2 style="margin:0;font-size:17px">${escapeVideoText(week.fullTitle)} <span style="font-size:12px;font-weight:500;color:#64748b;margin-left:6px">${escapeVideoText(week.shortRange)}</span></h2></div><div class="an-controls"><label>Content Format <select aria-label="Content format filter" onchange="setAnalysisFormat(this.value)"><option value="all" ${analysisFormat==='all'?'selected':''}>All Formats</option><optgroup label="Platform Formats (Layer 1)">${PLATFORM_FORMATS.map(f=>`<option value="${escapeVideoText(f)}" ${analysisFormat===f?'selected':''}>${escapeVideoText(f)}</option>`).join('')}</optgroup><optgroup label="Creative Formats (Layer 2)">${CREATIVE_FORMATS.map(f=>`<option value="${escapeVideoText(f)}" ${analysisFormat===f?'selected':''}>${escapeVideoText(f)}</option>`).join('')}</optgroup></select></label><button onclick="exportAnalysisCsv()">Export CSV ↓</button></div></div>`;
   const stats = `<div class="an-kpi-strip">
     <div class="an-kpi-item"><span class="an-kpi-dot is-emerald">↗</span><div><div class="an-kpi-top"><strong>${formatViews(views)}</strong><span>Tracked Views</span></div><div class="an-kpi-sub">Prev ${formatViews(prevViews)} ${deltaBadge(views, prevViews)}</div></div></div>
     <div class="an-kpi-item"><span class="an-kpi-dot is-cyan">◎</span><div><div class="an-kpi-top"><strong>${ownShare === null ? '—' : ownShare + '%'}</strong><span>Own Share of Voice</span></div><div class="an-kpi-sub">Own ${formatViews(model.ownViews)} · Comp ${formatViews(model.competitorViews)}</div></div></div>
@@ -598,28 +609,31 @@ function renderAnalysisPages() {
   </article>`;
 
   const note = '<p class="an-note">Coverage: browser-saved ContentPulse activities. Views are cumulative snapshots, not unique reach or views gained during the week. Missing videos and duplicate cross-posting can affect comparisons.</p>';
-  const leader = videos.slice().sort((a,b)=>b.views-a.views)[0];
-  const channelLeader = groups[0];
-  const platformLeader = platforms[0];
   const efficiency = CHANNELS.map(channel => {
     const row=groups.find(g=>g.label===channel.label);
     return {label:channel.label, videos:row?.videos||0, measured:row?.measured||0, average:row?.measured ? Math.round(row.views/row.measured) : 0};
   }).sort((a,b)=>b.average-a.average);
   const maxAverage=Math.max(1,...efficiency.map(r=>r.average));
-  const formatTableRows = [
-    ...analysisGroup(videos.filter(v => v.creativeFormat), 'creativeFormat').map(r => ({ ...r, layer: 'Creative' })),
-    ...analysisGroup(videos, 'format').map(r => ({ ...r, layer: 'Platform' }))
-  ];
-  const formatViewsTotal = videos.reduce((s, v) => s + v.views, 0);
+  const buildFormatTable = (list, totalViews) => {
+    const rows = [
+      ...analysisGroup(list.filter(v => v.creativeFormat), 'creativeFormat').map(r => ({ ...r, layer: 'Creative' })),
+      ...analysisGroup(list, 'format').map(r => ({ ...r, layer: 'Platform' }))
+    ];
+    return `<div class="an-scroll an-fmt-scroll"><table class="an-table an-fmt-table"><thead><tr><th>Content format</th><th>Posts</th><th>Total views</th><th>Share of views</th></tr></thead><tbody>${rows.slice(0, 8).map((r, i) => {
+      const share = totalViews ? Math.round((r.views / totalViews) * 100) : 0;
+      return `<tr><td><strong>${escapeVideoText(r.label)}</strong><small>${r.layer} format</small></td><td class="an-number">${r.videos}</td><td class="an-number">${formatViews(r.views)}</td><td><div class="an-fmt-share"><div class="an-age-track"><div class="an-age-fill" style="width:${Math.max(3, share)}%;background:${colors[i % colors.length]}"></div></div><b>${share}%</b></div></td></tr>`;
+    }).join('') || '<tr><td colspan="4" class="an-empty">No tracked posts in this selection.</td></tr>'}</tbody></table></div>`;
+  };
   const audienceCard = renderAudienceSentimentCard();
   const content = `<article class="an-card an-trend-panel"><div class="an-panel-head"><div><h3>Weekly video performance trend</h3><p>Cumulative recorded views · ${analysisWeeks} weeks · source filter only</p></div><div class="an-trend-controls"><div class="an-seg-toggle" role="group" aria-label="Chart style"><button type="button" class="${analysisTrendMode==='area'?'is-active':''}" onclick="setAnalysisTrendMode('area')">Area</button><button type="button" class="${analysisTrendMode==='bar'?'is-active':''}" onclick="setAnalysisTrendMode('bar')">Bars</button></div><select class="an-chip" aria-label="Trend comparison window" onchange="setAnalysisWeeks(this.value)">${[6,7,10].map(n=>`<option value="${n}" ${analysisWeeks===n?'selected':''}>${n} weeks</option>`).join('')}</select></div></div><div class="an-chart an-chart-wide"><canvas id="an-trend-chart" aria-label="Recorded views by activity week" role="img"></canvas></div><div id="an-trend-summary" class="an-chart-footer"></div></article>
     ${scorecardCard}
     <div class="an-mid-bento">
-      <article class="an-card an-platform-panel"><h3>Platform share</h3><p>Views by social network · selected week</p><div class="an-donut-wrap"><div class="an-chart"><canvas id="an-platform-chart" aria-label="Platform share of views" role="img"></canvas></div><div class="an-donut-center"><strong>${formatViews(views)}</strong><span>TRACKED VIEWS</span></div></div><div class="an-platform-legend">${platforms.map((r,i)=>`<div><span><i style="background:${colors[i%colors.length]}"></i>${escapeVideoText(r.label)}</span><strong>${formatViews(r.views)}</strong><b>${views ? Math.round(r.views/views*100) : 0}%</b></div>`).join('') || '<p>No platform data for this selection.</p>'}</div></article>
-      <article class="an-card an-formats-card"><div class="an-panel-head"><div><h3>Content Formats</h3><p>Posts, total views &amp; share of views · Layer 1 &amp; Layer 2</p></div></div><div class="an-scroll an-fmt-scroll"><table class="an-table an-fmt-table"><thead><tr><th>Content format</th><th>Posts</th><th>Total views</th><th>Share of views</th></tr></thead><tbody>${formatTableRows.slice(0, 8).map((r, i) => {
-        const share = formatViewsTotal ? Math.round((r.views / formatViewsTotal) * 100) : 0;
-        return `<tr><td><strong>${escapeVideoText(r.label)}</strong><small>${r.layer} format</small></td><td class="an-number">${r.videos}</td><td class="an-number">${formatViews(r.views)}</td><td><div class="an-fmt-share"><div class="an-age-track"><div class="an-age-fill" style="width:${Math.max(3, share)}%;background:${colors[i % colors.length]}"></div></div><b>${share}%</b></div></td></tr>`;
-      }).join('') || '<tr><td colspan="4" class="an-empty">Add videos and tag Creative Formats to compare.</td></tr>'}</tbody></table></div></article>
+      <article class="an-card an-platform-panel"><div class="an-panel-head"><div><h3>Platform share · Own</h3><p>Own views by social network · selected week</p></div><span class="an-tag own">Own</span></div><div class="an-donut-wrap"><div class="an-chart"><canvas id="an-platform-own-chart" aria-label="Own platform share of views" role="img"></canvas></div><div class="an-donut-center"><strong>${formatViews(ownViewsTotal)}</strong><span>OWN VIEWS</span></div></div><div class="an-platform-legend">${ownPlatforms.map((r,i)=>`<div><span><i style="background:${colors[i%colors.length]}"></i>${escapeVideoText(r.label)}</span><strong>${formatViews(r.views)}</strong><b>${ownViewsTotal ? Math.round(r.views/ownViewsTotal*100) : 0}%</b></div>`).join('') || '<p class="an-empty">No own platform views yet.</p>'}</div></article>
+      <article class="an-card an-platform-panel"><div class="an-panel-head"><div><h3>Platform share · Competitor</h3><p>Competitor views by social network · selected week</p></div><span class="an-tag competitor">Competitor</span></div><div class="an-donut-wrap"><div class="an-chart"><canvas id="an-platform-comp-chart" aria-label="Competitor platform share of views" role="img"></canvas></div><div class="an-donut-center"><strong>${formatViews(compViewsTotal)}</strong><span>COMP VIEWS</span></div></div><div class="an-platform-legend">${compPlatforms.map((r,i)=>`<div><span><i style="background:${colors[i%colors.length]}"></i>${escapeVideoText(r.label)}</span><strong>${formatViews(r.views)}</strong><b>${compViewsTotal ? Math.round(r.views/compViewsTotal*100) : 0}%</b></div>`).join('') || '<p class="an-empty">No competitor platform views yet.</p>'}</div></article>
+    </div>
+    <div class="an-mid-bento">
+      <article class="an-card an-formats-card"><div class="an-panel-head"><div><h3>Content Formats · Own</h3><p>Own posts, total views &amp; share of views</p></div><span class="an-tag own">Own</span></div>${buildFormatTable(ownVideos, ownViewsTotal)}</article>
+      <article class="an-card an-formats-card"><div class="an-panel-head"><div><h3>Content Formats · Competitor</h3><p>Competitor posts, total views &amp; share of views</p></div><span class="an-tag competitor">Competitor</span></div>${buildFormatTable(compVideos, compViewsTotal)}</article>
     </div>
     <article class="an-card an-assets-panel"><div class="an-panel-head"><div><h3>${'Top performing campaign posts'}</h3><p>Ranked by cumulative views · ${videos.length} active videos${disabledCount ? ` · ${disabledCount} disabled` : ''} · Instant inline format &amp; status updates</p></div><div class="an-controls">${disabledCount ? `<button class="an-link-button" onclick="showDisabledPosts=!showDisabledPosts;renderAnalysisPages()">${showDisabledPosts?'Hide disabled':'Show disabled ('+disabledCount+')'}</button>` : ''}<button class="an-link-button" onclick="showAllPosts=!showAllPosts;renderAnalysisPages()">${showAllPosts?'Show top 5':'View all ('+(showDisabledPosts?allMatching.length:videos.length)+')'}</button></div></div>${analysisTable(allMatching)}</article>`;
   const pageTypeCard = `<article class="an-card"><h3>Page type efficiency</h3><p>Average recorded views per video by channel</p>${efficiency.map((r,i)=>`<div class="an-efficiency-row"><div><strong>${escapeVideoText(r.label)}</strong><b>${r.videos ? formatViews(r.average) : '—'}</b></div><progress max="${maxAverage}" value="${r.average}" style="--an-bar-color:${colors[i%colors.length]}"></progress><small>${r.videos} tracked videos</small></div>`).join('')}</article>`;
@@ -632,7 +646,8 @@ function renderAnalysisPages() {
     analysisCharts.push(new Chart(el,{type:'doughnut',data:{labels,datasets:[{data:values,backgroundColor:colors,borderWidth:3,borderColor:templateKey==='editorial'?'#faf7ef':'#fff'}]},options:{responsive:true,maintainAspectRatio:false,cutout:'72%',plugins:{legend:{display:false}}}}));
   }
 
-  donut('an-platform-chart',platforms.map(p=>p.label),platforms.map(p=>p.views));
+  donut('an-platform-own-chart', ownPlatforms.map(p=>p.label), ownPlatforms.map(p=>p.views));
+  donut('an-platform-comp-chart', compPlatforms.map(p=>p.label), compPlatforms.map(p=>p.views));
   {
     const weeks=Array.from({length:analysisWeeks},(_,i)=>getWeekMetadata(getDateWeekKey(new Date(Date.parse(week.startDate+'T00:00:00Z')-(analysisWeeks-1-i)*WEEK_MS).toISOString().slice(0,10))));
     const all=buildAnalysisModel(appState.events,appState.competitors,[]).videos;
