@@ -678,6 +678,10 @@
       <!-- ===================================================================== -->
       <!-- VIEW 4: INTERNAL & COMPETITOR BRANDS SETTINGS (ការកំណត់ Brands)       -->
       <!-- ===================================================================== -->
+<section id="view-executive" class="cp-view hidden"></section>
+<section id="view-trends" class="cp-view hidden"></section>
+<section id="view-channels" class="cp-view hidden"></section>
+<section id="view-ideas" class="cp-view hidden"></section>
       <section id="view-settings" class="cp-view hidden space-y-6">
         
         <div class="cp-settings-toolbar">
@@ -1355,6 +1359,10 @@
           title: 'Competitor Intelligence',
           subtitle: 'សកម្មភាព និងលទ្ធផលប្រចាំសប្តាហ៍របស់ដៃគូ'
         },
+        executive: { title: 'Executive Summary', subtitle: 'Own and competitor performance · selected reporting week' },
+        trends: { title: 'Performance Trends', subtitle: 'Recorded video views by assigned activity week' },
+        channels: { title: 'Channel & Content Analysis', subtitle: 'Distribution, channel efficiency, and tracked content' },
+        ideas: { title: 'Opportunities & Ideas', subtitle: 'Evidence, creative hypotheses, and experiments to plan' },
         settings: {
           title: 'Brand Settings',
           subtitle: 'គ្រប់គ្រងឈ្មោះ Brand កូដកាត់ (Shortcut Code) Category និងពណ៌សម្គាល់'
@@ -1364,17 +1372,17 @@
       document.getElementById('header-view-title').textContent = meta[viewName].title;
       document.getElementById('header-view-subtitle').textContent = meta[viewName].subtitle;
 
-      ['overview', 'matrix', 'competitor', 'settings'].forEach(v => {
+      ['overview', 'matrix', 'competitor', 'settings', 'executive', 'trends', 'channels', 'ideas'].forEach(v => {
         const sec = document.getElementById(`view-${v}`);
         const btn = document.getElementById(`nav-btn-${v}`);
         if (v === viewName) {
           sec.classList.remove('hidden');
-          btn.classList.add('bg-white/15', 'text-white', 'shadow-xs', 'border-white/15');
-          btn.classList.remove('text-emerald-100/80', 'border-transparent');
+          btn?.classList.add('bg-white/15', 'text-white', 'shadow-xs', 'border-white/15');
+          btn?.classList.remove('text-emerald-100/80', 'border-transparent');
         } else {
           sec.classList.add('hidden');
-          btn.classList.remove('bg-white/15', 'text-white', 'shadow-xs', 'border-white/15');
-          btn.classList.add('text-emerald-100/80', 'border-transparent');
+          btn?.classList.remove('bg-white/15', 'text-white', 'shadow-xs', 'border-white/15');
+          btn?.classList.add('text-emerald-100/80', 'border-transparent');
         }
       });
 
@@ -3441,6 +3449,8 @@
       showToast('បានទាញយកឯកសារ CSV លម្អិតគ្រប់តំណភ្ជាប់វីដេអូ!');
     }
 
+    /* Analysis pages */
+
     // ==================== MASTER RENDER ====================
     function renderAll() {
       try {
@@ -3453,6 +3463,7 @@
         renderCompetitorView();
         updateRescrapeControls();
         renderSettingsView();
+        renderAnalysisPages();
         if (window.lucide) {
           lucide.createIcons();
         }
@@ -3476,7 +3487,7 @@
       window.addEventListener('message', (event) => {
         if (event.source !== window.parent || event.data?.type !== 'content-pulse:select-view') return;
         const view = event.data.view;
-        if (view !== currentView && ['overview', 'matrix', 'competitor', 'settings'].includes(view)) {
+        if (view !== currentView && ['overview', 'matrix', 'competitor', 'settings', 'executive', 'trends', 'channels', 'ideas'].includes(view)) {
           switchView(view, false);
         }
       });

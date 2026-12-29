@@ -5,6 +5,8 @@ import { fetchPublicVideoMetrics, generateCompetitorSummary } from '../lib/api.j
 import { readEventWorkbook } from './eventWorkbook.js';
 import dashboardHtml from './content-pulse.html?raw';
 import dashboardStyles from './dashboard.css?raw';
+import analysisScript from './analysis.js?raw';
+import analysisStyles from './analysis.css?raw';
 
 export default function ContentPulsePage({ view, onViewChange, ownerEmail, brightData, onPostTracked }) {
   const frameRef = useRef(null);
@@ -22,7 +24,8 @@ export default function ContentPulsePage({ view, onViewChange, ownerEmail, brigh
 
     const initialState = JSON.stringify({ savedState, view }).replace(/</g, '\\u003c');
     return dashboardHtml
-      .replace('/* ContentPulse styles */', () => dashboardStyles)
+      .replace('/* ContentPulse styles */', () => dashboardStyles + '\n' + analysisStyles)
+      .replace('/* Analysis pages */', () => analysisScript)
       .replace('/* Dashboard state */', () => `const initialState = ${initialState};`);
   });
 
