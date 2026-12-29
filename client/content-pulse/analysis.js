@@ -200,6 +200,11 @@ function selectedAnalysisModel() {
 let analysisSource = 'all';
 let analysisPerformance = 'all';
 let analysisWeeks = 6;
+let analysisTrendMode = 'area';
+function setAnalysisTrendMode(mode) {
+  analysisTrendMode = mode === 'bar' ? 'bar' : 'area';
+  renderAnalysisPages();
+}
 let marketingAiPending = false;
 let marketingAiReport = null;
 function marketingAiInput() {
@@ -521,9 +526,74 @@ function renderAnalysisPages() {
   const groups = analysisGroup(videos, 'channel');
   const platforms = analysisGroup(videos, 'platform');
   const week = getWeekMetadata(appState.selectedWeek);
+  const prevWeekKey = getDateWeekKey(new Date(Date.parse(week.startDate + 'T00:00:00Z') - WEEK_MS).toISOString().slice(0, 10));
+  const allCohort = buildAnalysisModel(appState.events, appState.competitors, []).videos.filter(v => !v.disabled);
+  const prevVideos = allCohort.filter(v => v.weekKey === prevWeekKey && (analysisSource === 'all' || v.source === analysisSource));
+  const prevViews = prevVideos.reduce((s, v) => s + v.views, 0);
+  const prevMeasured = prevVideos.filter(v => v.hasViews).length;
+  const prevAvgViews = prevMeasured ? Math.round(prevViews / prevMeasured) : 0;
+  const avgViewsNow = measuredCount ? Math.round(views / measuredCount) : 0;
+  const deltaBadge = (curr, prev) => {
+    if (!prev) return curr > 0 ? `<span class="an-delta up">▲ New</span>` : `<span class="an-delta flat">—</span>`;
+    const pct = ((curr - prev) / prev) * 100;
+    const cls = pct > 0.5 ? 'up' : pct < -0.5 ? 'down' : 'flat';
+    const arrow = pct > 0.5 ? '▲' : pct < -0.5 ? '▼' : '•';
+    return `<span class="an-delta ${cls}">${arrow} ${Math.abs(pct).toFixed(1)}%</span>`;
+  };
+  const erVideos = videos.filter(v => v.performance.rate !== null);
+  const avgEr = erVideos.length ? erVideos.reduce((s, v) => s + v.performance.rate, 0) / erVideos.length : null;
+  const hotViralCount = videos.filter(v => ['viral', 'trending', 'hot'].includes(v.performance.code)).length;
+  const ownShare = model.views ? Math.round(model.ownViews / model.views * 100) : null;
   const root = document.getElementById(`view-${currentView}`);
-  const toolbar = `<div class="an-toolbar"><div><span class="an-eyebrow">CONTENTPULSE / ANALYSIS</span><h2>${escapeVideoText(week.fullTitle)}</h2><p>${escapeVideoText(week.shortRange)} · tracked video metrics</p></div><div class="an-controls"><label>Template <select aria-label="Dashboard template" onchange="setAnalysisTemplate(this.value)">${Object.entries(ANALYSIS_TEMPLATES).map(([key,item])=>`<option value="${key}" ${templateKey===key?'selected':''}>${item.label}</option>`).join('')}</select></label><label>Source <select aria-label="Analysis source" onchange="setAnalysisSource(this.value)">${[['all','Own + Competitor'],['own','Own'],['competitor','Competitor']].map(([key,label])=>`<option value="${key}" ${analysisSource===key?'selected':''}>${label}</option>`).join('')}</select></label><label>Performance <select aria-label="Video performance filter" onchange="setAnalysisPerformance(this.value)">${[['all','All videos'],...Object.entries(levels)].map(([key,label])=>`<option value="${key}" ${analysisPerformance===key?'selected':''}>${label}</option>`).join('')}</select></label><button onclick="exportAnalysisCsv()">Export CSV ↓</button></div></div>`;
-  const stats = `<div class="an-stats">${analysisCard('Tracked views', formatViews(views), 'Cumulative views on recorded videos')}${analysisCard('Videos', formatExact(videos.length), `${activities.length} activities in selection`)}${analysisCard('Views / video', measuredCount ? formatViews(Math.round(views/measuredCount)) : '—', `Based on ${measuredCount} measured videos`)}${analysisCard('Leading page type', escapeVideoText(groups[0]?.label || '—'), groups[0] ? `${formatViews(groups[0].views)} recorded views` : 'Add videos to compare')}</div>`;
+  const toolbar = `<div class="an-toolbar"><div><span class="an-eyebrow">CONTENTPULSE / MARKETING INTELLIGENCE</span><h2>${escapeVideoText(week.fullTitle)}</h2><p>${escapeVideoText(week.shortRange)} · Executive performance, brand scorecard &amp; content format intelligence</p></div><div class="an-controls"><label>Template <select aria-label="Dashboard template" onchange="setAnalysisTemplate(this.value)">${Object.entries(ANALYSIS_TEMPLATES).map(([key,item])=>`<option value="${key}" ${templateKey===key?'selected':''}>${item.label}</option>`).join('')}</select></label><label>Source <select aria-label="Analysis source" onchange="setAnalysisSource(this.value)">${[['all','Own + Competitor'],['own','Own'],['competitor','Competitor']].map(([key,label])=>`<option value="${key}" ${analysisSource===key?'selected':''}>${label}</option>`).join('')}</select></label><label>Performance <select aria-label="Video performance filter" onchange="setAnalysisPerformance(this.value)">${[['all','All videos'],...Object.entries(levels)].map(([key,label])=>`<option value="${key}" ${analysisPerformance===key?'selected':''}>${label}</option>`).join('')}</select></label><button onclick="exportAnalysisCsv()">Export CSV ↓</button></div></div>`;
+  const stats = `<div class="an-kpi-strip">
+    <div class="an-kpi-item"><span class="an-kpi-dot is-emerald">↗</span><div><div class="an-kpi-top"><strong>${formatViews(views)}</strong><span>Tracked Views</span></div><div class="an-kpi-sub">Prev ${formatViews(prevViews)} ${deltaBadge(views, prevViews)}</div></div></div>
+    <div class="an-kpi-item"><span class="an-kpi-dot is-cyan">◎</span><div><div class="an-kpi-top"><strong>${ownShare === null ? '—' : ownShare + '%'}</strong><span>Own Share of Voice</span></div><div class="an-kpi-sub">Own ${formatViews(model.ownViews)} · Comp ${formatViews(model.competitorViews)}</div></div></div>
+    <div class="an-kpi-item"><span class="an-kpi-dot is-blue">▤</span><div><div class="an-kpi-top"><strong>${measuredCount ? formatViews(avgViewsNow) : '—'}</strong><span>Avg Views / Video</span></div><div class="an-kpi-sub">Prev ${formatViews(prevAvgViews)} ${deltaBadge(avgViewsNow, prevAvgViews)}</div></div></div>
+    <div class="an-kpi-item"><span class="an-kpi-dot is-emerald">♥</span><div><div class="an-kpi-top"><strong>${avgEr === null ? '—' : avgEr.toFixed(2) + '%'}</strong><span>Avg Engagement Rate</span></div><div class="an-kpi-sub">${erVideos.length} of ${videos.length} videos with ER</div></div></div>
+    <div class="an-kpi-item"><span class="an-kpi-dot is-amber">★</span><div><div class="an-kpi-top"><strong>${hotViralCount}</strong><span>Hot / Viral Posts</span></div><div class="an-kpi-sub">${videos.length} active videos · ${activities.length} campaigns</div></div></div>
+  </div>`;
+
+  // Brand Performance Scorecard (Executive Scorecard Table)
+  const brandMap = new Map();
+  videos.forEach(v => {
+    const key = `${v.brand || 'Unassigned'}||${v.source}`;
+    const row = brandMap.get(key) || { brand: v.brand || 'Unassigned', source: v.source, posts: 0, views: 0, pis: [], ers: [] };
+    row.posts++;
+    row.views += v.views;
+    if (v.performance.ratio !== null) row.pis.push(v.performance.ratio * 100);
+    if (v.performance.rate !== null) row.ers.push(v.performance.rate);
+    brandMap.set(key, row);
+  });
+  const brandRows = [...brandMap.values()].sort((a, b) => b.views - a.views);
+  const maxBrandViews = Math.max(1, ...brandRows.map(r => r.views));
+  const prevBrandViews = new Map();
+  prevVideos.forEach(v => {
+    const key = `${v.brand || 'Unassigned'}||${v.source}`;
+    prevBrandViews.set(key, (prevBrandViews.get(key) || 0) + v.views);
+  });
+  const scorecardCard = `<article class="an-card an-scorecard-card">
+    <div class="an-panel-head"><div><h3>Brand Performance Scorecard</h3><p>Cross-brand view volume, performance index, engagement quality &amp; week-over-week growth</p></div><span class="an-report-badge">${brandRows.length} ACTIVE BRANDS</span></div>
+    <div class="an-scroll"><table class="an-table an-scorecard-table"><thead><tr><th>Brand</th><th>Total Views</th><th>Posts</th><th>Avg / Video</th><th>Performance Score</th><th>Avg Eng. Rate</th><th>Share of Views</th></tr></thead><tbody>${brandRows.map(r => {
+      const avgV = r.posts ? Math.round(r.views / r.posts) : 0;
+      const avgPi = r.pis.length ? Math.round(r.pis.reduce((a, b) => a + b, 0) / r.pis.length) : null;
+      const avgBrandEr = r.ers.length ? (r.ers.reduce((a, b) => a + b, 0) / r.ers.length) : null;
+      const sharePct = views ? (r.views / views) * 100 : 0;
+      const barPct = Math.max(4, Math.round((r.views / maxBrandViews) * 100));
+      const piCls = avgPi === null ? 'is-neutral' : avgPi >= 150 ? 'is-good' : avgPi >= 80 ? 'is-mid' : 'is-low';
+      const prevV = prevBrandViews.get(`${r.brand}||${r.source}`) || 0;
+      return `<tr>
+        <td><div class="an-sc-brand"><strong>${escapeVideoText(r.brand)}</strong><span class="an-tag ${r.source}">${r.source === 'own' ? 'Own' : 'Competitor'}</span></div></td>
+        <td><div class="an-sc-bar-cell"><div class="an-sc-bar-track"><div class="an-sc-bar-fill ${r.source}" style="width:${barPct}%"></div></div><strong class="an-number">${formatViews(r.views)}</strong>${deltaBadge(r.views, prevV)}</div></td>
+        <td class="an-number">${r.posts}</td>
+        <td class="an-number">${formatViews(avgV)}</td>
+        <td><span class="an-pi-pill ${piCls}">${avgPi === null ? '—' : avgPi + '%'}</span></td>
+        <td class="an-number">${avgBrandEr === null ? '—' : avgBrandEr.toFixed(2) + '%'}</td>
+        <td class="an-number">${sharePct.toFixed(1)}%</td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="7" class="an-empty">No brand data in this selection.</td></tr>'}</tbody></table></div>
+  </article>`;
+
   const note = '<p class="an-note">Coverage: browser-saved ContentPulse activities. Views are cumulative snapshots, not unique reach or views gained during the week. Missing videos and duplicate cross-posting can affect comparisons.</p>';
   const leader = videos.slice().sort((a,b)=>b.views-a.views)[0];
   const channelLeader = groups[0];
@@ -533,22 +603,21 @@ function renderAnalysisPages() {
     return {label:channel.label, videos:row?.videos||0, measured:row?.measured||0, average:row?.measured ? Math.round(row.views/row.measured) : 0};
   }).sort((a,b)=>b.average-a.average);
   const maxAverage=Math.max(1,...efficiency.map(r=>r.average));
-  const ownShare=model.views ? Math.round(model.ownViews/model.views*100) : null;
-  const formatRows = [
-    ...analysisGroup(videos, 'format').map(r => ({ ...r, layer: 'Platform' })),
-    ...analysisGroup(videos.filter(v => v.creativeFormat), 'creativeFormat').map(r => ({ ...r, layer: 'Creative' }))
+  const formatTableRows = [
+    ...analysisGroup(videos.filter(v => v.creativeFormat), 'creativeFormat').map(r => ({ ...r, layer: 'Creative' })),
+    ...analysisGroup(videos, 'format').map(r => ({ ...r, layer: 'Platform' }))
   ];
-  const maxFormatAvg = Math.max(1, ...formatRows.map(r => (r.measured ? Math.round(r.views / r.measured) : 0)));
+  const formatViewsTotal = videos.reduce((s, v) => s + v.views, 0);
   const audienceCard = renderAudienceSentimentCard();
   const content = `<div class="an-board-heading"><div><h2>Marketing performance · big picture</h2><p>Selected source · ${escapeVideoText(week.fullTitle)} · measured views, formats, and real Studio demographics</p></div><span class="an-report-badge">MARKETING INTELLIGENCE</span></div>
-    <article class="an-card an-trend-panel"><div class="an-panel-head"><div><h3>Weekly video performance trend</h3><p>Cumulative recorded views · ${analysisWeeks} weeks · source filter only</p></div><select class="an-chip" aria-label="Trend comparison window" onchange="setAnalysisWeeks(this.value)">${[6,7,10].map(n=>`<option value="${n}" ${analysisWeeks===n?'selected':''}>${n} weeks</option>`).join('')}</select></div><div class="an-chart an-chart-wide"><canvas id="an-trend-chart" aria-label="Recorded views by activity week" role="img"></canvas></div><div id="an-trend-summary" class="an-chart-footer"></div></article>
+    <article class="an-card an-trend-panel"><div class="an-panel-head"><div><h3>Weekly video performance trend</h3><p>Cumulative recorded views · ${analysisWeeks} weeks · source filter only</p></div><div class="an-trend-controls"><div class="an-seg-toggle" role="group" aria-label="Chart style"><button type="button" class="${analysisTrendMode==='area'?'is-active':''}" onclick="setAnalysisTrendMode('area')">Area</button><button type="button" class="${analysisTrendMode==='bar'?'is-active':''}" onclick="setAnalysisTrendMode('bar')">Bars</button></div><select class="an-chip" aria-label="Trend comparison window" onchange="setAnalysisWeeks(this.value)">${[6,7,10].map(n=>`<option value="${n}" ${analysisWeeks===n?'selected':''}>${n} weeks</option>`).join('')}</select></div></div><div class="an-chart an-chart-wide"><canvas id="an-trend-chart" aria-label="Recorded views by activity week" role="img"></canvas></div><div id="an-trend-summary" class="an-chart-footer"></div></article>
+    ${scorecardCard}
     <div class="an-mid-bento">
       <article class="an-card an-platform-panel"><h3>Platform share</h3><p>Views by social network · selected week</p><div class="an-donut-wrap"><div class="an-chart"><canvas id="an-platform-chart" aria-label="Platform share of views" role="img"></canvas></div><div class="an-donut-center"><strong>${formatViews(views)}</strong><span>TRACKED VIEWS</span></div></div><div class="an-platform-legend">${platforms.map((r,i)=>`<div><span><i style="background:${colors[i%colors.length]}"></i>${escapeVideoText(r.label)}</span><strong>${formatViews(r.views)}</strong><b>${views ? Math.round(r.views/views*100) : 0}%</b></div>`).join('') || '<p>No platform data for this selection.</p>'}</div></article>
-      <article class="an-card an-formats-card"><h3>Content Formats</h3><p>Average views per video · Layer 1 &amp; Layer 2</p><div class="an-format-bars">${formatRows.slice(0, 6).map((r, i) => {
-        const avg = r.measured ? Math.round(r.views / r.measured) : 0;
-        const pct = Math.max(4, Math.round((avg / maxFormatAvg) * 100));
-        return `<div class="an-fmt-bar-row"><div class="an-fmt-bar-head"><strong>${escapeVideoText(r.label)}</strong><b>${formatViews(avg)}</b></div><div class="an-age-track"><div class="an-age-fill" style="width:${pct}%;background:${colors[i % colors.length]}"></div></div><small>${r.layer} · ${r.videos} videos</small></div>`;
-      }).join('') || '<p class="an-aud-empty">Add videos and tag Creative Formats to compare performance.</p>'}</div></article>
+      <article class="an-card an-formats-card"><div class="an-panel-head"><div><h3>Content Formats</h3><p>Posts, total views &amp; share of views · Layer 1 &amp; Layer 2</p></div></div><div class="an-scroll an-fmt-scroll"><table class="an-table an-fmt-table"><thead><tr><th>Content format</th><th>Posts</th><th>Total views</th><th>Share of views</th></tr></thead><tbody>${formatTableRows.slice(0, 8).map((r, i) => {
+        const share = formatViewsTotal ? Math.round((r.views / formatViewsTotal) * 100) : 0;
+        return `<tr><td><strong>${escapeVideoText(r.label)}</strong><small>${r.layer} format</small></td><td class="an-number">${r.videos}</td><td class="an-number">${formatViews(r.views)}</td><td><div class="an-fmt-share"><div class="an-age-track"><div class="an-age-fill" style="width:${Math.max(3, share)}%;background:${colors[i % colors.length]}"></div></div><b>${share}%</b></div></td></tr>`;
+      }).join('') || '<tr><td colspan="4" class="an-empty">Add videos and tag Creative Formats to compare.</td></tr>'}</tbody></table></div></article>
     </div>
     <article class="an-card an-assets-panel"><div class="an-panel-head"><div><h3>${'Top performing campaign posts'}</h3><p>Ranked by cumulative views · ${videos.length} active videos${disabledCount ? ` · ${disabledCount} disabled` : ''} · Instant inline format &amp; status updates</p></div><div class="an-controls">${disabledCount ? `<button class="an-link-button" onclick="showDisabledPosts=!showDisabledPosts;renderAnalysisPages()">${showDisabledPosts?'Hide disabled':'Show disabled ('+disabledCount+')'}</button>` : ''}<button class="an-link-button" onclick="showAllPosts=!showAllPosts;renderAnalysisPages()">${showAllPosts?'Show top 5':'View all ('+(showDisabledPosts?allMatching.length:videos.length)+')'}</button></div></div>${analysisTable(allMatching)}<div class="an-chart-footer"><span>Leading page: <strong>${escapeVideoText(leader?.name || '—')}</strong></span><span>Recorded views: <strong>${formatViews(leader?.views||0)}</strong></span></div></article>
     <div class="an-summary-strip"><span>Own share of tracked views <strong>${ownShare===null?'—':ownShare+'%'}</strong></span><span>Leading platform <strong>${escapeVideoText(platformLeader?.label||'—')}</strong></span><span>Leading page type <strong>${escapeVideoText(channelLeader?.label||'—')}</strong></span></div>`;
@@ -576,8 +645,86 @@ function renderAnalysisPages() {
     const cohortValue=row=>analysisSource==='own'?row.own:analysisSource==='competitor'?row.competitor:row.own+row.competitor;
     const peak=series.reduce((best,row)=>cohortValue(row)>cohortValue(best)?row:best,series[0]);
     const peakViews=analysisSource==='own'?peak.own:analysisSource==='competitor'?peak.competitor:peak.own+peak.competitor;
-    document.getElementById('an-trend-summary').innerHTML=`<span>Highest selected-source cohort <strong>${peakViews ? escapeVideoText(peak.week.fullTitle) : '—'}</strong></span><span>Selected source views at that cohort <strong>${formatViews(peakViews)}</strong></span>`;
-    if(window.Chart)analysisCharts.push(new Chart(document.getElementById('an-trend-chart'),{type:'line',data:{labels:weeks.map(w=>w.fullTitle),datasets:[...(analysisSource!=='competitor'?[{label:'Own views',data:series.map(r=>r.own),borderColor:templateKey==='studio'?colors[1]:colors[0],backgroundColor:template.fill,pointRadius:4,pointHoverRadius:6,borderWidth:2,fill:true,tension:.2}]:[]),...(analysisSource!=='own'?[{label:'Competitor views',data:series.map(r=>r.competitor),borderColor:templateKey==='studio'?colors[0]:templateKey==='editorial'?colors[2]:colors[2],borderDash:templateKey==='signal'?[5,4]:[],pointRadius:4,borderWidth:2,tension:.2}]:[])]},options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:true}},plugins:{legend:{position:'bottom'}}}}));
+    document.getElementById('an-trend-summary').innerHTML=`<span>Peak cohort: <strong>${peakViews ? escapeVideoText(peak.week.fullTitle) : '—'}</strong></span><span>Peak views: <strong>${formatViews(peakViews)}</strong></span><span>Active weeks: <strong>${series.filter(r => cohortValue(r) > 0).length} / ${series.length}</strong></span>`;
+    if (window.Chart) {
+      const canvas = document.getElementById('an-trend-chart');
+      const ctx = canvas?.getContext?.('2d');
+      const makeGrad = (hex) => {
+        if (!ctx) return hex + '28';
+        const g = ctx.createLinearGradient(0, 0, 0, 260);
+        g.addColorStop(0, hex + '42');
+        g.addColorStop(1, hex + '03');
+        return g;
+      };
+      const ownColor = templateKey === 'signal' ? '#ff6348' : '#059669';
+      const compColor = '#f59e0b';
+      const isBar = analysisTrendMode === 'bar';
+      const datasets = [
+        ...(analysisSource !== 'competitor' ? [{
+          label: 'Own views',
+          data: series.map(r => r.own),
+          borderColor: ownColor,
+          backgroundColor: isBar ? ownColor + 'cc' : makeGrad(ownColor),
+          borderWidth: isBar ? 0 : 2.5,
+          borderRadius: isBar ? 8 : 0,
+          maxBarThickness: 42,
+          pointRadius: 5,
+          pointHoverRadius: 7,
+          pointBackgroundColor: '#ffffff',
+          pointBorderColor: ownColor,
+          pointBorderWidth: 2.5,
+          fill: !isBar,
+          tension: 0.35
+        }] : []),
+        ...(analysisSource !== 'own' ? [{
+          label: 'Competitor views',
+          data: series.map(r => r.competitor),
+          borderColor: compColor,
+          backgroundColor: isBar ? compColor + 'cc' : makeGrad(compColor),
+          borderWidth: isBar ? 0 : 2.2,
+          borderDash: isBar ? [] : [5, 4],
+          borderRadius: isBar ? 8 : 0,
+          maxBarThickness: 42,
+          pointRadius: 4,
+          pointHoverRadius: 6,
+          pointBackgroundColor: '#ffffff',
+          pointBorderColor: compColor,
+          pointBorderWidth: 2,
+          fill: false,
+          tension: 0.35
+        }] : [])
+      ];
+      analysisCharts.push(new Chart(canvas, {
+        type: isBar ? 'bar' : 'line',
+        data: { labels: weeks.map(w => w.label + ' · ' + w.year), datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#64748b', font: { size: 11, weight: '600' } } },
+            y: {
+              beginAtZero: true,
+              border: { display: false },
+              grid: { color: '#f1f5f9' },
+              ticks: { color: '#64748b', font: { size: 11 }, callback: val => formatViews(Number(val) || 0) }
+            }
+          },
+          plugins: {
+            legend: { position: 'top', align: 'end', labels: { usePointStyle: true, boxWidth: 8, padding: 16, color: '#334155', font: { size: 11.5, weight: '600' } } },
+            tooltip: {
+              backgroundColor: '#0f172a',
+              titleColor: '#f8fafc',
+              bodyColor: '#e2e8f0',
+              padding: 12,
+              cornerRadius: 10,
+              displayColors: true,
+              callbacks: { label: item => ` ${item.dataset.label}: ${formatExact(item.raw || 0)} views` }
+            }
+          }
+        }
+      }));
+    }
   }
 }
 function exportAnalysisCsv() {
