@@ -1652,13 +1652,36 @@ export async function scrapeViaScrapeCreators(classified, { apiKey, videoMetrics
       }
       const post = data.data?.xdt_shortcode_media ?? data.aweme_detail ?? data.post ?? data.video ?? data.data ?? data;
       const stats = post.statistics ?? post.stats ?? post;
-      const metric = value => value != null && String(value).trim() && Number.isSafeInteger(Number(value)) && Number(value) >= 0 ? Number(value) : null;
+      const metric = value => {
+        if (value == null) return null;
+        const text = String(value).trim();
+        if (!text) return null;
+        const num = Number(text);
+        if (Number.isSafeInteger(num) && num >= 0) return num;
+        if (/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?(?:\s*[KMB])?$/i.test(text)) return parseCompactNumber(text);
+        return null;
+      };
+      const reactionObj = post.reaction_counts || post.reaction_breakdown;
+      const reactionSum = reactionObj && typeof reactionObj === 'object'
+        ? Object.values(reactionObj).reduce((acc, v) => acc + (metric(v) || 0), 0)
+        : null;
       const engagement = {
-        likes: metric(stats.digg_count ?? stats.like_count ?? stats.likeCount ?? stats.likes ?? stats.reaction_count ?? post.edge_media_preview_like?.count),
-        comments: metric(stats.comment_count ?? stats.commentCount ?? stats.comments ?? post.edge_media_to_comment?.count),
-        shares: metric(stats.share_count ?? stats.shareCount ?? stats.shares),
-        saves: metric(stats.collect_count ?? stats.save_count ?? stats.saves),
-        postedAt: normalizePostedAt(post.create_time ?? post.taken_at_timestamp ?? post.publishDate ?? post.publishedAt ?? post.creation_time ?? post.postedAt)
+        likes: metric(
+          stats.digg_count ?? stats.diggCount ?? stats.like_count ?? stats.likeCountInt ?? stats.likeCount ??
+          stats.likeCountText ?? stats.likes ?? stats.reaction_count ?? stats.reactions_count ??
+          post.edge_media_preview_like?.count ?? data.like_count
+        ) ?? (reactionSum > 0 ? reactionSum : null),
+        comments: metric(
+          stats.comment_count ?? stats.commentCountInt ?? stats.commentCount ?? stats.commentCountText ??
+          stats.comments_count ?? stats.comments ?? post.edge_media_to_comment?.count ?? data.comment_count
+        ),
+        shares: metric(stats.share_count ?? stats.shareCount ?? stats.shares_count ?? stats.shares ?? data.share_count),
+        saves: metric(stats.collect_count ?? stats.collectCount ?? stats.save_count ?? stats.saves),
+        postedAt: normalizePostedAt(
+          post.create_time ?? post.createTime ?? post.created_at ?? post.created_time ?? post.creation_time ??
+          post.taken_at_timestamp ?? post.publishDate ?? post.uploadDate ?? post.publishedAt ?? post.published_at ??
+          post.publish_time ?? post.postedAt ?? data.created_time
+        )
       };
       const count = String(views ?? '').trim();
       if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?(?:\s*[KMB])?$/i.test(count)) {

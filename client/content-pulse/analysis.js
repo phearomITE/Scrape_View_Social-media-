@@ -41,29 +41,74 @@ function measureVideo(video) {
 
 function classifyVideoPerformance(video, cohort) {
   const metrics = measureVideo(video);
-  const result = (code, peers=0, median=null, ratio=null, velocityRatio=null) =>
-    ({...metrics, code, label:levels[code], peers, median, ratio, velocityRatio});
+  const result = (code, peers=0, median=null, ratio=null, velocityRatio=null, benchmarkSource=null) =>
+    ({...metrics, code, label:levels[code], peers, median, ratio, velocityRatio, benchmarkSource});
   if (!video.hasViews) return result('missing');
   const account = video.name?.trim().toLowerCase();
-  const peers = cohort.filter(other => other !== video && other.hasViews && other.platform === video.platform &&
-    other.channel === video.channel && (other.format || 'Video') === (video.format || 'Video') && other.name?.trim().toLowerCase() === account &&
-    other.url && other.url !== video.url && metrics.bucket && measureVideo(other).bucket === metrics.bucket);
-  const unique = [...new Map(peers.map(peer=>[peer.url,peer])).values()];
-  if (!account || unique.length < 5) return result('insufficient',unique.length);
+  const format = video.format || 'Video';
+  const sameVideo = other => other === video || (video.url && other.url && other.url === video.url);
+  const dedupe = list => [...new Map(list.map((peer, idx) => [peer.url || `${peer.name || ''}-${peer.weekKey || ''}-${idx}`, peer])).values()];
+  const basePeers = cohort.filter(other => !sameVideo(other) && other.hasViews);
+  const tiers = [
+    {
+      label: 'Same account · same age',
+      min: 5,
+      list: account && metrics.bucket ? basePeers.filter(other =>
+        other.platform === video.platform && other.channel === video.channel &&
+        (other.format || 'Video') === format && other.name?.trim().toLowerCase() === account &&
+        measureVideo(other).bucket === metrics.bucket
+      ) : []
+    },
+    {
+      label: 'Same account · platform',
+      min: 3,
+      list: account ? basePeers.filter(other =>
+        other.platform === video.platform && other.name?.trim().toLowerCase() === account
+      ) : []
+    },
+    {
+      label: 'Same platform · same age',
+      min: 3,
+      list: metrics.bucket ? basePeers.filter(other =>
+        other.platform === video.platform && measureVideo(other).bucket === metrics.bucket
+      ) : []
+    },
+    {
+      label: 'Same platform',
+      min: 3,
+      list: basePeers.filter(other => other.platform === video.platform)
+    },
+    {
+      label: 'Campaign cohort',
+      min: 3,
+      list: basePeers
+    }
+  ];
+  let unique = [];
+  let benchmarkSource = null;
+  for (const tier of tiers) {
+    const candidates = dedupe(tier.list);
+    if (candidates.length >= tier.min) {
+      unique = candidates;
+      benchmarkSource = tier.label;
+      break;
+    }
+  }
+  if (!benchmarkSource) return result('insufficient', dedupe(basePeers).length);
   const medianOf = values => {
-    values.sort((a,b)=>a-b);
-    return (values[Math.floor((values.length-1)/2)] + values[Math.floor(values.length/2)])/2;
+    const sorted = values.slice().sort((a,b)=>a-b);
+    return (sorted[Math.floor((sorted.length-1)/2)] + sorted[Math.floor(sorted.length/2)])/2;
   };
   const median = medianOf(unique.map(peer=>peer.views));
-  if (!median) return result('insufficient',unique.length,median);
+  if (!median) return result('insufficient', unique.length, median, null, null, benchmarkSource);
   const speeds = unique.map(peer=>measureVideo(peer).speed).filter(Number.isFinite);
-  const baseline = speeds.length >= 5 ? medianOf(speeds) : null;
+  const baseline = speeds.length >= 3 ? medianOf(speeds) : null;
   const velocityRatio = baseline > 0 && metrics.speed !== null ? metrics.speed/baseline : null;
   const ratio = video.views/median;
-  const code = ratio >= 3 && velocityRatio >= 2 ? 'viral' :
+  const code = ratio >= 3 && (velocityRatio !== null ? velocityRatio >= 2 : metrics.change >= 50) ? 'viral' :
     ratio >= 1.5 && metrics.change >= 50 ? 'trending' :
     ratio >= 2 ? 'hot' : ratio >= 1.5 ? 'high' : ratio >= .8 ? 'typical' : ratio >= .5 ? 'low' : 'under';
-  return result(code,unique.length,median,ratio,velocityRatio);
+  return result(code, unique.length, median, ratio, velocityRatio, benchmarkSource);
 }
 function buildAnalysisModel(own, competitors, reference) {
   const activities = [
@@ -89,8 +134,8 @@ function archivePerformance() {
   for (const video of videos) {
     const snapshot = video.history?.at(-1);
     if (!snapshot || snapshot.classification) continue;
-    const {label, momentum, ratio, median, velocityRatio, speed, growth, rate, peers} = classifyVideoPerformance(video, videos);
-    snapshot.classification = {label, momentum, ratio, median, velocityRatio, speed, growth, rate, peers};
+    const {label, momentum, ratio, median, velocityRatio, speed, growth, rate, peers, benchmarkSource} = classifyVideoPerformance(video, videos);
+    snapshot.classification = {label, momentum, ratio, median, velocityRatio, speed, growth, rate, peers, benchmarkSource};
   }
 }
 
@@ -106,7 +151,7 @@ let marketingAiPending = false;
 let marketingAiReport = null;
 function marketingAiInput() {
   const model=selectedAnalysisModel();
-  return { week:appState.selectedWeek, source:analysisSource, videos:model.videos.filter(v=>(analysisSource==='all'||v.source===analysisSource)&&(analysisPerformance==='all'||v.performance.code===analysisPerformance)).sort((a,b)=>b.views-a.views).slice(0,80).map(v=>({name:v.name,brand:v.brand,activity:v.activity,source:v.source,channel:v.channel,platform:v.platform,views:v.hasViews?v.views:null})) };
+  return { week:appState.selectedWeek, source:analysisSource, videos:model.videos.filter(v=>(analysisSource==='all'||v.source===analysisSource)&&(analysisPerformance==='all'||v.performance.code===analysisPerformance)).sort((a,b)=>b.views-a.views).slice(0,80).map(v=>({name:v.name,brand:v.brand,activity:v.activity,source:v.source,channel:v.channel,platform:v.platform,views:v.hasViews?v.views:null,performanceLevel:v.performance.label,momentum:v.performance.momentum,performanceIndex:v.performance.ratio===null?null:Math.round(v.performance.ratio*100),engagementRate:v.performance.rate===null?null:Number(v.performance.rate.toFixed(2)),viewsPerHour:v.performance.speed===null?null:Math.round(v.performance.speed),benchmarkSource:v.performance.benchmarkSource||''})) };
 }
 async function generateMarketingAiReport() {
   if (marketingAiPending) return;
@@ -177,11 +222,13 @@ async function refreshAnalysisPost(index) {
 
 function statusDetail(video) {
   const performance = video.performance;
-  if (performance.ratio !== null) return Math.round(performance.ratio * 100) + '% PI · n=' + performance.peers;
+  if (performance.ratio !== null) {
+    const src = performance.benchmarkSource ? ` · ${performance.benchmarkSource}` : '';
+    return `${Math.round(performance.ratio * 100)}% PI${src} (n=${performance.peers})`;
+  }
   if (!video.hasViews) return 'Refresh views';
-  if (!performance.bucket) return 'Add publication date in Edit video';
   if (performance.median === 0) return 'Peer median is zero';
-  return performance.peers + ' of 5 matching peers';
+  return performance.peers + ' of 3 peers needed';
 }
 
 function analysisRows(videos) {
@@ -280,7 +327,7 @@ function renderAnalysisPages() {
   const statusSummary = `<article class="an-card"><h3>Video status analysis</h3>
     <div class="an-status-grid">${Object.entries(levels).map(([key,label])=>`<div><span class="an-performance ${key}">${label}</span><strong>${videos.filter(v=>v.performance.code===key).length}</strong></div>`).join('')}</div>
     <details><summary>How status is calculated</summary>
-    <p>PI compares views with the median of five or more other videos from the same account, platform, format, page type and age group. Age cutoffs are 6, 24, 72, 168 and 720 hours. Missing publication dates or zero medians prevent scoring.</p>
+    <p>PI compares views against a tiered benchmark: (1) 5+ peers from the same account, platform, format, page type &amp; age group; if fewer exist, it expands transparently to (2) same account &amp; platform (3+), (3) same platform &amp; age group (3+), (4) same platform (3+), or (5) campaign cohort (3+) and records the benchmark source.</p>
     <p>Viral requires PI ≥ 300% and at least twice peer velocity. Trending requires PI ≥ 150% and velocity growth ≥ 50%. Hot starts at 200%, High Performing at 150%, Average at 80%, Low Performing at 50%. Lower scores are Underperforming.</p>
     <p>Two readings give views per hour. Three give momentum. Engagement rate uses available interactions divided by views. The table lists the included metrics.</p></details></article>`;
   root.innerHTML = `<div class="an-report-template an-template-${templateKey}">${toolbar+stats+content+statusSummary+note}</div>`;
@@ -309,6 +356,6 @@ function exportAnalysisCsv() {
   const model=selectedAnalysisModel();
   const rows=model.videos.filter(v=>(analysisSource==='all'||v.source===analysisSource)&&(analysisPerformance==='all'||v.performance.code===analysisPerformance));
   const cell=v=>'"'+String(v??'').replace(/"/g,'""').replace(/^[=+@-]/,"'"+'$&')+'"';
-  const text='\uFEFF'+[['Activity week','Source','Brand','Activity','Page','Platform','Page type','Format','Views','Performance','Momentum','Engagement %','Included metrics','Views/hour','Growth %','PI %','Velocity ratio','Peer median','Comparable peers','URL'],...rows.map(v=>[v.weekKey,v.source,v.brand,v.activity,v.name,v.platform,v.channel,v.format||'Video',v.hasViews?v.views:'',v.performance.label,v.performance.momentum,v.performance.rate,v.performance.counts.join(", "),v.performance.speed,v.performance.growth,v.performance.ratio===null?null:v.performance.ratio*100,v.performance.velocityRatio,v.performance.median,v.performance.peers,v.url])].map(row=>row.map(cell).join(',')).join('\r\n');
+  const text='\uFEFF'+[['Activity week','Source','Brand','Activity','Page','Platform','Page type','Format','Views','Performance','Momentum','Engagement %','Included metrics','Views/hour','Growth %','PI %','Velocity ratio','Peer median','Comparable peers','Benchmark source','URL'],...rows.map(v=>[v.weekKey,v.source,v.brand,v.activity,v.name,v.platform,v.channel,v.format||'Video',v.hasViews?v.views:'',v.performance.label,v.performance.momentum,v.performance.rate,v.performance.counts.join(", "),v.performance.speed,v.performance.growth,v.performance.ratio===null?null:v.performance.ratio*100,v.performance.velocityRatio,v.performance.median,v.performance.peers,v.performance.benchmarkSource||'',v.url])].map(row=>row.map(cell).join(',')).join('\r\n');
   const url=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8;'}));const link=document.createElement('a');link.href=url;link.download=`ContentPulse-analysis-${appState.selectedWeek}-${analysisSource}.csv`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }

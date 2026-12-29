@@ -29,7 +29,7 @@ test('analysis retains genuine zero views and handles empty datasets', () => {
   assert.equal(result.views, 0);
 });
 
-test('video performance uses five other comparable peers and exact threshold boundaries', () => {
+test('video performance uses tiered benchmarks and exact threshold boundaries', () => {
   const context = vm.createContext({});
   vm.runInContext(fs.readFileSync(new URL('../client/content-pulse/analysis.js', import.meta.url), 'utf8'), context);
   const classify = (views, count = 5) => {
@@ -38,21 +38,23 @@ test('video performance uses five other comparable peers and exact threshold bou
     return JSON.parse(vm.runInContext('JSON.stringify(classifyVideoPerformance(target, [target, ...peers]))', context));
   };
   assert.equal(classify(200).code, 'hot');
+  assert.equal(classify(200).benchmarkSource, 'Same account · same age');
   assert.equal(classify(199).code, 'high');
   assert.equal(classify(50).code, 'low');
   assert.equal(classify(49).code, 'under');
   assert.equal(classify(0).code, 'under');
-  assert.equal(classify(1000, 4).code, 'insufficient');
+  assert.equal(classify(200, 3).benchmarkSource, 'Same account · platform');
+  assert.equal(classify(1000, 2).code, 'insufficient');
   context.target.hasViews = false;
   assert.equal(vm.runInContext('classifyVideoPerformance(target, peers).code', context), 'missing');
 });
 
-test('performance ignores other platforms, page types, and ages, and handles zero benchmarks', () => {
-  const context = vm.createContext({ target: { views: 100, hasViews: true, platform: 'Facebook', channel: 'Brand Page', weekKey: '2026-52', name:'Page',url:'target',postedAt:'2026-12-20',scrapedAt:'2026-12-21' } });
+test('performance expands benchmark tiers transparently and handles zero benchmarks', () => {
+  const context = vm.createContext({ target: { views: 200, hasViews: true, platform: 'Facebook', channel: 'Brand Page', weekKey: '2026-52', name:'Page',url:'target',postedAt:'2026-12-20',scrapedAt:'2026-12-21' } });
   vm.runInContext(fs.readFileSync(new URL('../client/content-pulse/analysis.js', import.meta.url), 'utf8'), context);
-  assert.equal(vm.runInContext("classifyVideoPerformance(target, Array.from({length:5},(_,i)=>({...target,url:String(i), postedAt:'2026-11-01'}))).code", context), 'insufficient');
-  assert.equal(vm.runInContext("classifyVideoPerformance(target, Array.from({length:5},(_,i)=>({...target,url:String(i), platform:'TikTok'}))).code", context), 'insufficient');
-  assert.equal(vm.runInContext("classifyVideoPerformance(target, Array.from({length:5},(_,i)=>({...target,url:String(i), channel:'Artist / KOL'}))).code", context), 'insufficient');
+  assert.equal(vm.runInContext("classifyVideoPerformance(target, Array.from({length:3},(_,i)=>({...target,url:String(i), name:'Other'+i, views:100}))).benchmarkSource", context), 'Same platform · same age');
+  assert.equal(vm.runInContext("classifyVideoPerformance(target, Array.from({length:3},(_,i)=>({...target,url:String(i), name:'Other'+i, postedAt:'', views:100}))).benchmarkSource", context), 'Same platform');
+  assert.equal(vm.runInContext("classifyVideoPerformance(target, Array.from({length:3},(_,i)=>({...target,url:String(i), platform:'TikTok', views:100}))).benchmarkSource", context), 'Campaign cohort');
   assert.equal(vm.runInContext("classifyVideoPerformance(target, Array.from({length:5},(_,i)=>({...target,url:String(i), views:0}))).label", context), 'Not enough data');
 });
 

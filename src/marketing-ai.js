@@ -4,11 +4,18 @@ export const DEFAULT_MARKETING_MODEL = 'gemini-3.5-flash-lite';
 export function normalizeMarketingInput(body) {
   if (!Array.isArray(body?.videos) || !body.videos.length || body.videos.length > 80) return null;
   const label = value => typeof value === 'string' ? value.slice(0, 160) : '';
+  const num = value => typeof value === 'number' && Number.isFinite(value) ? value : null;
   const videos = body.videos.map(video => ({
     name: label(video?.name), brand: label(video?.brand), activity: label(video?.activity),
     platform: label(video?.platform), channel: label(video?.channel),
     source: video?.source === 'competitor' ? 'competitor' : 'own',
-    views: Number.isSafeInteger(video?.views) && video.views >= 0 ? video.views : null
+    views: Number.isSafeInteger(video?.views) && video.views >= 0 ? video.views : null,
+    performanceLevel: label(video?.performanceLevel),
+    momentum: label(video?.momentum),
+    performanceIndex: num(video?.performanceIndex),
+    engagementRate: num(video?.engagementRate),
+    viewsPerHour: num(video?.viewsPerHour),
+    benchmarkSource: label(video?.benchmarkSource)
   }));
   return {
     week: label(body.week), source: label(body.source), videos,
@@ -30,7 +37,7 @@ export async function generateMarketingAnalysis(env, body, owner, fetcher = fetc
   requests.set(owner, now);
   const instruction = [
     'You are a marketing analyst for a Cambodian brand team. Respond in natural Khmer, retaining original brand and page names.',
-    'Start with the most important finding. For each of the first five posts, give one short line with its page name, recorded views and a practical next step. Compare own and competitor totals when both are present.',
+    'Start with the most important finding. For each of the first five posts, give one short line with its page name, recorded views, calculated performanceLevel/PI/engagementRate/momentum (when present), and a practical next step. Compare own and competitor totals when both are present.',
     'Use supplied totals exactly. These are cumulative views on a selected tracked sample, not unique reach, weekly growth, or market share.',
     'Separate observed evidence from recommendations. State missing metrics and small-sample limitations.',
     'You have not watched any videos. Never claim to know their actual creative content, opening, audience, sentiment, paid support, retention, CTR, or causes of performance.',
