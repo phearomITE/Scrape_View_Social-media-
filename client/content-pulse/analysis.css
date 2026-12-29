@@ -804,6 +804,30 @@
   border-radius: 14px;
 }
 
+.an-posts-scroll {
+  max-height: 460px;
+  overflow-y: auto;
+}
+
+.an-posts-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f8fafc;
+  box-shadow: 0 1px 0 #e2e8f0;
+}
+
+.an-fmt-chip {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 10px;
+  font-weight: 650;
+}
+
 .an-table {
   width: 100%;
   border-collapse: collapse;
