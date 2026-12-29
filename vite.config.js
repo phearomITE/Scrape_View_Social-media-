@@ -3,7 +3,18 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), {
+    name: 'version-entry-assets',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        const version = Date.now().toString(36);
+        return html.replace(/(src|href)="(\/assets\/[^"?]+)"/g,
+          (_, attribute, path) => `${attribute}="${path}?build=${version}"`);
+      }
+    }
+  }],
   publicDir: false,
   build: {
     outDir: 'dist',
