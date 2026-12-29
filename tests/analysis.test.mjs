@@ -81,7 +81,8 @@ test('consolidated marketing analysis renders all templates without duplicated p
     vm.runInContext('renderAnalysisPages()', context);
     assert.match(node(`view-${view}`).innerHTML, /Week 52/);
     assert.match(node(`view-${view}`).innerHTML, /Export CSV/);
-    assert.match(node(`view-${view}`).innerHTML, /cumulative snapshots/);
+    assert.doesNotMatch(node(`view-${view}`).innerHTML, /Video status analysis/);
+    assert.doesNotMatch(node(`view-${view}`).innerHTML, /Coverage: browser-saved ContentPulse activities/);
     assert.ok(node(`view-${view}`).innerHTML.includes(`an-template-${template}`));
     assert.match(node(`view-${view}`).innerHTML, /Dashboard template/);
     assert.doesNotMatch(node(`view-${view}`).innerHTML, /Current opportunity analysis/);
