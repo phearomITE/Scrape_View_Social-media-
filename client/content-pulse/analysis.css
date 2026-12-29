@@ -82,6 +82,9 @@
 .an-efficiency-row progress { display:block; width:100%; height:7px; border:0; border-radius:8px; overflow:hidden; margin:6px 0 3px; accent-color:var(--an-bar-color); }
 .an-efficiency-row progress::-webkit-progress-bar { background:#f0f3f5; }
 .an-efficiency-row progress::-webkit-progress-value { background:var(--an-bar-color); border-radius:8px; }
+.an-format-sub { margin-top:14px; padding-top:12px; border-top:1px solid #e8eee9; }
+.an-format-sub h4 { margin:10px 0 6px; font-size:10px; font-weight:750; text-transform:uppercase; letter-spacing:.06em; color:var(--cp-brand); }
+.an-format-sub .an-efficiency-row { margin:8px 0; }
 .an-summary-strip { display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; background:#edf7f3; border:1px solid #deeee5; padding:12px 15px; border-radius:7px; font-size:10px; color:#5b786a; }
 .an-summary-strip strong { margin-left:7px; color:#13775e; }
 .an-action-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }

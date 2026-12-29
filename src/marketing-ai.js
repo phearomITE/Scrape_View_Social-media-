@@ -8,6 +8,7 @@ export function normalizeMarketingInput(body) {
   const videos = body.videos.map(video => ({
     name: label(video?.name), brand: label(video?.brand), activity: label(video?.activity),
     platform: label(video?.platform), channel: label(video?.channel),
+    format: label(video?.format), creativeFormat: label(video?.creativeFormat),
     source: video?.source === 'competitor' ? 'competitor' : 'own',
     views: Number.isSafeInteger(video?.views) && video.views >= 0 ? video.views : null,
     performanceLevel: label(video?.performanceLevel),

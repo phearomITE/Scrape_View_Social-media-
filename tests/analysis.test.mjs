@@ -114,3 +114,19 @@ test('hourly readings calculate velocity, growth, acceleration, and V2 Viral gua
   })()`, context);
   assert.equal(lowErBoosted.label,'Trending'); // blocked from Viral because ER < 2%
 });
+
+test('two-layer content formats auto-detect platform formats and preserve creative formats', () => {
+  const context = vm.createContext({
+    CHANNELS: [{ key: 'brandPage', label: 'Brand Page' }],
+    getChannelStats: (videos, key) => ({ list: videos?.[key] || [] }),
+    publicVideoUrl: value => value || ''
+  });
+  vm.runInContext(fs.readFileSync(new URL('../client/content-pulse/analysis.js', import.meta.url), 'utf8'), context);
+  assert.equal(vm.runInContext("detectPlatformFormat('https://vt.tiktok.com/abc/', 'TikTok')", context), 'Short-Form Video / Reel');
+  assert.equal(vm.runInContext("detectPlatformFormat('https://www.tiktok.com/@a/photo/123', 'TikTok')", context), 'Photo Carousel / Album');
+  assert.equal(vm.runInContext("detectPlatformFormat('https://youtu.be/abc', 'YouTube')", context), 'Long-Form Video');
+  assert.equal(vm.runInContext("detectPlatformFormat('https://youtube.com/shorts/abc', 'YouTube')", context), 'Short-Form Video / Reel');
+  assert.equal(vm.runInContext("normalizePlatformFormat('Reel', '', 'Facebook')", context), 'Short-Form Video / Reel');
+  assert.equal(vm.runInContext('PLATFORM_FORMATS.length', context), 6);
+  assert.equal(vm.runInContext('CREATIVE_FORMATS.length', context), 8);
+});

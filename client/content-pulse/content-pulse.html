@@ -886,12 +886,35 @@
               </button>
             </div>
           </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <label class="block">
+              <span class="block text-[11px] font-semibold text-slate-600 mb-1">Platform Format (Layer 1)</span>
+              <select id="video-format" class="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs">
+                <option value="Short-Form Video / Reel">Short-Form Video / Reel</option>
+                <option value="Long-Form Video">Long-Form Video</option>
+                <option value="Photo Carousel / Album">Photo Carousel / Album</option>
+                <option value="Single Photo / Static Graphic">Single Photo / Static Graphic</option>
+                <option value="Livestream / Live Replay">Livestream / Live Replay</option>
+                <option value="Story">Story</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="block text-[11px] font-semibold text-slate-600 mb-1">Creative Format (Layer 2)</span>
+              <select id="video-creative-format" class="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs">
+                <option value="">— Auto / Unclassified —</option>
+                <option value="Event / Activation Recap">Event / Activation Recap</option>
+                <option value="KOL / Artist Skits &amp; Comedy">KOL / Artist Skits &amp; Comedy</option>
+                <option value="Street Interview / Vox Pop">Street Interview / Vox Pop</option>
+                <option value="Product Demo / Challenge / Taste Test">Product Demo / Challenge / Taste Test</option>
+                <option value="Trend / Sound / Meme Hijack">Trend / Sound / Meme Hijack</option>
+                <option value="TVC / Brand Commercial">TVC / Brand Commercial</option>
+                <option value="Promo / Giveaway / CTA Post">Promo / Giveaway / CTA Post</option>
+                <option value="UGC / Fan Reaction / Behind-the-Scenes">UGC / Fan Reaction / Behind-the-Scenes</option>
+              </select>
+            </label>
+          </div>
           <label id="publication-field" hidden class="block text-xs">Published (Cambodia time)
             <input id="video-published" type="datetime-local" class="ml-2 rounded-lg border p-2" />
-            <span class="ml-2">Format</span>
-            <select id="video-format" class="rounded-lg border p-2">
-              <option>Video</option><option>Reel</option><option>Short</option><option>Live</option>
-            </select>
           </label>
           <p id="video-metrics-status" role="status" class="text-xs text-slate-600">Paste one or multiple public video links (one per line) and click Scrape Video Metrics to fetch &amp; save automatically.</p>
         </form>
@@ -3066,10 +3089,13 @@
                 ? m.views
                 : Math.max(0, Number(fallbackViewsRaw) || 0);
               const creatorName = String(m.creator || '').trim() || fallbackName || `${plat} Page`;
+              const selectedCreative = document.getElementById('video-creative-format')?.value || '';
+              const detectedFormat = detectPlatformFormat(url, plat);
               entity.videos[drawerContext.channel].push(recordPerformance({
                 name: creatorName,
                 views: viewsNum,
-                format: /shorts\//i.test(url) ? "Short" : /reel\//i.test(url) ? "Reel" : "Video",
+                format: detectedFormat,
+                creativeFormat: selectedCreative,
                 platform: plat,
                 url,
                 scrapeSource: m.scrapeSource || 'scrapecreators',
@@ -3155,6 +3181,7 @@
         recordPerformance(videoData, { views: videoData.views });
       }
       videoData.format = document.getElementById('video-format').value;
+      videoData.creativeFormat = document.getElementById('video-creative-format')?.value || '';
       const published = document.getElementById('video-published').value;
       if (published) videoData.postedAt = new Date(published+'+07:00').toISOString();
       entity.videos[drawerContext.channel][editIdx] = videoData;
@@ -3186,7 +3213,9 @@
       document.getElementById('video-name').value = v.name;
       document.getElementById('video-views').value = v.views;
       document.getElementById('publication-field').hidden = false;
-      document.getElementById('video-format').value = v.format || 'Video';
+      document.getElementById('video-format').value = normalizePlatformFormat(v.format, v.url, v.platform);
+      const creativeEl = document.getElementById('video-creative-format');
+      if (creativeEl) creativeEl.value = v.creativeFormat || '';
       document.getElementById('video-published').value = Number.isFinite(Date.parse(v.postedAt))
         ? new Date(Date.parse(v.postedAt)+25200000).toISOString().slice(0,16) : '';
       document.getElementById('video-platform').value = v.platform || 'Facebook';

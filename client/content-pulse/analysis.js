@@ -1,3 +1,46 @@
+const PLATFORM_FORMATS = [
+  'Short-Form Video / Reel',
+  'Long-Form Video',
+  'Photo Carousel / Album',
+  'Single Photo / Static Graphic',
+  'Livestream / Live Replay',
+  'Story'
+];
+const CREATIVE_FORMATS = [
+  'Event / Activation Recap',
+  'KOL / Artist Skits & Comedy',
+  'Street Interview / Vox Pop',
+  'Product Demo / Challenge / Taste Test',
+  'Trend / Sound / Meme Hijack',
+  'TVC / Brand Commercial',
+  'Promo / Giveaway / CTA Post',
+  'UGC / Fan Reaction / Behind-the-Scenes'
+];
+
+function detectPlatformFormat(url, platform) {
+  const u = String(url || '').toLowerCase();
+  const p = String(platform || '').toLowerCase();
+  if (/\/stories?\//.test(u)) return 'Story';
+  if (/\/live\b|live_video/.test(u)) return 'Livestream / Live Replay';
+  if (p === 'tiktok' && /\/photo\//.test(u)) return 'Photo Carousel / Album';
+  if (/\/photos?\/|\/albums?\//.test(u)) return 'Single Photo / Static Graphic';
+  if (/\/shorts\/|\/reel\/|\/share\/r\//.test(u) || p === 'tiktok') return 'Short-Form Video / Reel';
+  return 'Long-Form Video';
+}
+
+function normalizePlatformFormat(format, url, platform) {
+  const raw = String(format || '').trim();
+  if (PLATFORM_FORMATS.includes(raw)) return raw;
+  const low = raw.toLowerCase();
+  if (low === 'reel' || low === 'short') return 'Short-Form Video / Reel';
+  if (low === 'live') return 'Livestream / Live Replay';
+  if (low === 'story') return 'Story';
+  if (low === 'carousel' || low === 'photo carousel') return 'Photo Carousel / Album';
+  if (low === 'photo' || low === 'static') return 'Single Photo / Static Graphic';
+  if (low === 'video') return url || platform ? detectPlatformFormat(url, platform) : 'Long-Form Video';
+  return detectPlatformFormat(url, platform);
+}
+
 // Data model uses activity-level attribution, never invented audience metrics.
 const levels = {
   viral:'Viral', trending:'Trending', hot:'Hot', high:'High Performing',
@@ -45,7 +88,7 @@ function classifyVideoPerformance(video, cohort) {
     ({...metrics, code, label:levels[code], peers, median, ratio, velocityRatio, benchmarkSource});
   if (!video.hasViews) return result('missing');
   const account = video.name?.trim().toLowerCase();
-  const format = video.format || 'Video';
+  const format = normalizePlatformFormat(video.format, video.url, video.platform);
   const sameVideo = other => other === video || (video.url && other.url && other.url === video.url);
   const dedupe = list => [...new Map(list.map((peer, idx) => [peer.url || `${peer.name || ''}-${peer.weekKey || ''}-${idx}`, peer])).values()];
   const basePeers = cohort.filter(other => !sameVideo(other) && other.hasViews);
@@ -55,7 +98,7 @@ function classifyVideoPerformance(video, cohort) {
       min: 5,
       list: account && metrics.bucket ? basePeers.filter(other =>
         other.platform === video.platform && other.channel === video.channel &&
-        (other.format || 'Video') === format && other.name?.trim().toLowerCase() === account &&
+        normalizePlatformFormat(other.format, other.url, other.platform) === format && other.name?.trim().toLowerCase() === account &&
         measureVideo(other).bucket === metrics.bucket
       ) : []
     },
@@ -127,7 +170,10 @@ function buildAnalysisModel(own, competitors, reference) {
       original: video, ...video, views: Math.max(0, Number(video.views) || 0), hasViews: typeof video.views === 'number' && Number.isFinite(video.views) && video.views >= 0, source: activity.source,
       activityStatus: activity.status || 'scheduled',
       activity: activity.title, brand: activity.brand, channel: channel.label,
-      platform: String(video.platform || 'Unknown'), weekKey: activity.weekKey,
+      platform: String(video.platform || 'Unknown'),
+      format: normalizePlatformFormat(video.format, video.url, video.platform),
+      creativeFormat: String(video.creativeFormat || '').trim(),
+      weekKey: activity.weekKey,
       date: activity.activityDate || activity.startDate || '', url: publicVideoUrl(video.url)
     }))));
   videos.forEach(video => { video.performance = classifyVideoPerformance(video, reference || videos); });
@@ -158,7 +204,7 @@ let marketingAiPending = false;
 let marketingAiReport = null;
 function marketingAiInput() {
   const model=selectedAnalysisModel();
-  return { week:appState.selectedWeek, source:analysisSource, videos:model.videos.filter(v=>(analysisSource==='all'||v.source===analysisSource)&&(analysisPerformance==='all'||v.performance.code===analysisPerformance)).sort((a,b)=>b.views-a.views).slice(0,80).map(v=>({name:v.name,brand:v.brand,activity:v.activity,source:v.source,channel:v.channel,platform:v.platform,views:v.hasViews?v.views:null,performanceLevel:v.performance.label,momentum:v.performance.momentum,performanceIndex:v.performance.ratio===null?null:Math.round(v.performance.ratio*100),engagementRate:v.performance.rate===null?null:Number(v.performance.rate.toFixed(2)),viewsPerHour:v.performance.speed===null?null:Math.round(v.performance.speed),benchmarkSource:v.performance.benchmarkSource||''})) };
+  return { week:appState.selectedWeek, source:analysisSource, videos:model.videos.filter(v=>(analysisSource==='all'||v.source===analysisSource)&&(analysisPerformance==='all'||v.performance.code===analysisPerformance)).sort((a,b)=>b.views-a.views).slice(0,80).map(v=>({name:v.name,brand:v.brand,activity:v.activity,source:v.source,channel:v.channel,platform:v.platform,format:v.format,creativeFormat:v.creativeFormat||'',views:v.hasViews?v.views:null,performanceLevel:v.performance.label,momentum:v.performance.momentum,performanceIndex:v.performance.ratio===null?null:Math.round(v.performance.ratio*100),engagementRate:v.performance.rate===null?null:Number(v.performance.rate.toFixed(2)),viewsPerHour:v.performance.speed===null?null:Math.round(v.performance.speed),benchmarkSource:v.performance.benchmarkSource||''})) };
 }
 async function generateMarketingAiReport() {
   if (marketingAiPending) return;
@@ -244,7 +290,7 @@ function analysisRows(videos) {
   return displayedPosts.map((v, i) => `<tr>
     <td>${i+1}</td><td><strong>${escapeVideoText(v.name || 'Unnamed page')}</strong><small>${escapeVideoText(v.activity || 'Untitled activity')}</small></td>
     <td>${escapeVideoText(v.brand || '—')}</td><td><span class="an-tag ${v.source}">${v.source === 'own' ? 'Own' : 'Competitor'}</span></td>
-    <td>${escapeVideoText(v.platform)}</td><td>${escapeVideoText(v.channel)}<small>${escapeVideoText(v.format || 'Video')}</small></td><td class="an-number">${v.hasViews ? formatExact(v.views) : '—'}<small>${total && v.hasViews ? (100*v.views/total).toFixed(1)+'% of views' : ''}</small></td>
+    <td>${escapeVideoText(v.platform)}</td><td>${escapeVideoText(v.channel)}<small>${escapeVideoText(v.format)}${v.creativeFormat ? ' · ' + escapeVideoText(v.creativeFormat) : ''}</small></td><td class="an-number">${v.hasViews ? formatExact(v.views) : '—'}<small>${total && v.hasViews ? (100*v.views/total).toFixed(1)+'% of views' : ''}</small></td>
     <td class="an-number">${v.performance.rate === null ? '—' : v.performance.rate.toFixed(2)+'%'}<small>${v.performance.counts.join(', ') || 'Refresh for metrics'}</small></td>
     <td><span class="an-performance ${v.performance.code}">${v.performance.label}</span><small>${statusDetail(v)}</small></td>
     <td>${v.performance.momentum === 'Pending' ? (v.history?.length >= 3 ? 'No comparable speed' : (v.history?.length || (v.scrapedAt ? 1 : 0)) + ' of 3 readings') : v.performance.momentum}<small>${v.performance.speed === null ? 'Need 2 readings' : formatExact(Math.round(v.performance.speed))+' views/h'}</small></td>
@@ -326,7 +372,7 @@ function renderAnalysisPages() {
       <article class="an-card an-platform-panel"><h3>Platform share</h3><p>Distribution of recorded views · selected week</p><div class="an-donut-wrap"><div class="an-chart"><canvas id="an-platform-chart" aria-label="Platform share of views" role="img"></canvas></div><div class="an-donut-center"><strong>${formatViews(views)}</strong><span>TRACKED VIEWS</span></div></div><div class="an-platform-legend">${platforms.map((r,i)=>`<div><span><i style="background:${colors[i%colors.length]}"></i>${escapeVideoText(r.label)}</span><strong>${formatViews(r.views)}</strong><b>${views ? Math.round(r.views/views*100) : 0}%</b></div>`).join('') || '<p>No platform data for this selection.</p>'}</div></article>
 
       <article class="an-card an-assets-panel"><div class="an-panel-head"><div><h3>${'Top performing campaign posts'}</h3><p>Ranked by cumulative views · ${videos.length} tracked videos · Refresh uses one video lookup</p></div><button class="an-link-button" onclick="showAllPosts=!showAllPosts;renderAnalysisPages()">${showAllPosts?'Show top 5':'View all ('+videos.length+')'}</button></div>${aiPanel}${analysisTable(videos)}<div class="an-chart-footer"><span>Leading page: <strong>${escapeVideoText(leader?.name || '—')}</strong></span><span>Recorded views: <strong>${formatViews(leader?.views||0)}</strong></span></div></article>
-      <article class="an-card an-format-panel"><h3>Page type efficiency</h3><p>Average recorded views per video</p>${efficiency.map((r,i)=>`<div class="an-efficiency-row"><div><strong>${escapeVideoText(r.label)}</strong><b>${r.videos ? formatViews(r.average) : '—'}</b></div><progress max="${maxAverage}" value="${r.average}" style="--an-bar-color:${colors[i%colors.length]}"></progress><small>${r.videos} tracked videos</small></div>`).join('')}<p class="an-footnote">Page type is recorded; creative formats such as unboxing, reels, and carousels are not classified. Post age and sample size affect averages.</p></article>
+      <article class="an-card an-format-panel"><h3>Page type &amp; content format efficiency</h3><p>Average recorded views per video</p>${efficiency.map((r,i)=>`<div class="an-efficiency-row"><div><strong>${escapeVideoText(r.label)}</strong><b>${r.videos ? formatViews(r.average) : '—'}</b></div><progress max="${maxAverage}" value="${r.average}" style="--an-bar-color:${colors[i%colors.length]}"></progress><small>${r.videos} tracked videos</small></div>`).join('')}<div class="an-format-sub"><h4>Platform formats (Layer 1)</h4>${analysisGroup(videos, 'format').map(r=>`<div class="an-efficiency-row"><div><strong>${escapeVideoText(r.label)}</strong><b>${r.measured ? formatViews(Math.round(r.views/r.measured)) : '—'}</b></div><small>${r.videos} videos · ${formatViews(r.views)} views</small></div>`).join('') || '<p class="an-footnote">No platform formats yet.</p>'}<h4>Creative formats (Layer 2)</h4>${analysisGroup(videos.filter(v=>v.creativeFormat), 'creativeFormat').map(r=>`<div class="an-efficiency-row"><div><strong>${escapeVideoText(r.label)}</strong><b>${r.measured ? formatViews(Math.round(r.views/r.measured)) : '—'}</b></div><small>${r.videos} videos · ${formatViews(r.views)} views</small></div>`).join('') || '<p class="an-footnote">Tag Creative Format in Edit video to compare creative styles.</p>'}</div></article>
     </div>
     <div class="an-summary-strip"><span>Own share of tracked views <strong>${ownShare===null?'—':ownShare+'%'}</strong></span><span>Leading platform <strong>${escapeVideoText(platformLeader?.label||'—')}</strong></span><span>Leading page type <strong>${escapeVideoText(channelLeader?.label||'—')}</strong></span></div>
     ${opportunityContent}
@@ -363,6 +409,6 @@ function exportAnalysisCsv() {
   const model=selectedAnalysisModel();
   const rows=model.videos.filter(v=>(analysisSource==='all'||v.source===analysisSource)&&(analysisPerformance==='all'||v.performance.code===analysisPerformance));
   const cell=v=>'"'+String(v??'').replace(/"/g,'""').replace(/^[=+@-]/,"'"+'$&')+'"';
-  const text='\uFEFF'+[['Activity week','Source','Brand','Activity','Page','Platform','Page type','Format','Views','Performance','Momentum','Engagement %','Included metrics','Views/hour','Growth %','PI %','Velocity ratio','Peer median','Comparable peers','Benchmark source','URL'],...rows.map(v=>[v.weekKey,v.source,v.brand,v.activity,v.name,v.platform,v.channel,v.format||'Video',v.hasViews?v.views:'',v.performance.label,v.performance.momentum,v.performance.rate,v.performance.counts.join(", "),v.performance.speed,v.performance.growth,v.performance.ratio===null?null:v.performance.ratio*100,v.performance.velocityRatio,v.performance.median,v.performance.peers,v.performance.benchmarkSource||'',v.url])].map(row=>row.map(cell).join(',')).join('\r\n');
+  const text='\uFEFF'+[['Activity week','Source','Brand','Activity','Page','Platform','Page type','Platform format','Creative format','Views','Performance','Momentum','Engagement %','Included metrics','Views/hour','Growth %','PI %','Velocity ratio','Peer median','Comparable peers','Benchmark source','URL'],...rows.map(v=>[v.weekKey,v.source,v.brand,v.activity,v.name,v.platform,v.channel,v.format,v.creativeFormat||'',v.hasViews?v.views:'',v.performance.label,v.performance.momentum,v.performance.rate,v.performance.counts.join(", "),v.performance.speed,v.performance.growth,v.performance.ratio===null?null:v.performance.ratio*100,v.performance.velocityRatio,v.performance.median,v.performance.peers,v.performance.benchmarkSource||'',v.url])].map(row=>row.map(cell).join(',')).join('\r\n');
   const url=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8;'}));const link=document.createElement('a');link.href=url;link.download=`ContentPulse-analysis-${appState.selectedWeek}-${analysisSource}.csv`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
