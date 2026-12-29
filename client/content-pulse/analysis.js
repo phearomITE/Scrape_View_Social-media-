@@ -7,7 +7,7 @@ const levels = {
 
 function recordPerformance(video, metrics) {
   const history = [...(video.history || [])];
-  if (!history.length && video.scrapedAt && Number.isFinite(video.views)) {
+  if (!history.length && video.scrapedAt && video.scrapedAt !== metrics.scrapedAt && Number.isFinite(video.views)) {
     history.push({ at: video.scrapedAt, views: video.views });
   }
   const at = metrics.scrapedAt || new Date().toISOString();
@@ -72,7 +72,7 @@ function buildAnalysisModel(own, competitors, reference) {
   ];
   const videos = activities.flatMap(activity => CHANNELS.flatMap(channel =>
     getChannelStats(activity.videos, channel.key).list.map(video => ({
-      ...video, views: Math.max(0, Number(video.views) || 0), hasViews: typeof video.views === 'number' && Number.isFinite(video.views) && video.views >= 0, source: activity.source,
+      original: video, ...video, views: Math.max(0, Number(video.views) || 0), hasViews: typeof video.views === 'number' && Number.isFinite(video.views) && video.views >= 0, source: activity.source,
       activityStatus: activity.status || 'scheduled',
       activity: activity.title, brand: activity.brand, channel: channel.label,
       platform: String(video.platform || 'Unknown'), weekKey: activity.weekKey,
@@ -151,15 +151,52 @@ function analysisCard(label, value, helper) {
   return `<article class="an-card an-stat"><span>${label}</span><strong>${value}</strong><small>${helper}</small></article>`;
 }
 let showAllPosts = false;
+const refreshingPosts = new Set();
+const refreshMessages = new Map();
+let displayedPosts = [];
+
+async function refreshAnalysisPost(index) {
+  const video = displayedPosts[index]?.original;
+  if (!video || refreshingPosts.has(video)) return;
+  refreshingPosts.add(video);
+  refreshMessages.delete(video);
+  renderAnalysisPages();
+  try {
+    const metrics = await lookupVideoMetrics(video.url, true);
+    if (!Number.isSafeInteger(metrics?.views) || metrics.views < 0) throw new Error('Views unavailable');
+    recordPerformance(video, metrics);
+    saveState();
+    refreshMessages.set(video, 'Updated');
+  } catch (error) {
+    refreshMessages.set(video, error.message || 'Refresh failed');
+  } finally {
+    refreshingPosts.delete(video);
+    renderAll();
+  }
+}
+
+function statusDetail(video) {
+  const performance = video.performance;
+  if (performance.ratio !== null) return Math.round(performance.ratio * 100) + '% PI · n=' + performance.peers;
+  if (!video.hasViews) return 'Refresh views';
+  if (!performance.bucket) return 'Add publication date in Edit video';
+  if (performance.median === 0) return 'Peer median is zero';
+  return performance.peers + ' of 5 matching peers';
+}
+
 function analysisRows(videos) {
-  return videos.slice().sort((a,b) => b.views - a.views).slice(0, showAllPosts ? videos.length : 5).map((v, i) => `<tr>
+  const total = videos.reduce((sum, video) => sum + video.views, 0);
+  displayedPosts = videos.slice().sort((a,b) => b.views - a.views).slice(0, showAllPosts ? videos.length : 5);
+  return displayedPosts.map((v, i) => `<tr>
     <td>${i+1}</td><td><strong>${escapeVideoText(v.name || 'Unnamed page')}</strong><small>${escapeVideoText(v.activity || 'Untitled activity')}</small></td>
     <td>${escapeVideoText(v.brand || '—')}</td><td><span class="an-tag ${v.source}">${v.source === 'own' ? 'Own' : 'Competitor'}</span></td>
-    <td>${escapeVideoText(v.platform)}</td><td>${escapeVideoText(v.channel)}<small>${escapeVideoText(v.format || 'Video')}</small></td><td class="an-number">${v.hasViews ? formatExact(v.views) : '—'}</td>
-    <td class="an-number">${v.performance.rate === null ? '—' : v.performance.rate.toFixed(2)+'%'}<small>${v.performance.counts.join(', ')}</small></td>
-    <td><span class="an-performance ${v.performance.code}">${v.performance.label}</span><small>${v.performance.ratio === null ? `${v.performance.peers} comparable peers` : `${Math.round(v.performance.ratio*100)}% PI · n=${v.performance.peers}`}</small></td>
-    <td>${v.performance.momentum}<small>${v.performance.speed === null ? '—' : formatExact(Math.round(v.performance.speed))+' views/h'}</small></td>
-    <td>${v.history?.length ? `<details><summary>History</summary>${v.history.map(item=>`<small>${escapeVideoText(item.at)} · ${formatExact(item.views)} views · ${escapeVideoText(item.classification?.label || 'Baseline')} · ${escapeVideoText(item.classification?.momentum || '')}</small>`).join('')}</details>` : ''}${v.url ? `<a href="${escapeVideoText(v.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>` : '—'}</td></tr>`).join('') || '<tr><td colspan="11" class="an-empty">No tracked videos match these filters.</td></tr>';
+    <td>${escapeVideoText(v.platform)}</td><td>${escapeVideoText(v.channel)}<small>${escapeVideoText(v.format || 'Video')}</small></td><td class="an-number">${v.hasViews ? formatExact(v.views) : '—'}<small>${total && v.hasViews ? (100*v.views/total).toFixed(1)+'% of views' : ''}</small></td>
+    <td class="an-number">${v.performance.rate === null ? '—' : v.performance.rate.toFixed(2)+'%'}<small>${v.performance.counts.join(', ') || 'Refresh for metrics'}</small></td>
+    <td><span class="an-performance ${v.performance.code}">${v.performance.label}</span><small>${statusDetail(v)}</small></td>
+    <td>${v.performance.momentum === 'Pending' ? (v.history?.length >= 3 ? 'No comparable speed' : (v.history?.length || (v.scrapedAt ? 1 : 0)) + ' of 3 readings') : v.performance.momentum}<small>${v.performance.speed === null ? 'Need 2 readings' : formatExact(Math.round(v.performance.speed))+' views/h'}</small></td>
+    <td>${v.history?.length ? `<details><summary>History</summary>${v.history.map(item=>`<small>${escapeVideoText(item.at)} · ${formatExact(item.views)} views · ${escapeVideoText(item.classification?.label || 'Baseline')} · ${escapeVideoText(item.classification?.momentum || '')}</small>`).join('')}</details>` : ''}${v.url ? `<a href="${escapeVideoText(v.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>
+      <button class="an-refresh" onclick="refreshAnalysisPost(${i})" ${refreshingPosts.has(v.original)?'disabled':''}>${refreshingPosts.has(v.original)?'Refreshing…':'Refresh'}</button>
+      <small role="status">${escapeVideoText(refreshMessages.get(v.original) || '')}</small>` : '—'}</td></tr>`).join('') || '<tr><td colspan="11" class="an-empty">No tracked videos match these filters.</td></tr>';
 }
 function analysisTable(videos) {
   return `<div class="an-scroll"><table class="an-table"><thead><tr><th>#</th><th>Page / activity</th><th>Brand</th><th>Source</th><th>Platform</th><th>Page type</th><th>Views</th><th>Eng. rate</th><th>Status</th><th>Momentum</th><th>Link</th></tr></thead><tbody>${analysisRows(videos)}</tbody></table></div>`;
@@ -231,7 +268,7 @@ function renderAnalysisPages() {
       <article class="an-card an-trend-panel"><div class="an-panel-head"><div><h3>Weekly video performance trend</h3><p>Cumulative recorded views by activity week · ${analysisWeeks} weeks · source filter only</p></div><select class="an-chip" aria-label="Trend comparison window" onchange="setAnalysisWeeks(this.value)">${[6,7,10].map(n=>`<option value="${n}" ${analysisWeeks===n?'selected':''}>${n} weeks</option>`).join('')}</select></div><div class="an-chart an-chart-wide"><canvas id="an-trend-chart" aria-label="Recorded views by activity week" role="img"></canvas></div><div id="an-trend-summary" class="an-chart-footer"></div></article>
       <article class="an-card an-platform-panel"><h3>Platform share</h3><p>Distribution of recorded views · selected week</p><div class="an-donut-wrap"><div class="an-chart"><canvas id="an-platform-chart" aria-label="Platform share of views" role="img"></canvas></div><div class="an-donut-center"><strong>${formatViews(views)}</strong><span>TRACKED VIEWS</span></div></div><div class="an-platform-legend">${platforms.map((r,i)=>`<div><span><i style="background:${colors[i%colors.length]}"></i>${escapeVideoText(r.label)}</span><strong>${formatViews(r.views)}</strong><b>${views ? Math.round(r.views/views*100) : 0}%</b></div>`).join('') || '<p>No platform data for this selection.</p>'}</div></article>
 
-      <article class="an-card an-assets-panel"><div class="an-panel-head"><div><h3>${'Top performing campaign posts'}</h3><p>Ranked by cumulative views · ${videos.length} tracked videos</p></div><button class="an-link-button" onclick="showAllPosts=!showAllPosts;renderAnalysisPages()">${showAllPosts?'Show top 5':'View all ('+videos.length+')'}</button></div>${analysisTable(videos)}<div class="an-chart-footer"><span>Leading page: <strong>${escapeVideoText(leader?.name || '—')}</strong></span><span>Recorded views: <strong>${formatViews(leader?.views||0)}</strong></span></div></article>
+      <article class="an-card an-assets-panel"><div class="an-panel-head"><div><h3>${'Top performing campaign posts'}</h3><p>Ranked by cumulative views · ${videos.length} tracked videos · Refresh uses one video lookup</p></div><button class="an-link-button" onclick="showAllPosts=!showAllPosts;renderAnalysisPages()">${showAllPosts?'Show top 5':'View all ('+videos.length+')'}</button></div>${analysisTable(videos)}<div class="an-chart-footer"><span>Leading page: <strong>${escapeVideoText(leader?.name || '—')}</strong></span><span>Recorded views: <strong>${formatViews(leader?.views||0)}</strong></span></div></article>
       <article class="an-card an-format-panel"><h3>Page type efficiency</h3><p>Average recorded views per video</p>${efficiency.map((r,i)=>`<div class="an-efficiency-row"><div><strong>${escapeVideoText(r.label)}</strong><b>${r.videos ? formatViews(r.average) : '—'}</b></div><progress max="${maxAverage}" value="${r.average}" style="--an-bar-color:${colors[i%colors.length]}"></progress><small>${r.videos} tracked videos</small></div>`).join('')}<p class="an-footnote">Page type is recorded; creative formats such as unboxing, reels, and carousels are not classified. Post age and sample size affect averages.</p></article>
     </div>
     <div class="an-summary-strip"><span>Own share of tracked views <strong>${ownShare===null?'—':ownShare+'%'}</strong></span><span>Leading platform <strong>${escapeVideoText(platformLeader?.label||'—')}</strong></span><span>Leading page type <strong>${escapeVideoText(channelLeader?.label||'—')}</strong></span></div>
