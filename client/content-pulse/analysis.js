@@ -512,7 +512,7 @@ function setAnalysisPerformance(value) {
 }
 function renderAnalysisPages() {
   analysisCharts.splice(0).forEach(chart => chart.destroy());
-  if (currentView !== 'executive') return;
+  if (currentView !== 'overview' && currentView !== 'executive') return;
   const templateKey = Object.hasOwn(ANALYSIS_TEMPLATES, appState.analysisTemplate || '') ? appState.analysisTemplate : 'studio';
   const template = ANALYSIS_TEMPLATES[templateKey];
   const colors = template.colors;
@@ -544,7 +544,10 @@ function renderAnalysisPages() {
   const avgEr = erVideos.length ? erVideos.reduce((s, v) => s + v.performance.rate, 0) / erVideos.length : null;
   const hotViralCount = videos.filter(v => ['viral', 'trending', 'hot'].includes(v.performance.code)).length;
   const ownShare = model.views ? Math.round(model.ownViews / model.views * 100) : null;
-  const root = document.getElementById(`view-${currentView}`);
+  const root = currentView === 'overview'
+    ? document.getElementById('overview-marketing-analysis')
+    : document.getElementById(`view-${currentView}`);
+  if (!root) return;
   const toolbar = `<div class="an-toolbar"><div><span class="an-eyebrow">CONTENTPULSE / MARKETING INTELLIGENCE</span><h2>${escapeVideoText(week.fullTitle)}</h2><p>${escapeVideoText(week.shortRange)} · Executive performance, brand scorecard &amp; content format intelligence</p></div><div class="an-controls"><label>Template <select aria-label="Dashboard template" onchange="setAnalysisTemplate(this.value)">${Object.entries(ANALYSIS_TEMPLATES).map(([key,item])=>`<option value="${key}" ${templateKey===key?'selected':''}>${item.label}</option>`).join('')}</select></label><label>Source <select aria-label="Analysis source" onchange="setAnalysisSource(this.value)">${[['all','Own + Competitor'],['own','Own'],['competitor','Competitor']].map(([key,label])=>`<option value="${key}" ${analysisSource===key?'selected':''}>${label}</option>`).join('')}</select></label><label>Performance <select aria-label="Video performance filter" onchange="setAnalysisPerformance(this.value)">${[['all','All videos'],...Object.entries(levels)].map(([key,label])=>`<option value="${key}" ${analysisPerformance===key?'selected':''}>${label}</option>`).join('')}</select></label><button onclick="exportAnalysisCsv()">Export CSV ↓</button></div></div>`;
   const stats = `<div class="an-kpi-strip">
     <div class="an-kpi-item"><span class="an-kpi-dot is-emerald">↗</span><div><div class="an-kpi-top"><strong>${formatViews(views)}</strong><span>Tracked Views</span></div><div class="an-kpi-sub">Prev ${formatViews(prevViews)} ${deltaBadge(views, prevViews)}</div></div></div>

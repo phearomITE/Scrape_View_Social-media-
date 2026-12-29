@@ -506,6 +506,9 @@
           </div>
         </div>
 
+        <!-- Combined Executive Marketing Intelligence & Scorecard -->
+        <div id="overview-marketing-analysis" class="pt-2"></div>
+
       </section>
 
       <!-- ===================================================================== -->
@@ -1365,6 +1368,7 @@
     }
 
     function switchView(viewName, notifyParent = true) {
+      if (viewName === 'executive') viewName = 'overview';
       currentView = viewName;
       document.body.dataset.view = viewName;
       document.getElementById('overview-filters').hidden = viewName !== 'overview';
