@@ -28,6 +28,21 @@ function detectPlatformFormat(url, platform) {
   return 'Long-Form Video';
 }
 
+function detectCreativeFormat({ caption = '', activity = '', name = '', channel = '', url = '' } = {}) {
+  const text = `${caption} ${activity} ${name} ${url}`.toLowerCase();
+  if (/promo|giveaway|discount|lucky\s*draw|prize|បញ្ចុះតម្លៃ|រង្វាន់|ឈ្នះ|ប្រូម៉ូសិន|ក្រវិល/.test(text)) return 'Promo / Giveaway / CTA Post';
+  if (/interview|vox\s*pop|street|សម្ភាសន៍|សាកសួរ/.test(text)) return 'Street Interview / Vox Pop';
+  if (/challenge|unbox|review|taste|demo|recipe|ភ្លក្ស|សាកល្បង|បើកប្រអប់/.test(text)) return 'Product Demo / Challenge / Taste Test';
+  if (/tvc|commercial|brand\s*film|official\s*ad|ពាណិជ្ជកម្ម/.test(text)) return 'TVC / Brand Commercial';
+  if (/behind\s*the\s*scenes|\bbts\b|reaction|vlog|fan\b|ក្រោយឆាក|ប្រតិកម្ម/.test(text)) return 'UGC / Fan Reaction / Behind-the-Scenes';
+  if (/capcut|template|meme|remix|transition|ai\s*template|#trend|comedy|funny|skit|កំប្លែង|រឿងខ្លី/.test(text)) {
+    return /comedy|funny|skit|កំប្លែង|រឿងខ្លី/.test(text) ? 'KOL / Artist Skits & Comedy' : 'Trend / Sound / Meme Hijack';
+  }
+  if (/concert|kun\s*khmer|kickboxing|boxing|wedding|activation|festival|roadshow|ប្រដាល់|គុនខ្មែរ|ប្រគំតន្ត្រី|អាពាហ៍ពិពាហ៍|កម្មវិធី/.test(text)) return 'Event / Activation Recap';
+  if (String(channel).toLowerCase().includes('kol') || String(channel).toLowerCase().includes('artist')) return 'KOL / Artist Skits & Comedy';
+  return 'Event / Activation Recap';
+}
+
 function normalizePlatformFormat(format, url, platform) {
   const raw = String(format || '').trim();
   if (PLATFORM_FORMATS.includes(raw)) return raw;
@@ -58,7 +73,7 @@ function recordPerformance(video, metrics) {
   for (const key of ['likes','comments','shares','saves']) snapshot[key] = metrics[key] ?? null;
   if (history.at(-1)?.at === at) snapshot.classification = history.pop().classification;
   history.push(snapshot);
-  return Object.assign(video, snapshot, { history, scrapedAt: at, postedAt: metrics.postedAt || video.postedAt });
+  return Object.assign(video, snapshot, { history, scrapedAt: at, postedAt: metrics.postedAt || video.postedAt, caption: metrics.caption || video.caption });
 }
 
 function measureVideo(video) {
@@ -172,7 +187,7 @@ function buildAnalysisModel(own, competitors, reference) {
       activity: activity.title, brand: activity.brand, channel: channel.label,
       platform: String(video.platform || 'Unknown'),
       format: normalizePlatformFormat(video.format, video.url, video.platform),
-      creativeFormat: String(video.creativeFormat || '').trim(),
+      creativeFormat: String(video.creativeFormat || '').trim() || detectCreativeFormat({ caption: video.caption, activity: activity.title, name: video.name, channel: channel.label, url: video.url }),
       weekKey: activity.weekKey,
       date: activity.activityDate || activity.startDate || '', url: publicVideoUrl(video.url)
     }))));

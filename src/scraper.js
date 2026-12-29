@@ -1687,11 +1687,16 @@ export async function scrapeViaScrapeCreators(classified, { apiKey, videoMetrics
       if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?(?:\s*[KMB])?$/i.test(count)) {
         return { error: true, message: 'ScrapeCreators did not return a public view count. You can enter it manually.' };
       }
+      const caption = decodeHtmlEntities(
+        post.desc || post.title || post.description || post.text || post.message ||
+        post.edge_media_to_caption?.edges?.[0]?.node?.text || data.description || ''
+      ).slice(0, 260);
       return {
         platform,
         ...engagement,
         views: parseCompactNumber(count),
         creator: typeof creator === 'string' ? creator.trim().slice(0, 160) : '',
+        caption,
         scrapedAt: new Date().toISOString()
       };
     }
