@@ -93,6 +93,10 @@
 .an-status-grid > div { display:grid; justify-items:start; gap:8px; border:1px solid var(--cp-line); border-radius:8px; padding:12px; }.an-status-grid strong { font-size:23px; font-variant-numeric:tabular-nums; }
 .an-card details summary { font-size:11px; color:var(--cp-brand); cursor:pointer; }
 .an-report-template { display:grid; gap:12px; min-width:0; }
+.an-ai-panel { border-top:3px solid #4285f4; }
+.an-ai-output { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.9; font-size:13px; padding:14px; background:var(--cp-tint); border-radius:9px; }
+.an-ai-error { color:#b23d4e !important; }
+.an-ai-panel button:disabled { opacity:.5; cursor:default; }
 .an-report-template .an-toolbar h2 { font-size:18px; }
 .an-report-template .an-controls { gap:7px; }
 .an-report-template .an-controls label { display:flex; align-items:center; gap:5px; }

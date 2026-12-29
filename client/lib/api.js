@@ -81,6 +81,11 @@ export function generateCompetitorSummary(metrics) {
     body: JSON.stringify(metrics)
   });
 }
+export function generateMarketingAi(metrics) {
+  return requestJson('/api/content-pulse/marketing-analysis', {
+    method: 'POST', signal: AbortSignal.timeout(35_000), body: JSON.stringify(metrics)
+  });
+}
 
 export function fetchPublicVideoMetrics(url, { signal } = {}) {
   return requestJson('/api/content-pulse/video-metrics', {

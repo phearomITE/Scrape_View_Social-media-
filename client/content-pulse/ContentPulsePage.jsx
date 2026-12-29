@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { isContentPulseView } from './views.js';
-import { fetchPublicVideoMetrics, generateCompetitorSummary } from '../lib/api.js';
+import { fetchPublicVideoMetrics, generateCompetitorSummary, generateMarketingAi } from '../lib/api.js';
 import { readEventWorkbook } from './eventWorkbook.js';
 import dashboardHtml from './content-pulse.html?raw';
 import dashboardStyles from './dashboard.css?raw';
@@ -32,6 +32,15 @@ export default function ContentPulsePage({ view, onViewChange, ownerEmail, brigh
   useEffect(() => {
     function receiveMessage(event) {
       if (event.source !== frameRef.current?.contentWindow || event.origin !== 'null') return;
+
+      if (event.data?.type === 'content-pulse:marketing-ai' && event.ports.length === 1) {
+        const [port] = event.ports;
+        generateMarketingAi(event.data.metrics)
+          .then(result => port.postMessage(result))
+          .catch(error => port.postMessage({ error: error.message || 'AI report unavailable.' }))
+          .finally(() => port.close());
+        return;
+      }
 
       if (event.data?.type === 'content-pulse:competitor-summary' && event.ports.length === 1) {
         const [port] = event.ports;

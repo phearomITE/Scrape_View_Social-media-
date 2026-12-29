@@ -3,6 +3,7 @@
  * Full-stack API + Dashboard UI backed by Cloudflare D1
  */
 
+import { generateMarketingAnalysis, DEFAULT_MARKETING_MODEL } from './marketing-ai.js';
 import {
   classifyUrl,
   scrapeUrl,
@@ -328,6 +329,20 @@ export default {
             env.DB.prepare('DELETE FROM users WHERE email = ?').bind(email)
           ]);
           return jsonResponse({ deleted: true, email });
+        }
+      }
+
+      if (pathname === '/api/content-pulse/marketing-analysis') {
+        if (method === 'GET') return jsonResponse({ configured: Boolean(env.GEMINI_API_KEY?.trim()), model: env.GEMINI_MODEL || DEFAULT_MARKETING_MODEL });
+        if (method === 'POST') {
+          if (Number(request.headers.get('Content-Length')) > 100000) return jsonResponse({ error: 'Report input is too large.' }, 413);
+          const raw = await request.text();
+          if (raw.length > 100000) return jsonResponse({ error: 'Report input is too large.' }, 413);
+          let body = null;
+          try { body = JSON.parse(raw); } catch {}
+          const result = await generateMarketingAnalysis(env, body, ownerEmail);
+          const { status, ...payload } = result;
+          return jsonResponse(payload, status);
         }
       }
 

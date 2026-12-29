@@ -31,6 +31,29 @@ function buildAnalysisModel(own, competitors) {
 let analysisSource = 'all';
 let analysisPerformance = 'all';
 let analysisWeeks = 6;
+let marketingAiPending = false;
+let marketingAiReport = null;
+function marketingAiInput() {
+  const model=buildAnalysisModel(getFilteredEvents(),getFilteredCompetitors());
+  return { week:appState.selectedWeek, source:analysisSource, videos:model.videos.filter(v=>(analysisSource==='all'||v.source===analysisSource)&&(analysisPerformance==='all'||v.performance.code===analysisPerformance)).sort((a,b)=>b.views-a.views).slice(0,80).map(v=>({name:v.name,brand:v.brand,activity:v.activity,source:v.source,channel:v.channel,platform:v.platform,views:v.hasViews?v.views:null})) };
+}
+async function generateMarketingAiReport() {
+  if (marketingAiPending) return;
+  const metrics=marketingAiInput();
+  if (!metrics.videos.length) { showToast('Add measured video data before requesting AI analysis.'); return; }
+  marketingAiPending=true; marketingAiReport=null; renderAnalysisPages();
+  const fingerprint=JSON.stringify(metrics);
+  try {
+    const result=await new Promise((resolve,reject)=>{
+      const channel=new MessageChannel();
+      const timeout=setTimeout(()=>{channel.port1.close();reject(new Error('AI report timed out. Try again later.'));},38_000);
+      channel.port1.onmessage=event=>{clearTimeout(timeout);channel.port1.close();resolve(event.data);};
+      window.parent.postMessage({type:'content-pulse:marketing-ai',metrics},'*',[channel.port2]);
+    });
+    marketingAiReport={...result,fingerprint};
+  } catch(error) { marketingAiReport={error:error.message,fingerprint}; }
+  finally { marketingAiPending=false;renderAnalysisPages(); }
+}
 const ANALYSIS_TEMPLATES = { studio: { label: 'Studio · teal', colors: ['#10b981','#06b6d4','#f59e0b','#3b82f6','#94a3b8'], fill: '#06b6d440' }, editorial: { label: 'Editorial · warm', colors: ['#426e53','#2d7981','#c57b2a','#aa9039','#90927c'], fill: '#426e5324' }, signal: { label: 'Signal · coral', colors: ['#ff6348','#8b5cf6','#3985ea','#10b981','#94a3b8'], fill: '#ff63482a' } };
 function setAnalysisTemplate(value) {
   if (!Object.hasOwn(ANALYSIS_TEMPLATES, value)) return;
@@ -141,7 +164,10 @@ function renderAnalysisPages() {
     ${opportunityContent}
     <details class="an-card an-detail-table"><summary>View weekly comparison data</summary><div id="an-trend-table"></div><p class="an-footnote">Activity cohorts use current cumulative snapshots. They do not measure views gained during each week.</p></details>`;
   const statusSummary = `<article class="an-card"><div class="an-panel-head"><div><h3>Video status analysis</h3><p>Selected source and performance filter · same-week comparison across own and competitor peers</p></div></div><div class="an-status-grid">${[['high','Above benchmark'],['typical','Within range'],['low','Below benchmark'],['insufficient','Not enough data'],['missing','Missing metrics']].map(([key,label])=>`<div><span class="an-performance ${key}">${label}</span><strong>${videos.filter(v=>v.performance.code===key).length}</strong></div>`).join('')}</div><details><summary>How status is calculated</summary><p>Compare cumulative views with the median of at least five other tracked videos on the same platform and page type in this activity week. Above benchmark: at least 2× median. Below benchmark: less than 0.5× median. Within range: 0.5× to below 2×. These are dashboard comparison rules, not an industry standard or a prediction of virality. A zero median cannot produce a reliable ratio.</p><p>Missing metrics remain unavailable; genuine zero views are retained. Activity status comes from the event or competitor activity and does not mean the video is active, completed, or viral. Different post ages, budgets, and incomplete collection can affect the result.</p></details></article>`;
-  root.innerHTML = `<div class="an-report-template an-template-${templateKey}">${toolbar+stats+content+statusSummary+note}</div>`;
+  const aiInput=marketingAiInput();
+  const currentAi=marketingAiReport?.fingerprint===JSON.stringify(aiInput) ? marketingAiReport : null;
+  const aiPanel=`<article class="an-card an-ai-panel"><div class="an-panel-head"><div><span class="an-eyebrow">GEMINI / KHMER MARKETING ANALYST</span><h3>AI analysis · ការវិភាគដោយ AI</h3><p>Generate a Khmer brief, competitor comparison, creative hypotheses, hooks, and an experiment plan.</p></div><button class="an-link-button" onclick="generateMarketingAiReport()" ${marketingAiPending||!aiInput.videos.length?'disabled':''}>${marketingAiPending?'Generating…':'Generate Khmer analysis'}</button></div><p class="an-footnote">On click, up to 80 highest-viewed videos matching your filters—page names, brands, activities, sources, and views—are sent to Google Gemini. Metrics only; no video footage. AI recommendations need human review.</p>${currentAi?.error?`<p role="alert" class="an-ai-error">${escapeVideoText(currentAi.error)}</p>`:''}${currentAi?.summary?`<p class="an-note">${escapeVideoText(currentAi.model||'Gemini')} · ${escapeVideoText(currentAi.generatedAt||'')} · ${aiInput.videos.length} videos analyzed</p><div class="an-ai-output">${escapeVideoText(currentAi.summary)}</div>`:''}</article>`;
+  root.innerHTML = `<div class="an-report-template an-template-${templateKey}">${toolbar+stats+aiPanel+content+statusSummary+note}</div>`;
 
   function donut(id, labels, values) {
     if (!window.Chart) return;
