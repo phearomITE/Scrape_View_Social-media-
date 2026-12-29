@@ -249,9 +249,26 @@ function analysisCard(label, value, helper) {
   return `<article class="an-card an-stat"><span>${label}</span><strong>${value}</strong><small>${helper}</small></article>`;
 }
 let showAllPosts = false;
+let showDisabledPosts = false;
 const refreshingPosts = new Set();
 const refreshMessages = new Map();
 let displayedPosts = [];
+
+function updateAnalysisCreativeFormat(index, value) {
+  const video = displayedPosts[index]?.original;
+  if (!video) return;
+  video.creativeFormat = value || '';
+  saveState();
+  renderAll();
+}
+
+function toggleAnalysisPostDisabled(index) {
+  const video = displayedPosts[index]?.original;
+  if (!video) return;
+  video.disabled = !video.disabled;
+  saveState();
+  renderAll();
+}
 
 async function refreshAnalysisPost(index) {
   const video = displayedPosts[index]?.original;
@@ -285,18 +302,18 @@ function statusDetail(video) {
 }
 
 function analysisRows(videos) {
-  const total = videos.reduce((sum, video) => sum + video.views, 0);
-  displayedPosts = videos.slice().sort((a,b) => b.views - a.views).slice(0, showAllPosts ? videos.length : 5);
-  return displayedPosts.map((v, i) => `<tr>
-    <td>${i+1}</td><td><strong>${escapeVideoText(v.name || 'Unnamed page')}</strong><small>${escapeVideoText(v.activity || 'Untitled activity')}</small></td>
+  const active = videos.filter(v => !v.disabled);
+  const total = active.reduce((sum, video) => sum + video.views, 0);
+  const visible = showDisabledPosts ? videos : active;
+  displayedPosts = visible.slice().sort((a,b) => b.views - a.views).slice(0, showAllPosts ? visible.length : 5);
+  return displayedPosts.map((v, i) => `<tr class="${v.disabled ? 'is-disabled' : ''}">
+    <td>${i+1}</td><td><strong>${escapeVideoText(v.name || 'Unnamed page')}</strong><small>${escapeVideoText(v.activity || 'Untitled activity')}${v.disabled ? ' · Disabled' : ''}</small></td>
     <td>${escapeVideoText(v.brand || '—')}</td><td><span class="an-tag ${v.source}">${v.source === 'own' ? 'Own' : 'Competitor'}</span></td>
-    <td>${escapeVideoText(v.platform)}</td><td>${escapeVideoText(v.channel)}<small>${escapeVideoText(v.format)}${v.creativeFormat ? ' · ' + escapeVideoText(v.creativeFormat) : ''}</small></td><td class="an-number">${v.hasViews ? formatExact(v.views) : '—'}<small>${total && v.hasViews ? (100*v.views/total).toFixed(1)+'% of views' : ''}</small></td>
+    <td>${escapeVideoText(v.platform)}</td><td>${escapeVideoText(v.channel)}<small>${escapeVideoText(v.format)}</small><select class="an-inline-select" aria-label="Creative format" onchange="updateAnalysisCreativeFormat(${i}, this.value)"><option value="">+ Tag creative format</option>${CREATIVE_FORMATS.map(fmt=>`<option value="${escapeVideoText(fmt)}" ${v.creativeFormat===fmt?'selected':''}>${escapeVideoText(fmt)}</option>`).join('')}</select></td><td class="an-number">${v.hasViews ? formatExact(v.views) : '—'}<small>${total && v.hasViews && !v.disabled ? (100*v.views/total).toFixed(1)+'% of views' : ''}</small></td>
     <td class="an-number">${v.performance.rate === null ? '—' : v.performance.rate.toFixed(2)+'%'}<small>${v.performance.counts.join(', ') || 'Refresh for metrics'}</small></td>
     <td><span class="an-performance ${v.performance.code}">${v.performance.label}</span><small>${statusDetail(v)}</small></td>
     <td>${v.performance.momentum === 'Pending' ? (v.history?.length >= 3 ? 'No comparable speed' : (v.history?.length || (v.scrapedAt ? 1 : 0)) + ' of 3 readings') : v.performance.momentum}<small>${v.performance.speed === null ? 'Need 2 readings' : formatExact(Math.round(v.performance.speed))+' views/h'}</small></td>
-    <td>${v.history?.length ? `<details><summary>History</summary>${v.history.map(item=>`<small>${escapeVideoText(item.at)} · ${formatExact(item.views)} views · ${escapeVideoText(item.classification?.label || 'Baseline')} · ${escapeVideoText(item.classification?.momentum || '')}</small>`).join('')}</details>` : ''}${v.url ? `<a href="${escapeVideoText(v.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>
-      <button class="an-refresh" onclick="refreshAnalysisPost(${i})" ${refreshingPosts.has(v.original)?'disabled':''}>${refreshingPosts.has(v.original)?'Refreshing…':'Refresh'}</button>
-      <small role="status">${escapeVideoText(refreshMessages.get(v.original) || '')}</small>` : '—'}</td></tr>`).join('') || '<tr><td colspan="11" class="an-empty">No tracked videos match these filters.</td></tr>';
+    <td>${v.history?.length ? `<details><summary>History</summary>${v.history.map(item=>`<small>${escapeVideoText(item.at)} · ${formatExact(item.views)} views · ${escapeVideoText(item.classification?.label || 'Baseline')} · ${escapeVideoText(item.classification?.momentum || '')}</small>`).join('')}</details>` : ''}${v.url ? `<a href="${escapeVideoText(v.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>` : '—'}<div class="an-row-actions">${v.url ? `<button class="an-refresh" onclick="refreshAnalysisPost(${i})" ${refreshingPosts.has(v.original)?'disabled':''}>${refreshingPosts.has(v.original)?'Refreshing…':'Refresh'}</button>` : ''}<button class="an-toggle-btn" onclick="toggleAnalysisPostDisabled(${i})">${v.disabled ? 'Enable' : 'Disable'}</button></div><small role="status">${escapeVideoText(refreshMessages.get(v.original) || '')}</small></td></tr>`).join('') || '<tr><td colspan="11" class="an-empty">No tracked videos match these filters.</td></tr>';
 }
 function analysisTable(videos) {
   return `<div class="an-scroll"><table class="an-table"><thead><tr><th>#</th><th>Page / activity</th><th>Brand</th><th>Source</th><th>Platform</th><th>Page type</th><th>Views</th><th>Eng. rate</th><th>Status</th><th>Momentum</th><th>Link</th></tr></thead><tbody>${analysisRows(videos)}</tbody></table></div>`;
@@ -320,7 +337,9 @@ function renderAnalysisPages() {
   const template = ANALYSIS_TEMPLATES[templateKey];
   const colors = template.colors;
   const model = selectedAnalysisModel();
-  const videos = model.videos.filter(v => (analysisSource === 'all' || v.source === analysisSource) && (analysisPerformance === 'all' || v.performance.code === analysisPerformance));
+  const allMatching = model.videos.filter(v => (analysisSource === 'all' || v.source === analysisSource) && (analysisPerformance === 'all' || v.performance.code === analysisPerformance));
+  const disabledCount = allMatching.filter(v => v.disabled).length;
+  const videos = allMatching.filter(v => !v.disabled);
   const activities = model.activities.filter(v => analysisSource === 'all' || v.source === analysisSource);
   const views = videos.reduce((sum,v) => sum+v.views,0);
   const measuredCount = videos.filter(v=>v.hasViews).length;
@@ -345,17 +364,17 @@ function renderAnalysisPages() {
       <article class="an-card an-trend-panel"><div class="an-panel-head"><div><h3>Weekly video performance trend</h3><p>Cumulative recorded views by activity week · ${analysisWeeks} weeks · source filter only</p></div><select class="an-chip" aria-label="Trend comparison window" onchange="setAnalysisWeeks(this.value)">${[6,7,10].map(n=>`<option value="${n}" ${analysisWeeks===n?'selected':''}>${n} weeks</option>`).join('')}</select></div><div class="an-chart an-chart-wide"><canvas id="an-trend-chart" aria-label="Recorded views by activity week" role="img"></canvas></div><div id="an-trend-summary" class="an-chart-footer"></div></article>
       <article class="an-card an-platform-panel"><h3>Platform share</h3><p>Distribution of recorded views · selected week</p><div class="an-donut-wrap"><div class="an-chart"><canvas id="an-platform-chart" aria-label="Platform share of views" role="img"></canvas></div><div class="an-donut-center"><strong>${formatViews(views)}</strong><span>TRACKED VIEWS</span></div></div><div class="an-platform-legend">${platforms.map((r,i)=>`<div><span><i style="background:${colors[i%colors.length]}"></i>${escapeVideoText(r.label)}</span><strong>${formatViews(r.views)}</strong><b>${views ? Math.round(r.views/views*100) : 0}%</b></div>`).join('') || '<p>No platform data for this selection.</p>'}</div></article>
 
-      <article class="an-card an-assets-panel"><div class="an-panel-head"><div><h3>${'Top performing campaign posts'}</h3><p>Ranked by cumulative views · ${videos.length} tracked videos · Refresh uses one video lookup</p></div><button class="an-link-button" onclick="showAllPosts=!showAllPosts;renderAnalysisPages()">${showAllPosts?'Show top 5':'View all ('+videos.length+')'}</button></div>${analysisTable(videos)}<div class="an-chart-footer"><span>Leading page: <strong>${escapeVideoText(leader?.name || '—')}</strong></span><span>Recorded views: <strong>${formatViews(leader?.views||0)}</strong></span></div></article>
-      <article class="an-card an-format-panel"><h3>Page type &amp; content format efficiency</h3><p>Average recorded views per video</p>${efficiency.map((r,i)=>`<div class="an-efficiency-row"><div><strong>${escapeVideoText(r.label)}</strong><b>${r.videos ? formatViews(r.average) : '—'}</b></div><progress max="${maxAverage}" value="${r.average}" style="--an-bar-color:${colors[i%colors.length]}"></progress><small>${r.videos} tracked videos</small></div>`).join('')}<div class="an-format-sub"><h4>Platform formats (Layer 1)</h4>${analysisGroup(videos, 'format').map(r=>`<div class="an-efficiency-row"><div><strong>${escapeVideoText(r.label)}</strong><b>${r.measured ? formatViews(Math.round(r.views/r.measured)) : '—'}</b></div><small>${r.videos} videos · ${formatViews(r.views)} views</small></div>`).join('') || '<p class="an-footnote">No platform formats yet.</p>'}<h4>Creative formats (Layer 2)</h4>${analysisGroup(videos.filter(v=>v.creativeFormat), 'creativeFormat').map(r=>`<div class="an-efficiency-row"><div><strong>${escapeVideoText(r.label)}</strong><b>${r.measured ? formatViews(Math.round(r.views/r.measured)) : '—'}</b></div><small>${r.videos} videos · ${formatViews(r.views)} views</small></div>`).join('') || '<p class="an-footnote">Tag Creative Format in Edit video to compare creative styles.</p>'}</div></article>
+      <article class="an-card an-assets-panel"><div class="an-panel-head"><div><h3>${'Top performing campaign posts'}</h3><p>Ranked by cumulative views · ${videos.length} active videos${disabledCount ? ` · ${disabledCount} disabled` : ''} · Instant inline format &amp; status updates</p></div><div class="an-controls">${disabledCount ? `<button class="an-link-button" onclick="showDisabledPosts=!showDisabledPosts;renderAnalysisPages()">${showDisabledPosts?'Hide disabled':'Show disabled ('+disabledCount+')'}</button>` : ''}<button class="an-link-button" onclick="showAllPosts=!showAllPosts;renderAnalysisPages()">${showAllPosts?'Show top 5':'View all ('+(showDisabledPosts?allMatching.length:videos.length)+')'}</button></div></div>${analysisTable(allMatching)}<div class="an-chart-footer"><span>Leading page: <strong>${escapeVideoText(leader?.name || '—')}</strong></span><span>Recorded views: <strong>${formatViews(leader?.views||0)}</strong></span></div></article>
     </div>
     <div class="an-summary-strip"><span>Own share of tracked views <strong>${ownShare===null?'—':ownShare+'%'}</strong></span><span>Leading platform <strong>${escapeVideoText(platformLeader?.label||'—')}</strong></span><span>Leading page type <strong>${escapeVideoText(channelLeader?.label||'—')}</strong></span></div>`;
+  const formatCard = `<article class="an-card"><h3>Page type &amp; content format efficiency</h3><p>Average recorded views per video</p>${efficiency.map((r,i)=>`<div class="an-efficiency-row"><div><strong>${escapeVideoText(r.label)}</strong><b>${r.videos ? formatViews(r.average) : '—'}</b></div><progress max="${maxAverage}" value="${r.average}" style="--an-bar-color:${colors[i%colors.length]}"></progress><small>${r.videos} tracked videos</small></div>`).join('')}<div class="an-format-sub"><div><h4>Platform formats (Layer 1)</h4>${analysisGroup(videos, 'format').map(r=>`<div class="an-efficiency-row"><div><strong>${escapeVideoText(r.label)}</strong><b>${r.measured ? formatViews(Math.round(r.views/r.measured)) : '—'}</b></div><small>${r.videos} videos · ${formatViews(r.views)} views</small></div>`).join('') || '<p class="an-footnote">No platform formats yet.</p>'}</div><div><h4>Creative formats (Layer 2)</h4>${analysisGroup(videos.filter(v=>v.creativeFormat), 'creativeFormat').map(r=>`<div class="an-efficiency-row"><div><strong>${escapeVideoText(r.label)}</strong><b>${r.measured ? formatViews(Math.round(r.views/r.measured)) : '—'}</b></div><small>${r.videos} videos · ${formatViews(r.views)} views</small></div>`).join('') || '<p class="an-footnote">Tag Creative Format inline in the table above to compare creative styles.</p>'}</div></div></article>`;
   const statusSummary = `<article class="an-card"><h3>Video status analysis</h3>
     <div class="an-status-grid">${Object.entries(levels).map(([key,label])=>`<div><span class="an-performance ${key}">${label}</span><strong>${videos.filter(v=>v.performance.code===key).length}</strong></div>`).join('')}</div>
     <details><summary>How status is calculated</summary>
     <p>PI compares views against a tiered benchmark: (1) 5+ peers from the same account, platform, format, page type &amp; age group; if fewer exist, it expands transparently to (2) same account &amp; platform (3+), (3) same platform &amp; age group (3+), (4) same platform (3+), or (5) campaign cohort (3+) and records the benchmark source.</p>
     <p>Viral requires PI ≥ 500% &amp; Views ≥ 100K (TikTok) or PI ≥ 300% &amp; Views ≥ 50K (Facebook/YouTube), plus velocity ≥ 2× peer speed and ER ≥ 2% (when engagement is available). Trending requires PI ≥ 150%, Views ≥ 10K, and velocity acceleration ≥ +50%. Hot starts at PI ≥ 200% &amp; Views ≥ 10K, High Performing at 150%, Average at 80%, Low Performing at 50%, and lower scores are Underperforming.</p>
     <p>Two readings give views per hour. Three give momentum. Engagement rate uses available interactions divided by views. The table lists the included metrics.</p></details></article>`;
-  root.innerHTML = `<div class="an-report-template an-template-${templateKey}">${toolbar+stats+content+statusSummary+note}</div>`;
+  root.innerHTML = `<div class="an-report-template an-template-${templateKey}">${toolbar+stats+content}<div class="an-bottom-grid">${formatCard+statusSummary}</div>${note}</div>`;
 
   function donut(id, labels, values) {
     if (!window.Chart) return;
