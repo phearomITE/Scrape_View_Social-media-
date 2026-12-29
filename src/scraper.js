@@ -1650,12 +1650,23 @@ export async function scrapeViaScrapeCreators(classified, { apiKey, videoMetrics
         views = stats.play_count ?? stats.playCount ?? video.views;
         creator = video.author?.nickname || video.author?.unique_id || video.author?.uniqueId;
       }
+      const post = data.data?.xdt_shortcode_media ?? data.aweme_detail ?? data.post ?? data.video ?? data.data ?? data;
+      const stats = post.statistics ?? post.stats ?? post;
+      const metric = value => value != null && String(value).trim() && Number.isSafeInteger(Number(value)) && Number(value) >= 0 ? Number(value) : null;
+      const engagement = {
+        likes: metric(stats.digg_count ?? stats.like_count ?? stats.likeCount ?? stats.likes ?? stats.reaction_count ?? post.edge_media_preview_like?.count),
+        comments: metric(stats.comment_count ?? stats.commentCount ?? stats.comments ?? post.edge_media_to_comment?.count),
+        shares: metric(stats.share_count ?? stats.shareCount ?? stats.shares),
+        saves: metric(stats.collect_count ?? stats.save_count ?? stats.saves),
+        postedAt: normalizePostedAt(post.create_time ?? post.taken_at_timestamp ?? post.publishDate ?? post.publishedAt ?? post.creation_time ?? post.postedAt)
+      };
       const count = String(views ?? '').trim();
       if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?(?:\s*[KMB])?$/i.test(count)) {
         return { error: true, message: 'ScrapeCreators did not return a public view count. You can enter it manually.' };
       }
       return {
         platform,
+        ...engagement,
         views: parseCompactNumber(count),
         creator: typeof creator === 'string' ? creator.trim().slice(0, 160) : '',
         scrapedAt: new Date().toISOString()

@@ -33,27 +33,27 @@ test('video performance uses five other comparable peers and exact threshold bou
   const context = vm.createContext({});
   vm.runInContext(fs.readFileSync(new URL('../client/content-pulse/analysis.js', import.meta.url), 'utf8'), context);
   const classify = (views, count = 5) => {
-    context.target = { views, hasViews: true, weekKey: '2026-52', platform: 'Facebook', channel: 'Brand Page' };
-    context.peers = Array.from({ length: count }, () => ({ ...context.target, views: 100 }));
+    context.target = { views, hasViews: true, weekKey: '2026-52', platform: 'Facebook', channel: 'Brand Page', name:'Page', url:'target', postedAt:'2026-12-20', scrapedAt:'2026-12-21' };
+    context.peers = Array.from({ length: count }, (_,i) => ({ ...context.target, url:String(i), views: 100 }));
     return JSON.parse(vm.runInContext('JSON.stringify(classifyVideoPerformance(target, [target, ...peers]))', context));
   };
-  assert.equal(classify(200).code, 'high');
-  assert.equal(classify(199).code, 'typical');
-  assert.equal(classify(50).code, 'typical');
-  assert.equal(classify(49).code, 'low');
-  assert.equal(classify(0).code, 'low');
+  assert.equal(classify(200).code, 'hot');
+  assert.equal(classify(199).code, 'high');
+  assert.equal(classify(50).code, 'low');
+  assert.equal(classify(49).code, 'under');
+  assert.equal(classify(0).code, 'under');
   assert.equal(classify(1000, 4).code, 'insufficient');
   context.target.hasViews = false;
   assert.equal(vm.runInContext('classifyVideoPerformance(target, peers).code', context), 'missing');
 });
 
-test('performance ignores other platforms, page types, and weeks, and handles zero benchmarks', () => {
-  const context = vm.createContext({ target: { views: 100, hasViews: true, platform: 'Facebook', channel: 'Brand Page', weekKey: '2026-52' } });
+test('performance ignores other platforms, page types, and ages, and handles zero benchmarks', () => {
+  const context = vm.createContext({ target: { views: 100, hasViews: true, platform: 'Facebook', channel: 'Brand Page', weekKey: '2026-52', name:'Page',url:'target',postedAt:'2026-12-20',scrapedAt:'2026-12-21' } });
   vm.runInContext(fs.readFileSync(new URL('../client/content-pulse/analysis.js', import.meta.url), 'utf8'), context);
-  assert.equal(vm.runInContext("classifyVideoPerformance(target, Array.from({length:5},()=>({...target, weekKey:'2026-51'}))).code", context), 'insufficient');
-  assert.equal(vm.runInContext("classifyVideoPerformance(target, Array.from({length:5},()=>({...target, platform:'TikTok'}))).code", context), 'insufficient');
-  assert.equal(vm.runInContext("classifyVideoPerformance(target, Array.from({length:5},()=>({...target, channel:'Artist / KOL'}))).code", context), 'insufficient');
-  assert.equal(vm.runInContext("classifyVideoPerformance(target, Array.from({length:5},()=>({...target, views:0}))).label", context), 'No positive benchmark');
+  assert.equal(vm.runInContext("classifyVideoPerformance(target, Array.from({length:5},(_,i)=>({...target,url:String(i), postedAt:'2026-11-01'}))).code", context), 'insufficient');
+  assert.equal(vm.runInContext("classifyVideoPerformance(target, Array.from({length:5},(_,i)=>({...target,url:String(i), platform:'TikTok'}))).code", context), 'insufficient');
+  assert.equal(vm.runInContext("classifyVideoPerformance(target, Array.from({length:5},(_,i)=>({...target,url:String(i), channel:'Artist / KOL'}))).code", context), 'insufficient');
+  assert.equal(vm.runInContext("classifyVideoPerformance(target, Array.from({length:5},(_,i)=>({...target,url:String(i), views:0}))).label", context), 'Not enough data');
 });
 
 test('consolidated marketing analysis renders all templates without duplicated pages or unavailable panels', () => {
@@ -87,4 +87,19 @@ test('consolidated marketing analysis renders all templates without duplicated p
     assert.doesNotMatch(node(`view-${view}`).innerHTML, /<th>Activity status<\/th>/);
   }
   }
+});
+test('hourly readings calculate velocity, growth and acceleration independently of the benchmark', () => {
+  const context = vm.createContext({});
+  vm.runInContext(fs.readFileSync(new URL('../client/content-pulse/analysis.js', import.meta.url), 'utf8'), context);
+  const result = vm.runInContext(`(() => {
+    const video = {hasViews:true, name:'Page', url:'main', platform:'TikTok', channel:'Brand Page', postedAt:'2026-12-20T07:00:00Z'};
+    [10000,15000,24000,38000].forEach((views,i)=>recordPerformance(video,{views,scrapedAt:'2026-12-20T'+String(8+i).padStart(2,'0')+':00:00Z',likes:3800}));
+    const peers = Array.from({length:5},(_,i)=>({...video,url:String(i),views:10000,history:[{views:5000,at:'2026-12-20T10:00:00Z'},{views:10000,at:'2026-12-20T11:00:00Z'}]}));
+    return classifyVideoPerformance(video,peers);
+  })()`, context);
+  assert.equal(result.speed,14000);
+  assert.equal(result.growth.toFixed(2),'58.33');
+  assert.equal(result.rate,10);
+  assert.equal(result.label,'Viral');
+  assert.equal(result.momentum,'Accelerating');
 });

@@ -886,6 +886,13 @@
               </button>
             </div>
           </div>
+          <label id="publication-field" hidden class="block text-xs">Published (Cambodia time)
+            <input id="video-published" type="datetime-local" class="ml-2 rounded-lg border p-2" />
+            <span class="ml-2">Format</span>
+            <select id="video-format" class="rounded-lg border p-2">
+              <option>Video</option><option>Reel</option><option>Short</option><option>Live</option>
+            </select>
+          </label>
           <p id="video-metrics-status" role="status" class="text-xs text-slate-600">Paste one or multiple public video links (one per line) and click Scrape Video Metrics to fetch &amp; save automatically.</p>
         </form>
 
@@ -1265,7 +1272,8 @@
 
     function saveState() {
       try {
-        window.parent.postMessage({ type: 'content-pulse:save', state: JSON.stringify(appState) }, '*');
+        archivePerformance();
+        window.parent.postMessage({ type: 'content-pulse:save' , state: JSON.stringify(appState) }, '*');
       } catch (e) {
         console.error('Error saving data:', e);
       }
@@ -2940,7 +2948,7 @@
             if ((!appState.events.includes(row) && !appState.competitors.includes(row)) ||
                 row.videos?.[channel] !== list || !list.includes(video) || publicVideoUrl(video.url) !== url ||
                 !Number.isSafeInteger(metrics?.views) || metrics.views < 0) return;
-            video.views = metrics.views;
+            recordPerformance(video, metrics);
             video.scrapedAt = metrics.scrapedAt || new Date().toISOString();
             if (metrics.scrapeSource) video.scrapeSource = metrics.scrapeSource;
             updated++;
@@ -3058,14 +3066,15 @@
                 ? m.views
                 : Math.max(0, Number(fallbackViewsRaw) || 0);
               const creatorName = String(m.creator || '').trim() || fallbackName || `${plat} Page`;
-              entity.videos[drawerContext.channel].push({
+              entity.videos[drawerContext.channel].push(recordPerformance({
                 name: creatorName,
                 views: viewsNum,
+                format: /shorts\//i.test(url) ? "Short" : /reel\//i.test(url) ? "Reel" : "Video",
                 platform: plat,
                 url,
                 scrapeSource: m.scrapeSource || 'scrapecreators',
                 scrapedAt: m.scrapedAt || new Date().toISOString()
-              });
+              }, m));
               addedCount++;
             } else {
               failedUrls.push({ url, reason: res.reason?.message || 'Scrape failed' });
@@ -3135,6 +3144,19 @@
         videoData.scrapedAt = fetchedVideoMetrics.scrapedAt;
       }
 
+      const previous = entity.videos[drawerContext.channel][editIdx];
+      if (previous?.url === url) {
+        videoData.history = previous.history;
+        videoData.postedAt = previous.postedAt;
+      }
+      if (fetchedVideoMetrics?.url === url && fetchedVideoMetrics.views === videoData.views) {
+        recordPerformance(videoData, fetchedVideoMetrics);
+      } else if (previous?.views !== videoData.views || previous?.url !== url) {
+        recordPerformance(videoData, { views: videoData.views });
+      }
+      videoData.format = document.getElementById('video-format').value;
+      const published = document.getElementById('video-published').value;
+      if (published) videoData.postedAt = new Date(published+'+07:00').toISOString();
       entity.videos[drawerContext.channel][editIdx] = videoData;
       showToast('បានកែប្រែព័ត៌មានវីដេអូ!');
 
@@ -3163,6 +3185,10 @@
       document.getElementById('video-edit-index').value = index;
       document.getElementById('video-name').value = v.name;
       document.getElementById('video-views').value = v.views;
+      document.getElementById('publication-field').hidden = false;
+      document.getElementById('video-format').value = v.format || 'Video';
+      document.getElementById('video-published').value = Number.isFinite(Date.parse(v.postedAt))
+        ? new Date(Date.parse(v.postedAt)+25200000).toISOString().slice(0,16) : '';
       document.getElementById('video-platform').value = v.platform || 'Facebook';
       document.getElementById('video-url').value = v.url;
       const submitBtn = document.getElementById('btn-submit-video');
@@ -3185,6 +3211,8 @@
     function resetVideoForm() {
       videoFormVersion++;
       fetchedVideoMetrics = null;
+      document.getElementById('publication-field').hidden = true;
+      document.getElementById('video-published').value = '';
       setVideoLookupPending(false);
       document.getElementById('video-metrics-status').textContent = 'Paste one or multiple public video links (one per line) and click Scrape Video Metrics to fetch & save automatically.';
       document.getElementById('video-item-form').reset();
