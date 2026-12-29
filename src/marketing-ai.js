@@ -1,5 +1,5 @@
 const requests = new Map();
-export const DEFAULT_MARKETING_MODEL = 'gemini-3.8-flash';
+export const DEFAULT_MARKETING_MODEL = 'gemini-3.5-flash-lite';
 
 export function normalizeMarketingInput(body) {
   if (!Array.isArray(body?.videos) || !body.videos.length || body.videos.length > 80) return null;
@@ -42,14 +42,19 @@ export async function generateMarketingAnalysis(env, body, owner, fetcher = fetc
     const response = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY.trim() },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: instruction }] }, contents: [{ role: 'user', parts: [{ text: JSON.stringify(input) }] }], generationConfig: { temperature: .3, maxOutputTokens: 2500 } }),
-      signal: AbortSignal.timeout(30_000)
+      signal: AbortSignal.timeout(60_000)
     });
-    if (!response.ok) return { status: response.status === 429 ? 429 : 502, error: response.status === 429 ? 'Gemini quota or rate limit reached. Try again later.' : 'Gemini could not generate the report. Check the Worker key and model configuration.' };
+    if (!response.ok) {
+      const failure = await response.json().catch(()=>null);
+      const providerCode = /^[A-Z_]+$/.test(failure?.error?.status || '') ? failure.error.status : 'UNKNOWN';
+      const reasons = (failure?.error?.details || []).map(detail=>detail.reason).filter(reason=>typeof reason==='string' && /^[A-Z_]+$/.test(reason)).slice(0,3);
+      return { status: response.status === 429 ? 429 : 502, providerStatus: response.status, providerCode, reasons, error: response.status === 429 ? 'Gemini quota or rate limit reached. Try again later.' : response.status >= 500 ? 'Gemini is temporarily unavailable. Please retry later.' : `Gemini rejected the request (${response.status}, ${providerCode}). Check model access and key permissions.` };
+    }
     const data = await response.json();
     const summary = data.candidates?.[0]?.content?.parts?.filter(part=>!part.thought && typeof part.text==='string').map(part=>part.text).join('\n').trim().slice(0,12000);
     if (!summary) return { status: 502, error: 'Gemini returned no report. Try again later.' };
     return { status: 200, summary, provider: 'Google Gemini', model, generatedAt: new Date().toISOString(), totals: input.totals };
-  } catch {
-    return { status: 502, error: 'Gemini request failed or timed out. Please try again later.' };
+  } catch (error) {
+    return { status: 502, error: error.name === 'TimeoutError' ? 'Gemini took too long to respond. Try a smaller selection.' : 'Connection to Gemini failed. Please try again later.' };
   }
 }

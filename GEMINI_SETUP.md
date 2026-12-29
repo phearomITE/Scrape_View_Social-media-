@@ -12,9 +12,13 @@ npx wrangler secret put GEMINI_API_KEY
 
 Paste the replacement only into Wrangler's secret prompt. Do not paste it in chat, put it in wrangler.jsonc, or commit it. This command updates the deployed Worker.
 
-The configured Worker is `dashboard`. The default model is `gemini-3.8-flash`; override `GEMINI_MODEL` with a supported model identifier in Worker environment variables if required by your account.
+The configured Worker is `dashboard`. The default model is `gemini-3.5-flash-lite`; override `GEMINI_MODEL` with a supported model identifier in Worker environment variables if required by your account.
+
+The production secret has been configured. A live report request returned HTTP 200 with Khmer text using the default model. Gemini 3.8 Flash previously returned provider 503 UNAVAILABLE for generation, so the integration uses Flash-Lite.
 
 GET `/api/content-pulse/marketing-analysis` reports whether the secret is configured; it never returns the key. Configuration status alone does not prove that the account has model access or quota. Verify generation in Marketing Analysis after setup.
+
+GET `/api/content-pulse/marketing-analysis?check=1` additionally checks the configured model metadata endpoint. A successful check proves metadata access only; use report generation to verify inference access. Provider 503 errors are temporary availability errors; 429 indicates a provider quota/rate limit or the workspace cooldown.
 
 ## Scope and limits
 

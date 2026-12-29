@@ -333,7 +333,18 @@ export default {
       }
 
       if (pathname === '/api/content-pulse/marketing-analysis') {
-        if (method === 'GET') return jsonResponse({ configured: Boolean(env.GEMINI_API_KEY?.trim()), model: env.GEMINI_MODEL || DEFAULT_MARKETING_MODEL });
+        if (method === 'GET') {
+          const model = env.GEMINI_MODEL || DEFAULT_MARKETING_MODEL;
+          if (searchParams.get('check') === '1' && env.GEMINI_API_KEY?.trim()) {
+            try {
+              const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}`, { headers: { 'x-goog-api-key': env.GEMINI_API_KEY.trim() }, signal: AbortSignal.timeout(12_000) });
+              return jsonResponse({ configured: true, model, reachable: true, providerStatus: response.status, modelAccessible: response.ok });
+            } catch (error) {
+              return jsonResponse({ configured: true, model, reachable: false, reason: error.name === 'TimeoutError' ? 'Provider connection timed out.' : 'Provider connection failed.' });
+            }
+          }
+          return jsonResponse({ configured: Boolean(env.GEMINI_API_KEY?.trim()), model });
+        }
         if (method === 'POST') {
           if (Number(request.headers.get('Content-Length')) > 100000) return jsonResponse({ error: 'Report input is too large.' }, 413);
           const raw = await request.text();

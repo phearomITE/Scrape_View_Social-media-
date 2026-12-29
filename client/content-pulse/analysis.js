@@ -46,7 +46,7 @@ async function generateMarketingAiReport() {
   try {
     const result=await new Promise((resolve,reject)=>{
       const channel=new MessageChannel();
-      const timeout=setTimeout(()=>{channel.port1.close();reject(new Error('AI report timed out. Try again later.'));},38_000);
+      const timeout=setTimeout(()=>{channel.port1.close();reject(new Error('AI report timed out. Try again later.'));},75_000);
       channel.port1.onmessage=event=>{clearTimeout(timeout);channel.port1.close();resolve(event.data);};
       window.parent.postMessage({type:'content-pulse:marketing-ai',metrics},'*',[channel.port2]);
     });

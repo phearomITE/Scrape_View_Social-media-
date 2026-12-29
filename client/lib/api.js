@@ -83,7 +83,7 @@ export function generateCompetitorSummary(metrics) {
 }
 export function generateMarketingAi(metrics) {
   return requestJson('/api/content-pulse/marketing-analysis', {
-    method: 'POST', signal: AbortSignal.timeout(35_000), body: JSON.stringify(metrics)
+    method: 'POST', signal: AbortSignal.timeout(70_000), body: JSON.stringify(metrics)
   });
 }
 
