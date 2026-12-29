@@ -582,45 +582,37 @@ function renderAnalysisPages() {
     <div class="an-kpi-item"><span class="an-kpi-dot is-amber">★</span><div><div class="an-kpi-top"><strong>${hotViralCount}</strong><span>Hot / Viral Posts</span></div><div class="an-kpi-sub">${videos.length} active videos · ${activities.length} campaigns</div></div></div>
   </div>`;
 
-  // Brand Performance Scorecard (Executive Scorecard Table)
-  const brandMap = new Map();
-  videos.forEach(v => {
-    const key = `${v.brand || 'Unassigned'}||${v.source}`;
-    const row = brandMap.get(key) || { brand: v.brand || 'Unassigned', source: v.source, posts: 0, views: 0, pis: [], ers: [] };
-    row.posts++;
-    row.views += v.views;
-    if (v.performance.ratio !== null) row.pis.push(v.performance.ratio * 100);
-    if (v.performance.rate !== null) row.ers.push(v.performance.rate);
-    brandMap.set(key, row);
-  });
-  const brandRows = [...brandMap.values()].sort((a, b) => b.views - a.views);
-  const maxBrandViews = Math.max(1, ...brandRows.map(r => r.views));
+  // Brand Performance Scorecard (Split Own vs Competitor — Brand | Total Views | Posts)
   const prevBrandViews = new Map();
   prevVideos.forEach(v => {
     const key = `${v.brand || 'Unassigned'}||${v.source}`;
     prevBrandViews.set(key, (prevBrandViews.get(key) || 0) + v.views);
   });
-  const scorecardCard = `<article class="an-card an-scorecard-card">
-    <div class="an-panel-head"><div><h3>Brand Performance Scorecard</h3><p>Cross-brand view volume, performance index, engagement quality &amp; week-over-week growth</p></div><span class="an-report-badge">${brandRows.length} ACTIVE BRANDS</span></div>
-    <div class="an-scroll"><table class="an-table an-scorecard-table"><thead><tr><th>Brand</th><th>Total Views</th><th>Posts</th><th>Avg / Video</th><th>Performance Score</th><th>Avg Eng. Rate</th><th>Share of Views</th></tr></thead><tbody>${brandRows.map(r => {
-      const avgV = r.posts ? Math.round(r.views / r.posts) : 0;
-      const avgPi = r.pis.length ? Math.round(r.pis.reduce((a, b) => a + b, 0) / r.pis.length) : null;
-      const avgBrandEr = r.ers.length ? (r.ers.reduce((a, b) => a + b, 0) / r.ers.length) : null;
-      const sharePct = views ? (r.views / views) * 100 : 0;
-      const barPct = Math.max(4, Math.round((r.views / maxBrandViews) * 100));
-      const piCls = avgPi === null ? 'is-neutral' : avgPi >= 150 ? 'is-good' : avgPi >= 80 ? 'is-mid' : 'is-low';
-      const prevV = prevBrandViews.get(`${r.brand}||${r.source}`) || 0;
+  const buildScorecardTable = (list, sourceKind) => {
+    const map = new Map();
+    list.forEach(v => {
+      const brand = v.brand || 'Unassigned';
+      const row = map.get(brand) || { brand, posts: 0, views: 0 };
+      row.posts++;
+      row.views += v.views;
+      map.set(brand, row);
+    });
+    const rows = [...map.values()].sort((a, b) => b.views - a.views);
+    const maxV = Math.max(1, ...rows.map(r => r.views));
+    return `<div class="an-scroll"><table class="an-table an-scorecard-table"><thead><tr><th>Brand</th><th>Total Views</th><th>Posts</th></tr></thead><tbody>${rows.map(r => {
+      const barPct = Math.max(4, Math.round((r.views / maxV) * 100));
+      const prevV = prevBrandViews.get(`${r.brand}||${sourceKind}`) || 0;
       return `<tr>
-        <td><div class="an-sc-brand"><strong>${escapeVideoText(r.brand)}</strong><span class="an-tag ${r.source}">${r.source === 'own' ? 'Own' : 'Competitor'}</span></div></td>
-        <td><div class="an-sc-bar-cell"><div class="an-sc-bar-track"><div class="an-sc-bar-fill ${r.source}" style="width:${barPct}%"></div></div><strong class="an-number">${formatViews(r.views)}</strong>${deltaBadge(r.views, prevV)}</div></td>
+        <td><strong>${escapeVideoText(r.brand)}</strong></td>
+        <td><div class="an-sc-bar-cell"><div class="an-sc-bar-track"><div class="an-sc-bar-fill ${sourceKind}" style="width:${barPct}%"></div></div><strong class="an-number">${formatViews(r.views)}</strong>${deltaBadge(r.views, prevV)}</div></td>
         <td class="an-number">${r.posts}</td>
-        <td class="an-number">${formatViews(avgV)}</td>
-        <td><span class="an-pi-pill ${piCls}">${avgPi === null ? '—' : avgPi + '%'}</span></td>
-        <td class="an-number">${avgBrandEr === null ? '—' : avgBrandEr.toFixed(2) + '%'}</td>
-        <td class="an-number">${sharePct.toFixed(1)}%</td>
       </tr>`;
-    }).join('') || '<tr><td colspan="7" class="an-empty">No brand data in this selection.</td></tr>'}</tbody></table></div>
-  </article>`;
+    }).join('') || '<tr><td colspan="3" class="an-empty">No brand data in this selection.</td></tr>'}</tbody></table></div>`;
+  };
+  const scorecardCard = `<div class="an-mid-bento">
+    <article class="an-card an-scorecard-card"><div class="an-panel-head"><div><h3>Brand Performance Scorecard · Own</h3><p>Own brand view volume &amp; post count</p></div><span class="an-tag own">Own</span></div>${buildScorecardTable(ownVideos, 'own')}</article>
+    <article class="an-card an-scorecard-card"><div class="an-panel-head"><div><h3>Brand Performance Scorecard · Competitor</h3><p>Competitor brand view volume &amp; post count</p></div><span class="an-tag competitor">Competitor</span></div>${buildScorecardTable(compVideos, 'competitor')}</article>
+  </div>`;
 
   const note = '<p class="an-note">Coverage: browser-saved ContentPulse activities. Views are cumulative snapshots, not unique reach or views gained during the week. Missing videos and duplicate cross-posting can affect comparisons.</p>';
   const efficiency = CHANNELS.map(channel => {
