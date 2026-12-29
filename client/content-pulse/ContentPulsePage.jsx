@@ -121,13 +121,13 @@ export default function ContentPulsePage({ view, onViewChange, ownerEmail, brigh
 
   return (
     <motion.div
-      initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+      initial={reduceMotion ? false : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: reduceMotion ? 0 : 0.24, ease: 'easeOut' }}
+      transition={{ duration: reduceMotion ? 0 : 0.22, ease: 'easeOut' }}
+      className="-mx-3 -mt-2 sm:-mx-4"
     >
-      <p className="mb-2 text-[11px] text-slate-500 dark:text-slate-400">ContentPulse events and brands are saved in this browser. Link Extractor posts and usage reports are stored on the server.</p>
       {storageError && (
-        <p role="alert" className="mb-2 text-sm text-rose-600">
+        <p role="alert" className="mx-4 mb-2 text-sm text-rose-600">
           ContentPulse could not save your changes to this browser.
         </p>
       )}
@@ -137,7 +137,7 @@ export default function ContentPulsePage({ view, onViewChange, ownerEmail, brigh
         sandbox="allow-scripts allow-forms allow-downloads allow-popups allow-popups-to-escape-sandbox"
         srcDoc={documentHtml}
         onLoad={showSelectedView}
-        className="block h-[calc(100dvh-7rem)] min-h-[25rem] w-full rounded-2xl border border-slate-200 bg-[#f4f7f5] shadow-sm dark:border-white/10 sm:h-[calc(100dvh-8rem)]"
+        className="block h-[calc(100dvh-5.25rem)] min-h-[28rem] w-full border-0 bg-[#f8fafc]"
       />
     </motion.div>
   );
