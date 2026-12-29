@@ -29,22 +29,23 @@ test('analysis retains genuine zero views and handles empty datasets', () => {
   assert.equal(result.views, 0);
 });
 
-test('video performance uses tiered benchmarks and exact threshold boundaries', () => {
+test('video performance uses V2 production rules, view floors, ER guard, and tiered benchmarks', () => {
   const context = vm.createContext({});
   vm.runInContext(fs.readFileSync(new URL('../client/content-pulse/analysis.js', import.meta.url), 'utf8'), context);
-  const classify = (views, count = 5) => {
+  const classify = (views, count = 5, baseViews = 10000) => {
     context.target = { views, hasViews: true, weekKey: '2026-52', platform: 'Facebook', channel: 'Brand Page', name:'Page', url:'target', postedAt:'2026-12-20', scrapedAt:'2026-12-21' };
-    context.peers = Array.from({ length: count }, (_,i) => ({ ...context.target, url:String(i), views: 100 }));
+    context.peers = Array.from({ length: count }, (_,i) => ({ ...context.target, url:String(i), views: baseViews }));
     return JSON.parse(vm.runInContext('JSON.stringify(classifyVideoPerformance(target, [target, ...peers]))', context));
   };
-  assert.equal(classify(200).code, 'hot');
-  assert.equal(classify(200).benchmarkSource, 'Same account · same age');
-  assert.equal(classify(199).code, 'high');
-  assert.equal(classify(50).code, 'low');
-  assert.equal(classify(49).code, 'under');
+  assert.equal(classify(20000).code, 'hot');
+  assert.equal(classify(20000).benchmarkSource, 'Same account · same age');
+  assert.equal(classify(19999).code, 'high');
+  assert.equal(classify(200, 5, 100).code, 'high'); // below 10K Hot floor -> High Performing
+  assert.equal(classify(5000).code, 'low');
+  assert.equal(classify(4999).code, 'under');
   assert.equal(classify(0).code, 'under');
-  assert.equal(classify(200, 3).benchmarkSource, 'Same account · platform');
-  assert.equal(classify(1000, 2).code, 'insufficient');
+  assert.equal(classify(20000, 3).benchmarkSource, 'Same account · platform');
+  assert.equal(classify(100000, 2).code, 'insufficient');
   context.target.hasViews = false;
   assert.equal(vm.runInContext('classifyVideoPerformance(target, peers).code', context), 'missing');
 });
@@ -90,18 +91,26 @@ test('consolidated marketing analysis renders all templates without duplicated p
   }
   }
 });
-test('hourly readings calculate velocity, growth and acceleration independently of the benchmark', () => {
+test('hourly readings calculate velocity, growth, acceleration, and V2 Viral guards', () => {
   const context = vm.createContext({});
   vm.runInContext(fs.readFileSync(new URL('../client/content-pulse/analysis.js', import.meta.url), 'utf8'), context);
   const result = vm.runInContext(`(() => {
     const video = {hasViews:true, name:'Page', url:'main', platform:'TikTok', channel:'Brand Page', postedAt:'2026-12-20T07:00:00Z'};
-    [10000,15000,24000,38000].forEach((views,i)=>recordPerformance(video,{views,scrapedAt:'2026-12-20T'+String(8+i).padStart(2,'0')+':00:00Z',likes:3800}));
-    const peers = Array.from({length:5},(_,i)=>({...video,url:String(i),views:10000,history:[{views:5000,at:'2026-12-20T10:00:00Z'},{views:10000,at:'2026-12-20T11:00:00Z'}]}));
+    [40000,55000,76000,110000].forEach((views,i)=>recordPerformance(video,{views,scrapedAt:'2026-12-20T'+String(8+i).padStart(2,'0')+':00:00Z',likes:11000}));
+    const peers = Array.from({length:5},(_,i)=>({...video,url:String(i),views:20000,history:[{views:15000,at:'2026-12-20T10:00:00Z'},{views:20000,at:'2026-12-20T11:00:00Z'}]}));
     return classifyVideoPerformance(video,peers);
   })()`, context);
-  assert.equal(result.speed,14000);
-  assert.equal(result.growth.toFixed(2),'58.33');
+  assert.equal(result.speed,34000);
+  assert.equal(result.growth.toFixed(2),'44.74');
   assert.equal(result.rate,10);
   assert.equal(result.label,'Viral');
   assert.equal(result.momentum,'Accelerating');
+
+  const lowErBoosted = vm.runInContext(`(() => {
+    const video = {hasViews:true, name:'Page', url:'boosted', platform:'TikTok', channel:'Brand Page', postedAt:'2026-12-20T07:00:00Z'};
+    [40000,55000,76000,110000].forEach((views,i)=>recordPerformance(video,{views,scrapedAt:'2026-12-20T'+String(8+i).padStart(2,'0')+':00:00Z',likes:500}));
+    const peers = Array.from({length:5},(_,i)=>({...video,url:String(i),views:20000,history:[{views:15000,at:'2026-12-20T10:00:00Z'},{views:20000,at:'2026-12-20T11:00:00Z'}]}));
+    return classifyVideoPerformance(video,peers);
+  })()`, context);
+  assert.equal(lowErBoosted.label,'Trending'); // blocked from Viral because ER < 2%
 });

@@ -105,9 +105,16 @@ function classifyVideoPerformance(video, cohort) {
   const baseline = speeds.length >= 3 ? medianOf(speeds) : null;
   const velocityRatio = baseline > 0 && metrics.speed !== null ? metrics.speed/baseline : null;
   const ratio = video.views/median;
-  const code = ratio >= 3 && (velocityRatio !== null ? velocityRatio >= 2 : metrics.change >= 50) ? 'viral' :
-    ratio >= 1.5 && metrics.change >= 50 ? 'trending' :
-    ratio >= 2 ? 'hot' : ratio >= 1.5 ? 'high' : ratio >= .8 ? 'typical' : ratio >= .5 ? 'low' : 'under';
+  const isTikTok = String(video.platform || '').toLowerCase() === 'tiktok';
+  const viralPi = isTikTok ? 5 : 3;
+  const viralMinViews = isTikTok ? 100000 : 50000;
+  const hotMinViews = 10000;
+  const erOkForViral = metrics.rate === null || metrics.rate >= 2;
+  const velocityOkForViral = velocityRatio !== null ? velocityRatio >= 2 : metrics.change >= 50;
+  const code = ratio >= viralPi && video.views >= viralMinViews && velocityOkForViral && erOkForViral ? 'viral' :
+    ratio >= 1.5 && video.views >= hotMinViews && metrics.change >= 50 ? 'trending' :
+    ratio >= 2 && video.views >= hotMinViews ? 'hot' :
+    ratio >= 1.5 ? 'high' : ratio >= .8 ? 'typical' : ratio >= .5 ? 'low' : 'under';
   return result(code, unique.length, median, ratio, velocityRatio, benchmarkSource);
 }
 function buildAnalysisModel(own, competitors, reference) {
@@ -328,7 +335,7 @@ function renderAnalysisPages() {
     <div class="an-status-grid">${Object.entries(levels).map(([key,label])=>`<div><span class="an-performance ${key}">${label}</span><strong>${videos.filter(v=>v.performance.code===key).length}</strong></div>`).join('')}</div>
     <details><summary>How status is calculated</summary>
     <p>PI compares views against a tiered benchmark: (1) 5+ peers from the same account, platform, format, page type &amp; age group; if fewer exist, it expands transparently to (2) same account &amp; platform (3+), (3) same platform &amp; age group (3+), (4) same platform (3+), or (5) campaign cohort (3+) and records the benchmark source.</p>
-    <p>Viral requires PI ≥ 300% and at least twice peer velocity. Trending requires PI ≥ 150% and velocity growth ≥ 50%. Hot starts at 200%, High Performing at 150%, Average at 80%, Low Performing at 50%. Lower scores are Underperforming.</p>
+    <p>Viral requires PI ≥ 500% &amp; Views ≥ 100K (TikTok) or PI ≥ 300% &amp; Views ≥ 50K (Facebook/YouTube), plus velocity ≥ 2× peer speed and ER ≥ 2% (when engagement is available). Trending requires PI ≥ 150%, Views ≥ 10K, and velocity acceleration ≥ +50%. Hot starts at PI ≥ 200% &amp; Views ≥ 10K, High Performing at 150%, Average at 80%, Low Performing at 50%, and lower scores are Underperforming.</p>
     <p>Two readings give views per hour. Three give momentum. Engagement rate uses available interactions divided by views. The table lists the included metrics.</p></details></article>`;
   root.innerHTML = `<div class="an-report-template an-template-${templateKey}">${toolbar+stats+content+statusSummary+note}</div>`;
 
