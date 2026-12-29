@@ -250,9 +250,184 @@ function analysisCard(label, value, helper) {
 }
 let showAllPosts = false;
 let showDisabledPosts = false;
+let editingAudience = false;
 const refreshingPosts = new Set();
 const refreshMessages = new Map();
 let displayedPosts = [];
+
+function getAudienceStore() {
+  if (!appState.audienceInsights || typeof appState.audienceInsights !== 'object') {
+    appState.audienceInsights = {};
+  }
+  return appState.audienceInsights;
+}
+
+function getActiveAudienceKey() {
+  const brand = typeof appState.selectedBrand === 'string' && appState.selectedBrand && appState.selectedBrand !== 'ALL'
+    ? appState.selectedBrand
+    : 'ALL';
+  return brand;
+}
+
+function getActiveAudienceData() {
+  const store = getAudienceStore();
+  return store[getActiveAudienceKey()] || null;
+}
+
+function toggleAudienceEditor() {
+  editingAudience = !editingAudience;
+  renderAnalysisPages();
+}
+
+function saveAudienceData(event) {
+  event.preventDefault();
+  const form = event.target;
+  const readPct = name => {
+    const raw = form.elements[name]?.value;
+    if (raw === '' || raw == null) return null;
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= 0 && n <= 100 ? Number(n.toFixed(1)) : null;
+  };
+  const payload = {
+    age18_24: readPct('age18_24'),
+    age25_34: readPct('age25_34'),
+    age35_44: readPct('age35_44'),
+    age45_plus: readPct('age45_plus'),
+    positive: readPct('positive'),
+    neutral: readPct('neutral'),
+    negative: readPct('negative'),
+    sourceNote: String(form.elements.sourceNote?.value || '').trim().slice(0, 120),
+    updatedAt: new Date().toISOString()
+  };
+  getAudienceStore()[getActiveAudienceKey()] = payload;
+  editingAudience = false;
+  saveState();
+  if (typeof showToast === 'function') showToast('Audience & Sentiment data saved!');
+  renderAnalysisPages();
+}
+
+function clearAudienceData() {
+  delete getAudienceStore()[getActiveAudienceKey()];
+  editingAudience = false;
+  saveState();
+  renderAnalysisPages();
+}
+
+function importAudienceCsv(input) {
+  const file = input?.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const text = String(reader.result || '');
+    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const parsed = { age18_24: null, age25_34: null, age35_44: null, age45_plus: null, positive: null, neutral: null, negative: null, sourceNote: `Imported from ${file.name}`.slice(0, 120), updatedAt: new Date().toISOString() };
+    const extractNum = line => {
+      const m = line.match(/(\d+(?:\.\d+)?)\s*%?/g);
+      if (!m || !m.length) return null;
+      const last = Number(m[m.length - 1].replace('%', ''));
+      return Number.isFinite(last) && last >= 0 && last <= 100 ? Number(last.toFixed(1)) : null;
+    };
+    for (const line of lines) {
+      const low = line.toLowerCase();
+      if (/18\s*[-–]\s*24/.test(low)) parsed.age18_24 = extractNum(line);
+      else if (/25\s*[-–]\s*34/.test(low)) parsed.age25_34 = extractNum(line);
+      else if (/35\s*[-–]\s*44/.test(low)) parsed.age35_44 = extractNum(line);
+      else if (/45\s*\+|45\s*[-–]\s*54|55\s*\+/.test(low)) parsed.age45_plus = Number(((parsed.age45_plus || 0) + (extractNum(line) || 0)).toFixed(1));
+      else if (/positive/.test(low)) parsed.positive = extractNum(line);
+      else if (/neutral/.test(low)) parsed.neutral = extractNum(line);
+      else if (/negative/.test(low)) parsed.negative = extractNum(line);
+    }
+    getAudienceStore()[getActiveAudienceKey()] = parsed;
+    editingAudience = false;
+    saveState();
+    if (typeof showToast === 'function') showToast('Studio CSV imported!');
+    renderAnalysisPages();
+  };
+  reader.readAsText(file);
+  input.value = '';
+}
+
+function renderAudienceSentimentCard() {
+  const key = getActiveAudienceKey();
+  const data = getActiveAudienceData();
+  const label = key === 'ALL' ? 'All CMFB Brands' : key;
+  const ageRows = [
+    { label: '18–24 (Gen Z)', val: data?.age18_24, color: '#10b981' },
+    { label: '25–34 (Millennial)', val: data?.age25_34, color: '#06b6d4' },
+    { label: '35–44', val: data?.age35_44, color: '#3b82f6' },
+    { label: '45+', val: data?.age45_plus, color: '#94a3b8' }
+  ];
+  const hasAge = ageRows.some(r => Number.isFinite(r.val));
+  const hasSentiment = Number.isFinite(data?.positive) || Number.isFinite(data?.neutral) || Number.isFinite(data?.negative);
+  const posPct = Number.isFinite(data?.positive) ? data.positive : 0;
+  const dashLen = 125.66;
+  const dashOffset = dashLen - (dashLen * Math.min(100, Math.max(0, posPct)) / 100);
+
+  if (editingAudience) {
+    return `<article class="an-card an-audience-card">
+      <div class="an-panel-head">
+        <div><h3>Audience &amp; Sentiment</h3><p>Enter real Studio % for ${escapeVideoText(label)}</p></div>
+        <button type="button" class="an-toggle-btn" onclick="toggleAudienceEditor()">Cancel</button>
+      </div>
+      <form class="an-aud-form" onsubmit="saveAudienceData(event)">
+        <span class="an-sub-label">AGE DEMOGRAPHICS (%)</span>
+        <div class="an-aud-inputs">
+          <label>18–24 (Gen Z)<input name="age18_24" type="number" step="0.1" min="0" max="100" value="${data?.age18_24 ?? ''}" placeholder="e.g. 52" /></label>
+          <label>25–34 (Millennial)<input name="age25_34" type="number" step="0.1" min="0" max="100" value="${data?.age25_34 ?? ''}" placeholder="e.g. 34" /></label>
+          <label>35–44<input name="age35_44" type="number" step="0.1" min="0" max="100" value="${data?.age35_44 ?? ''}" placeholder="e.g. 10" /></label>
+          <label>45+<input name="age45_plus" type="number" step="0.1" min="0" max="100" value="${data?.age45_plus ?? ''}" placeholder="e.g. 4" /></label>
+        </div>
+        <span class="an-sub-label">BRAND SENTIMENT INDEX (%)</span>
+        <div class="an-aud-inputs an-aud-inputs-3">
+          <label>Positive<input name="positive" type="number" step="0.1" min="0" max="100" value="${data?.positive ?? ''}" placeholder="e.g. 91" /></label>
+          <label>Neutral<input name="neutral" type="number" step="0.1" min="0" max="100" value="${data?.neutral ?? ''}" placeholder="e.g. 6" /></label>
+          <label>Negative<input name="negative" type="number" step="0.1" min="0" max="100" value="${data?.negative ?? ''}" placeholder="e.g. 3" /></label>
+        </div>
+        <label class="an-aud-note-field">Source note<input name="sourceNote" type="text" value="${escapeVideoText(data?.sourceNote || 'Meta Business Suite / TikTok Studio')}" placeholder="e.g. Meta Business Suite · Dec 2026" /></label>
+        <div class="an-aud-actions">
+          <button type="submit" class="an-btn-primary">Save Studio Data</button>
+          ${data ? '<button type="button" class="an-toggle-btn" onclick="clearAudienceData()">Clear</button>' : ''}
+        </div>
+      </form>
+    </article>`;
+  }
+
+  return `<article class="an-card an-audience-card">
+    <div class="an-panel-head">
+      <div><h3>Audience &amp; Sentiment</h3><p>Demographic Breakdown &amp; Brand Perception · ${escapeVideoText(label)}</p></div>
+      <div class="an-aud-head-btns">
+        <label class="an-refresh an-csv-label">Import CSV<input type="file" accept=".csv,.txt" hidden onchange="importAudienceCsv(this)" /></label>
+        <button type="button" class="an-refresh" onclick="toggleAudienceEditor()">${data ? 'Edit' : '+ Studio Data'}</button>
+      </div>
+    </div>
+    <div class="an-aud-section">
+      <span class="an-sub-label">AGE DEMOGRAPHICS</span>
+      ${hasAge ? ageRows.map(r => `<div class="an-age-row">
+        <span class="an-age-name">${r.label}</span>
+        <div class="an-age-track"><div class="an-age-fill" style="width:${Number.isFinite(r.val)?r.val:0}%;background:${r.color}"></div></div>
+        <strong class="an-age-pct">${Number.isFinite(r.val) ? r.val + '%' : '—'}</strong>
+      </div>`).join('') : `<p class="an-aud-empty">No Studio age data recorded yet. Click <strong>+ Studio Data</strong> or <strong>Import CSV</strong> from Meta Business Suite, TikTok Studio, or YouTube Studio (100% free &amp; real).</p>`}
+    </div>
+    <div class="an-aud-section an-sentiment-block">
+      <span class="an-sub-label">BRAND SENTIMENT INDEX</span>
+      ${hasSentiment ? `<div class="an-sentiment-wrap">
+        <div class="an-gauge-box">
+          <svg viewBox="0 0 100 58" class="an-gauge-svg" aria-label="Positive sentiment gauge">
+            <path d="M 10 50 A 40 40 0 0 1 90 50" fill="none" stroke="#e2e8f0" stroke-width="9" stroke-linecap="round" />
+            <path d="M 10 50 A 40 40 0 0 1 90 50" fill="none" stroke="#10b981" stroke-width="9" stroke-linecap="round" stroke-dasharray="${dashLen}" stroke-dashoffset="${dashOffset.toFixed(2)}" />
+          </svg>
+          <div class="an-gauge-text"><strong>${Math.round(posPct)}%</strong><span>POSITIVE</span></div>
+        </div>
+        <div class="an-sentiment-legend">
+          <div><span><i style="background:#10b981"></i>Positive Sentiment</span><b>${Number.isFinite(data?.positive)?data.positive+'%':'—'}</b></div>
+          <div><span><i style="background:#94a3b8"></i>Neutral / Queries</span><b>${Number.isFinite(data?.neutral)?data.neutral+'%':'—'}</b></div>
+          <div><span><i style="background:#f43f5e"></i>Negative Feedback</span><b>${Number.isFinite(data?.negative)?data.negative+'%':'—'}</b></div>
+        </div>
+      </div>` : `<p class="an-aud-empty">Add Positive / Neutral / Negative % in <strong>+ Studio Data</strong> to render the Brand Sentiment gauge.</p>`}
+      ${data?.sourceNote ? `<p class="an-footnote">${escapeVideoText(data.sourceNote)}</p>` : ''}
+    </div>
+  </article>`;
+}
 
 function updateAnalysisCreativeFormat(index, value) {
   const video = displayedPosts[index]?.original;
@@ -359,22 +534,35 @@ function renderAnalysisPages() {
   }).sort((a,b)=>b.average-a.average);
   const maxAverage=Math.max(1,...efficiency.map(r=>r.average));
   const ownShare=model.views ? Math.round(model.ownViews/model.views*100) : null;
-  const content = `<div class="an-board-heading"><div><h2>Marketing performance · big picture</h2><p>Selected source · ${escapeVideoText(week.fullTitle)} · measured views and video coverage</p></div><span class="an-report-badge">MARKETING INTELLIGENCE</span></div>
-    <div class="an-reference-grid">
-      <article class="an-card an-trend-panel"><div class="an-panel-head"><div><h3>Weekly video performance trend</h3><p>Cumulative recorded views by activity week · ${analysisWeeks} weeks · source filter only</p></div><select class="an-chip" aria-label="Trend comparison window" onchange="setAnalysisWeeks(this.value)">${[6,7,10].map(n=>`<option value="${n}" ${analysisWeeks===n?'selected':''}>${n} weeks</option>`).join('')}</select></div><div class="an-chart an-chart-wide"><canvas id="an-trend-chart" aria-label="Recorded views by activity week" role="img"></canvas></div><div id="an-trend-summary" class="an-chart-footer"></div></article>
-      <article class="an-card an-platform-panel"><h3>Platform share</h3><p>Distribution of recorded views · selected week</p><div class="an-donut-wrap"><div class="an-chart"><canvas id="an-platform-chart" aria-label="Platform share of views" role="img"></canvas></div><div class="an-donut-center"><strong>${formatViews(views)}</strong><span>TRACKED VIEWS</span></div></div><div class="an-platform-legend">${platforms.map((r,i)=>`<div><span><i style="background:${colors[i%colors.length]}"></i>${escapeVideoText(r.label)}</span><strong>${formatViews(r.views)}</strong><b>${views ? Math.round(r.views/views*100) : 0}%</b></div>`).join('') || '<p>No platform data for this selection.</p>'}</div></article>
-
+  const formatRows = [
+    ...analysisGroup(videos, 'format').map(r => ({ ...r, layer: 'Platform' })),
+    ...analysisGroup(videos.filter(v => v.creativeFormat), 'creativeFormat').map(r => ({ ...r, layer: 'Creative' }))
+  ];
+  const maxFormatAvg = Math.max(1, ...formatRows.map(r => (r.measured ? Math.round(r.views / r.measured) : 0)));
+  const audienceCard = renderAudienceSentimentCard();
+  const content = `<div class="an-board-heading"><div><h2>Marketing performance · big picture</h2><p>Selected source · ${escapeVideoText(week.fullTitle)} · measured views, formats, and real Studio demographics</p></div><span class="an-report-badge">MARKETING INTELLIGENCE</span></div>
+    <div class="an-top-bento">
+      <article class="an-card an-trend-panel"><div class="an-panel-head"><div><h3>Weekly video performance trend</h3><p>Cumulative recorded views · ${analysisWeeks} weeks · source filter only</p></div><select class="an-chip" aria-label="Trend comparison window" onchange="setAnalysisWeeks(this.value)">${[6,7,10].map(n=>`<option value="${n}" ${analysisWeeks===n?'selected':''}>${n} weeks</option>`).join('')}</select></div><div class="an-chart an-chart-wide"><canvas id="an-trend-chart" aria-label="Recorded views by activity week" role="img"></canvas></div><div id="an-trend-summary" class="an-chart-footer"></div></article>
+      <article class="an-card an-platform-panel"><h3>Platform share</h3><p>Views by social network · selected week</p><div class="an-donut-wrap"><div class="an-chart"><canvas id="an-platform-chart" aria-label="Platform share of views" role="img"></canvas></div><div class="an-donut-center"><strong>${formatViews(views)}</strong><span>TRACKED VIEWS</span></div></div><div class="an-platform-legend">${platforms.map((r,i)=>`<div><span><i style="background:${colors[i%colors.length]}"></i>${escapeVideoText(r.label)}</span><strong>${formatViews(r.views)}</strong><b>${views ? Math.round(r.views/views*100) : 0}%</b></div>`).join('') || '<p>No platform data for this selection.</p>'}</div></article>
+      <article class="an-card an-formats-card"><h3>Content Formats</h3><p>Average views per video · Layer 1 &amp; Layer 2</p><div class="an-format-bars">${formatRows.slice(0, 6).map((r, i) => {
+        const avg = r.measured ? Math.round(r.views / r.measured) : 0;
+        const pct = Math.max(4, Math.round((avg / maxFormatAvg) * 100));
+        return `<div class="an-fmt-bar-row"><div class="an-fmt-bar-head"><strong>${escapeVideoText(r.label)}</strong><b>${formatViews(avg)}</b></div><div class="an-age-track"><div class="an-age-fill" style="width:${pct}%;background:${colors[i % colors.length]}"></div></div><small>${r.layer} · ${r.videos} videos</small></div>`;
+      }).join('') || '<p class="an-aud-empty">Add videos and tag Creative Formats to compare performance.</p>'}</div></article>
+    </div>
+    <div class="an-main-bento">
       <article class="an-card an-assets-panel"><div class="an-panel-head"><div><h3>${'Top performing campaign posts'}</h3><p>Ranked by cumulative views · ${videos.length} active videos${disabledCount ? ` · ${disabledCount} disabled` : ''} · Instant inline format &amp; status updates</p></div><div class="an-controls">${disabledCount ? `<button class="an-link-button" onclick="showDisabledPosts=!showDisabledPosts;renderAnalysisPages()">${showDisabledPosts?'Hide disabled':'Show disabled ('+disabledCount+')'}</button>` : ''}<button class="an-link-button" onclick="showAllPosts=!showAllPosts;renderAnalysisPages()">${showAllPosts?'Show top 5':'View all ('+(showDisabledPosts?allMatching.length:videos.length)+')'}</button></div></div>${analysisTable(allMatching)}<div class="an-chart-footer"><span>Leading page: <strong>${escapeVideoText(leader?.name || '—')}</strong></span><span>Recorded views: <strong>${formatViews(leader?.views||0)}</strong></span></div></article>
+      ${audienceCard}
     </div>
     <div class="an-summary-strip"><span>Own share of tracked views <strong>${ownShare===null?'—':ownShare+'%'}</strong></span><span>Leading platform <strong>${escapeVideoText(platformLeader?.label||'—')}</strong></span><span>Leading page type <strong>${escapeVideoText(channelLeader?.label||'—')}</strong></span></div>`;
-  const formatCard = `<article class="an-card"><h3>Page type &amp; content format efficiency</h3><p>Average recorded views per video</p>${efficiency.map((r,i)=>`<div class="an-efficiency-row"><div><strong>${escapeVideoText(r.label)}</strong><b>${r.videos ? formatViews(r.average) : '—'}</b></div><progress max="${maxAverage}" value="${r.average}" style="--an-bar-color:${colors[i%colors.length]}"></progress><small>${r.videos} tracked videos</small></div>`).join('')}<div class="an-format-sub"><div><h4>Platform formats (Layer 1)</h4>${analysisGroup(videos, 'format').map(r=>`<div class="an-efficiency-row"><div><strong>${escapeVideoText(r.label)}</strong><b>${r.measured ? formatViews(Math.round(r.views/r.measured)) : '—'}</b></div><small>${r.videos} videos · ${formatViews(r.views)} views</small></div>`).join('') || '<p class="an-footnote">No platform formats yet.</p>'}</div><div><h4>Creative formats (Layer 2)</h4>${analysisGroup(videos.filter(v=>v.creativeFormat), 'creativeFormat').map(r=>`<div class="an-efficiency-row"><div><strong>${escapeVideoText(r.label)}</strong><b>${r.measured ? formatViews(Math.round(r.views/r.measured)) : '—'}</b></div><small>${r.videos} videos · ${formatViews(r.views)} views</small></div>`).join('') || '<p class="an-footnote">Tag Creative Format inline in the table above to compare creative styles.</p>'}</div></div></article>`;
+  const pageTypeCard = `<article class="an-card"><h3>Page type efficiency</h3><p>Average recorded views per video by channel</p>${efficiency.map((r,i)=>`<div class="an-efficiency-row"><div><strong>${escapeVideoText(r.label)}</strong><b>${r.videos ? formatViews(r.average) : '—'}</b></div><progress max="${maxAverage}" value="${r.average}" style="--an-bar-color:${colors[i%colors.length]}"></progress><small>${r.videos} tracked videos</small></div>`).join('')}</article>`;
   const statusSummary = `<article class="an-card"><h3>Video status analysis</h3>
     <div class="an-status-grid">${Object.entries(levels).map(([key,label])=>`<div><span class="an-performance ${key}">${label}</span><strong>${videos.filter(v=>v.performance.code===key).length}</strong></div>`).join('')}</div>
     <details><summary>How status is calculated</summary>
     <p>PI compares views against a tiered benchmark: (1) 5+ peers from the same account, platform, format, page type &amp; age group; if fewer exist, it expands transparently to (2) same account &amp; platform (3+), (3) same platform &amp; age group (3+), (4) same platform (3+), or (5) campaign cohort (3+) and records the benchmark source.</p>
     <p>Viral requires PI ≥ 500% &amp; Views ≥ 100K (TikTok) or PI ≥ 300% &amp; Views ≥ 50K (Facebook/YouTube), plus velocity ≥ 2× peer speed and ER ≥ 2% (when engagement is available). Trending requires PI ≥ 150%, Views ≥ 10K, and velocity acceleration ≥ +50%. Hot starts at PI ≥ 200% &amp; Views ≥ 10K, High Performing at 150%, Average at 80%, Low Performing at 50%, and lower scores are Underperforming.</p>
     <p>Two readings give views per hour. Three give momentum. Engagement rate uses available interactions divided by views. The table lists the included metrics.</p></details></article>`;
-  root.innerHTML = `<div class="an-report-template an-template-${templateKey}">${toolbar+stats+content}<div class="an-bottom-grid">${formatCard+statusSummary}</div>${note}</div>`;
+  root.innerHTML = `<div class="an-report-template an-template-${templateKey}">${toolbar+stats+content}<div class="an-bottom-grid">${pageTypeCard+statusSummary}</div>${note}</div>`;
 
   function donut(id, labels, values) {
     if (!window.Chart) return;
