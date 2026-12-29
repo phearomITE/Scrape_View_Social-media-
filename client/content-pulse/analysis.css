@@ -87,5 +87,12 @@
 .an-action-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
 .an-action-grid .an-card { border-radius:7px; padding:14px; }.an-action-grid h3 { font-size:12px; margin-top:7px; }.an-action-grid p { font-size:10px; }
 .an-detail-table summary { font-size:11px; font-weight:700; cursor:pointer; }
+.an-performance { display:inline-block; white-space:nowrap; padding:4px 8px; font-size:9px; border-radius:999px; background:#eff2f5; color:#677587; font-weight:700; }
+.an-performance.high { background:#dff8ec; color:#14805a; }.an-performance.typical { background:#e7f4fc; color:#28799e; }.an-performance.low { background:#fff0df; color:#ad6920; }.an-performance.missing { background:#ffebef; color:#ac415c; }
+.an-status-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; margin:13px 0; }
+.an-status-grid > div { display:grid; justify-items:start; gap:8px; border:1px solid var(--cp-line); border-radius:8px; padding:12px; }.an-status-grid strong { font-size:23px; font-variant-numeric:tabular-nums; }
+.an-card details summary { font-size:11px; color:var(--cp-brand); cursor:pointer; }
+@media(max-width:900px) { .an-status-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:400px) { .an-status-grid { grid-template-columns:1fr; } }
 @media(max-width:1200px) { .an-reference-grid { grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); }.an-audience-panel { grid-column:2;grid-row:2; }.an-assets-panel { grid-column:1; grid-row:2 / span 2; }.an-format-panel { grid-column:2; }.an-action-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:760px) { .an-reference-grid { grid-template-columns:1fr; }.an-reference-grid > .an-card { grid-column:auto; grid-row:auto; }.an-trend-panel .an-chart-wide { height:230px; }.an-action-grid { grid-template-columns:1fr; }.an-donut-wrap { max-width:280px; margin:auto; }.an-reference-grid .an-table { min-width:650px; }.an-report-badge { display:none; } }

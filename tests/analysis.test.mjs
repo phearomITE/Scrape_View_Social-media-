@@ -29,6 +29,33 @@ test('analysis retains genuine zero views and handles empty datasets', () => {
   assert.equal(result.views, 0);
 });
 
+test('video performance uses five other comparable peers and exact threshold boundaries', () => {
+  const context = vm.createContext({});
+  vm.runInContext(fs.readFileSync(new URL('../client/content-pulse/analysis.js', import.meta.url), 'utf8'), context);
+  const classify = (views, count = 5) => {
+    context.target = { views, hasViews: true, weekKey: '2026-52', platform: 'Facebook', channel: 'Brand Page' };
+    context.peers = Array.from({ length: count }, () => ({ ...context.target, views: 100 }));
+    return JSON.parse(vm.runInContext('JSON.stringify(classifyVideoPerformance(target, [target, ...peers]))', context));
+  };
+  assert.equal(classify(200).code, 'high');
+  assert.equal(classify(199).code, 'typical');
+  assert.equal(classify(50).code, 'typical');
+  assert.equal(classify(49).code, 'low');
+  assert.equal(classify(0).code, 'low');
+  assert.equal(classify(1000, 4).code, 'insufficient');
+  context.target.hasViews = false;
+  assert.equal(vm.runInContext('classifyVideoPerformance(target, peers).code', context), 'missing');
+});
+
+test('performance ignores other platforms, page types, and weeks, and handles zero benchmarks', () => {
+  const context = vm.createContext({ target: { views: 100, hasViews: true, platform: 'Facebook', channel: 'Brand Page', weekKey: '2026-52' } });
+  vm.runInContext(fs.readFileSync(new URL('../client/content-pulse/analysis.js', import.meta.url), 'utf8'), context);
+  assert.equal(vm.runInContext("classifyVideoPerformance(target, Array.from({length:5},()=>({...target, weekKey:'2026-51'}))).code", context), 'insufficient');
+  assert.equal(vm.runInContext("classifyVideoPerformance(target, Array.from({length:5},()=>({...target, platform:'TikTok'}))).code", context), 'insufficient');
+  assert.equal(vm.runInContext("classifyVideoPerformance(target, Array.from({length:5},()=>({...target, channel:'Artist / KOL'}))).code", context), 'insufficient');
+  assert.equal(vm.runInContext("classifyVideoPerformance(target, Array.from({length:5},()=>({...target, views:0}))).label", context), 'No positive benchmark');
+});
+
 test('all four analysis routes render an empty-data state without a chart provider', () => {
   for (const view of ['executive', 'trends', 'channels', 'ideas']) {
     const nodes = new Map();
