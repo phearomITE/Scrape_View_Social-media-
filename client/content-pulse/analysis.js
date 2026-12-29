@@ -624,7 +624,7 @@ function renderAnalysisPages() {
     }).join('') || '<tr><td colspan="4" class="an-empty">No tracked posts in this selection.</td></tr>'}</tbody></table></div>`;
   };
   const audienceCard = renderAudienceSentimentCard();
-  const content = `<article class="an-card an-trend-panel"><div class="an-panel-head"><div><h3>Weekly video performance trend</h3><p>Cumulative recorded views · ${analysisWeeks} weeks · source filter only</p></div><div class="an-trend-controls"><div class="an-seg-toggle" role="group" aria-label="Chart style"><button type="button" class="${analysisTrendMode==='area'?'is-active':''}" onclick="setAnalysisTrendMode('area')">Area</button><button type="button" class="${analysisTrendMode==='bar'?'is-active':''}" onclick="setAnalysisTrendMode('bar')">Bars</button></div><select class="an-chip" aria-label="Trend comparison window" onchange="setAnalysisWeeks(this.value)">${[6,7,10].map(n=>`<option value="${n}" ${analysisWeeks===n?'selected':''}>${n} weeks</option>`).join('')}</select></div></div><div class="an-chart an-chart-wide"><canvas id="an-trend-chart" aria-label="Recorded views by activity week" role="img"></canvas></div><div id="an-trend-summary" class="an-chart-footer"></div></article>
+  const content = `<article class="an-card an-trend-panel"><div class="an-panel-head"><div><h3>Weekly video performance trend</h3><p>Cumulative recorded views · ${analysisWeeks} weeks · source filter only</p></div><select class="an-chip" aria-label="Trend comparison window" onchange="setAnalysisWeeks(this.value)">${[6,7,10].map(n=>`<option value="${n}" ${analysisWeeks===n?'selected':''}>${n} weeks</option>`).join('')}</select></div><div class="an-chart an-chart-wide"><canvas id="an-trend-chart" aria-label="Recorded views by activity week" role="img"></canvas></div><div id="an-trend-summary" class="an-chart-footer"></div></article>
     ${scorecardCard}
     <div class="an-mid-bento">
       <article class="an-card an-platform-panel"><div class="an-panel-head"><div><h3>Platform share · Own</h3><p>Own views by social network · selected week</p></div><span class="an-tag own">Own</span></div><div class="an-donut-wrap"><div class="an-chart"><canvas id="an-platform-own-chart" aria-label="Own platform share of views" role="img"></canvas></div><div class="an-donut-center"><strong>${formatViews(ownViewsTotal)}</strong><span>OWN VIEWS</span></div></div><div class="an-platform-legend">${ownPlatforms.map((r,i)=>`<div><span><i style="background:${colors[i%colors.length]}"></i>${escapeVideoText(r.label)}</span><strong>${formatViews(r.views)}</strong><b>${ownViewsTotal ? Math.round(r.views/ownViewsTotal*100) : 0}%</b></div>`).join('') || '<p class="an-empty">No own platform views yet.</p>'}</div></article>
@@ -667,33 +667,28 @@ function renderAnalysisPages() {
       };
       const ownColor = templateKey === 'signal' ? '#ff6348' : '#059669';
       const compColor = '#f59e0b';
-      const isBar = analysisTrendMode === 'bar';
       const datasets = [
         ...(analysisSource !== 'competitor' ? [{
           label: 'Own views',
           data: series.map(r => r.own),
           borderColor: ownColor,
-          backgroundColor: isBar ? ownColor + 'cc' : makeGrad(ownColor),
-          borderWidth: isBar ? 0 : 2.5,
-          borderRadius: isBar ? 8 : 0,
-          maxBarThickness: 42,
+          backgroundColor: makeGrad(ownColor),
+          borderWidth: 2.5,
           pointRadius: 5,
           pointHoverRadius: 7,
           pointBackgroundColor: '#ffffff',
           pointBorderColor: ownColor,
           pointBorderWidth: 2.5,
-          fill: !isBar,
+          fill: true,
           tension: 0.35
         }] : []),
         ...(analysisSource !== 'own' ? [{
           label: 'Competitor views',
           data: series.map(r => r.competitor),
           borderColor: compColor,
-          backgroundColor: isBar ? compColor + 'cc' : makeGrad(compColor),
-          borderWidth: isBar ? 0 : 2.2,
-          borderDash: isBar ? [] : [5, 4],
-          borderRadius: isBar ? 8 : 0,
-          maxBarThickness: 42,
+          backgroundColor: makeGrad(compColor),
+          borderWidth: 2.2,
+          borderDash: [5, 4],
           pointRadius: 4,
           pointHoverRadius: 6,
           pointBackgroundColor: '#ffffff',
@@ -703,12 +698,36 @@ function renderAnalysisPages() {
           tension: 0.35
         }] : [])
       ];
+      const valueLabelsPlugin = {
+        id: 'anTrendValueLabels',
+        afterDatasetsDraw(chart) {
+          const { ctx: c } = chart;
+          c.save();
+          c.font = '700 11px Inter, system-ui, sans-serif';
+          c.textAlign = 'center';
+          c.textBaseline = 'bottom';
+          chart.data.datasets.forEach((ds, di) => {
+            const meta = chart.getDatasetMeta(di);
+            if (!meta || meta.hidden) return;
+            c.fillStyle = ds.borderColor || '#0f172a';
+            meta.data.forEach((pt, idx) => {
+              const val = Number(ds.data[idx]) || 0;
+              if (val <= 0) return;
+              const yOffset = di === 0 ? 10 : 24;
+              c.fillText(formatViews(val), pt.x, Math.max(14, pt.y - yOffset));
+            });
+          });
+          c.restore();
+        }
+      };
       analysisCharts.push(new Chart(canvas, {
-        type: isBar ? 'bar' : 'line',
+        type: 'line',
         data: { labels: weeks.map(w => w.label + ' · ' + w.year), datasets },
+        plugins: [valueLabelsPlugin],
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          layout: { padding: { top: 24, right: 16 } },
           interaction: { mode: 'index', intersect: false },
           scales: {
             x: { grid: { display: false }, ticks: { color: '#64748b', font: { size: 11, weight: '600' } } },
