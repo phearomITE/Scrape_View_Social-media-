@@ -93,7 +93,23 @@
 .an-status-grid > div { display:grid; justify-items:start; gap:8px; border:1px solid var(--cp-line); border-radius:8px; padding:12px; }.an-status-grid strong { font-size:23px; font-variant-numeric:tabular-nums; }
 .an-card details summary { font-size:11px; color:var(--cp-brand); cursor:pointer; }
 .an-report-template { display:grid; gap:12px; min-width:0; }
-.an-ai-panel { border-top:3px solid #4285f4; }
+.an-ai-panel {
+  margin: 14px 0;
+  padding: 14px;
+  background: var(--cp-tint);
+  border: 1px solid var(--cp-line);
+  border-radius: 12px;
+}
+.an-ai-panel .an-gemini-button {
+  background: #08634e;
+  color: white;
+  padding: 11px 16px;
+  border-radius: 9px;
+  font-size: 14px;
+}
+.an-ai-panel .an-gemini-button:hover { background: #064a3b; }
+.an-ai-panel .an-footnote { margin: 8px 0 0; }
+.an-ai-panel .an-ai-output { padding: 8px 0; font-size: 15px; }
 .an-ai-output { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.9; font-size:13px; padding:14px; background:var(--cp-tint); border-radius:9px; }
 .an-ai-error { color:#b23d4e !important; }
 .an-ai-panel button:disabled { opacity:.5; cursor:default; }
