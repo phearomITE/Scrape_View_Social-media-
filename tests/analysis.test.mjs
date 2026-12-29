@@ -57,6 +57,7 @@ test('performance ignores other platforms, page types, and weeks, and handles ze
 });
 
 test('all four analysis routes render an empty-data state without a chart provider', () => {
+  for (const template of ['studio', 'editorial', 'signal']) {
   for (const view of ['executive', 'trends', 'channels', 'ideas']) {
     const nodes = new Map();
     const node = id => {
@@ -65,7 +66,7 @@ test('all four analysis routes render an empty-data state without a chart provid
     };
     const context = vm.createContext({
       currentView: view, window: {}, document: { getElementById: node },
-      appState: { selectedWeek: '2026-52', events: [], competitors: [] },
+      appState: { selectedWeek: '2026-52', analysisTemplate: template, events: [], competitors: [] },
       CHANNELS: [{ key: 'brandPage', label: 'Brand Page' }],
       getFilteredEvents: () => [], getFilteredCompetitors: () => [],
       getWeekMetadata: () => ({ key: '2026-52', fullTitle: 'Week 52 · 2026', shortRange: 'Dec 20–26', startDate: '2026-12-20' }),
@@ -78,5 +79,8 @@ test('all four analysis routes render an empty-data state without a chart provid
     assert.match(node(`view-${view}`).innerHTML, /Week 52/);
     assert.match(node(`view-${view}`).innerHTML, /Export CSV/);
     assert.match(node(`view-${view}`).innerHTML, /cumulative snapshots/);
+    assert.ok(node(`view-${view}`).innerHTML.includes(`an-template-${template}`));
+    assert.match(node(`view-${view}`).innerHTML, /Dashboard template/);
+  }
   }
 });
