@@ -72,7 +72,8 @@ export default function App() {
   const [contentPulseView, setContentPulseView] = useState(() => {
     let saved;
     try { saved = sessionStorage.getItem('dashboard-content-view'); } catch {}
-    return ['overview', 'matrix', 'competitor', 'settings', 'executive', 'trends', 'channels', 'ideas'].includes(saved) ? saved : 'overview';
+    if (['trends', 'channels', 'ideas'].includes(saved)) return 'executive';
+    return ['overview', 'matrix', 'competitor', 'settings', 'executive'].includes(saved) ? saved : 'overview';
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);

@@ -679,9 +679,6 @@
       <!-- VIEW 4: INTERNAL & COMPETITOR BRANDS SETTINGS (ការកំណត់ Brands)       -->
       <!-- ===================================================================== -->
 <section id="view-executive" class="cp-view hidden"></section>
-<section id="view-trends" class="cp-view hidden"></section>
-<section id="view-channels" class="cp-view hidden"></section>
-<section id="view-ideas" class="cp-view hidden"></section>
       <section id="view-settings" class="cp-view hidden space-y-6">
         
         <div class="cp-settings-toolbar">
@@ -1359,10 +1356,7 @@
           title: 'Competitor Intelligence',
           subtitle: 'សកម្មភាព និងលទ្ធផលប្រចាំសប្តាហ៍របស់ដៃគូ'
         },
-        executive: { title: 'Executive Summary', subtitle: 'Own and competitor performance · selected reporting week' },
-        trends: { title: 'Performance Trends', subtitle: 'Recorded video views by assigned activity week' },
-        channels: { title: 'Channel & Content Analysis', subtitle: 'Distribution, channel efficiency, and tracked content' },
-        ideas: { title: 'Opportunities & Ideas', subtitle: 'Evidence, creative hypotheses, and experiments to plan' },
+        executive: { title: 'Marketing Analysis', subtitle: 'Overall performance, trends, content status, and opportunities in one report' },
         settings: {
           title: 'Brand Settings',
           subtitle: 'គ្រប់គ្រងឈ្មោះ Brand កូដកាត់ (Shortcut Code) Category និងពណ៌សម្គាល់'
@@ -1372,7 +1366,7 @@
       document.getElementById('header-view-title').textContent = meta[viewName].title;
       document.getElementById('header-view-subtitle').textContent = meta[viewName].subtitle;
 
-      ['overview', 'matrix', 'competitor', 'settings', 'executive', 'trends', 'channels', 'ideas'].forEach(v => {
+      ['overview', 'matrix', 'competitor', 'settings', 'executive'].forEach(v => {
         const sec = document.getElementById(`view-${v}`);
         const btn = document.getElementById(`nav-btn-${v}`);
         if (v === viewName) {
@@ -3487,7 +3481,7 @@
       window.addEventListener('message', (event) => {
         if (event.source !== window.parent || event.data?.type !== 'content-pulse:select-view') return;
         const view = event.data.view;
-        if (view !== currentView && ['overview', 'matrix', 'competitor', 'settings', 'executive', 'trends', 'channels', 'ideas'].includes(view)) {
+        if (view !== currentView && ['overview', 'matrix', 'competitor', 'settings', 'executive'].includes(view)) {
           switchView(view, false);
         }
       });

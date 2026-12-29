@@ -56,9 +56,9 @@ test('performance ignores other platforms, page types, and weeks, and handles ze
   assert.equal(vm.runInContext("classifyVideoPerformance(target, Array.from({length:5},()=>({...target, views:0}))).label", context), 'No positive benchmark');
 });
 
-test('all four analysis routes render an empty-data state without a chart provider', () => {
+test('consolidated marketing analysis renders all templates without duplicated pages or unavailable panels', () => {
   for (const template of ['studio', 'editorial', 'signal']) {
-  for (const view of ['executive', 'trends', 'channels', 'ideas']) {
+  for (const view of ['executive']) {
     const nodes = new Map();
     const node = id => {
       if (!nodes.has(id)) nodes.set(id, { innerHTML: '' });
@@ -81,6 +81,10 @@ test('all four analysis routes render an empty-data state without a chart provid
     assert.match(node(`view-${view}`).innerHTML, /cumulative snapshots/);
     assert.ok(node(`view-${view}`).innerHTML.includes(`an-template-${template}`));
     assert.match(node(`view-${view}`).innerHTML, /Dashboard template/);
+    assert.match(node(`view-${view}`).innerHTML, /Current opportunity analysis/);
+    assert.match(node(`view-${view}`).innerHTML, /Own vs competitor · page type comparison/);
+    assert.doesNotMatch(node(`view-${view}`).innerHTML, /Audience & sentiment/);
+    assert.doesNotMatch(node(`view-${view}`).innerHTML, /<th>Activity status<\/th>/);
   }
   }
 });
