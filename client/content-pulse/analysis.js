@@ -639,7 +639,16 @@ function renderAnalysisPages() {
       <article class="an-card an-formats-card"><div class="an-panel-head"><div><h3>Content Formats · Competitor</h3><p>Competitor posts, total views &amp; share of views</p></div><div class="an-trend-controls">${fmtToggle}<span class="an-tag competitor">Competitor</span></div></div>${buildFormatTable(compVideos, compViewsTotal)}</article>
     </div>
     <article class="an-card an-assets-panel"><div class="an-panel-head"><div><h3>${'Top performing campaign posts'}</h3><p>All ${videos.length} active videos ranked by views${disabledCount ? ` · ${disabledCount} disabled` : ''} · Scroll to view all</p></div><div class="an-controls">${disabledCount ? `<button class="an-link-button" onclick="showDisabledPosts=!showDisabledPosts;renderAnalysisPages()">${showDisabledPosts?'Hide disabled':'Show disabled ('+disabledCount+')'}</button>` : ''}</div></div>${analysisTable(allMatching)}</article>`;
-  const pageTypeCard = `<article class="an-card"><h3>Page type efficiency</h3><p>Average recorded views per video by channel</p>${efficiency.map((r,i)=>`<div class="an-efficiency-row"><div><strong>${escapeVideoText(r.label)}</strong><b>${r.videos ? formatViews(r.average) : '—'}</b></div><progress max="${maxAverage}" value="${r.average}" style="--an-bar-color:${colors[i%colors.length]}"></progress><small>${r.videos} tracked videos</small></div>`).join('')}</article>`;
+  const buildPageTypeCard = (list, title, sourceKind, badgeText) => {
+    const grp = analysisGroup(list, 'channel');
+    const eff = CHANNELS.map(channel => {
+      const row = grp.find(g => g.label === channel.label);
+      return { label: channel.label, videos: row?.videos || 0, measured: row?.measured || 0, average: row?.measured ? Math.round(row.views / row.measured) : 0 };
+    }).sort((a, b) => b.average - a.average);
+    const maxAvg = Math.max(1, ...eff.map(r => r.average));
+    return `<article class="an-card"><div class="an-panel-head"><div><h3>${title}</h3><p>Average recorded views per video by channel</p></div><span class="an-tag ${sourceKind}">${badgeText}</span></div>${eff.map((r, i) => `<div class="an-efficiency-row"><div><strong>${escapeVideoText(r.label)}</strong><b>${r.videos ? formatViews(r.average) : '—'}</b></div><progress max="${maxAvg}" value="${r.average}" style="--an-bar-color:${colors[i % colors.length]}"></progress><small>${r.videos} tracked videos</small></div>`).join('')}</article>`;
+  };
+  const pageTypeCard = `<div class="an-mid-bento">${buildPageTypeCard(ownVideos, 'Page type efficiency · Own', 'own', 'Own')}${buildPageTypeCard(compVideos, 'Page type efficiency · Competitor', 'competitor', 'Competitor')}</div>`;
   root.innerHTML = `<div class="an-report-template an-template-${templateKey}">${toolbar+stats+content+pageTypeCard}</div>`;
 
   function donut(id, labels, values) {
