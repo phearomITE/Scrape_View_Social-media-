@@ -154,40 +154,6 @@ function SidebarContent({
           ))}
         </div>
 
-        {/* Compact Channel Mix Mini-Card */}
-        {!collapsed && (
-          <div className="mt-3 rounded-xl border border-slate-200/80 bg-white/80 p-2.5 dark:border-white/[0.08] dark:bg-white/[0.03]">
-            <div className="flex items-center justify-between text-[10px] font-bold text-slate-700 dark:text-slate-200">
-              <span title="All saved Link Extractor posts; separate from ContentPulse videos">Link Extractor Mix</span>
-              <span className="font-mono-num text-slate-400">{totalPosts}</span>
-            </div>
-            <div className="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
-              <div
-                className="bg-teal-500 transition-all duration-500"
-                style={{ width: `${(ttCount / denom) * 100}%` }}
-              />
-              <div
-                className="bg-[#c8102e] transition-all duration-500"
-                style={{ width: `${(ytCount / denom) * 100}%` }}
-              />
-              <div
-                className="bg-blue-500 transition-all duration-500"
-                style={{ width: `${(fbCount / denom) * 100}%` }}
-              />
-            </div>
-            <div className="mt-1.5 flex items-center justify-between font-mono-num text-[9.5px] font-semibold text-slate-500 dark:text-slate-400">
-              <span className="flex items-center gap-0.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-teal-500" /> TT {ttCount}
-              </span>
-              <span className="flex items-center gap-0.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#c8102e]" /> YT {ytCount}
-              </span>
-              <span className="flex items-center gap-0.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-blue-500" /> FB {fbCount}
-              </span>
-            </div>
-          </div>
-        )}
         <nav aria-label="ContentPulse" className="mt-3 space-y-1">
           {collapsed ? (
             <button
