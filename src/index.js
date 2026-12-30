@@ -197,12 +197,16 @@ export default {
 
       const resolveActiveUser = async () => {
         const authed = await getSessionUser(env.DB, request);
-        if (authed) return authed;
+        const allowedDomain = String(env.ALLOWED_SIGNIN_DOMAIN || '').trim().toLowerCase().replace(/^@/, '');
+        if (authed) {
+          if (allowedDomain && !normalizeEmail(authed.email).endsWith(`@${allowedDomain}`)) return null;
+          return authed;
+        }
         const defaultEmail = normalizeEmail(env.DASHBOARD_ADMIN_EMAIL);
         if (env.REQUIRE_AUTH !== 'true' && isValidEmail(defaultEmail)) {
           return {
             email: defaultEmail,
-            displayName: 'Phearomkhra',
+            displayName: 'Phearom Ra',
             role: 'Admin'
           };
         }

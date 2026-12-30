@@ -203,7 +203,18 @@ export async function ensureDashboardAccessTable(db) {
   )`).run();
 }
 
+export function isAllowedDomain(email, env) {
+  const domain = String(env?.ALLOWED_SIGNIN_DOMAIN || '').trim().toLowerCase().replace(/^@/, '');
+  if (!domain) return true;
+  const normalized = normalizeEmail(email);
+  return isValidEmail(normalized) && normalized.endsWith(`@${domain}`);
+}
+
 async function canSignIn(db, email, env) {
+  const domain = String(env?.ALLOWED_SIGNIN_DOMAIN || '').trim().toLowerCase().replace(/^@/, '');
+  if (domain) {
+    return isAllowedDomain(email, env);
+  }
   if (!env.DASHBOARD_ADMIN_EMAIL || isDashboardAdmin(email, env)) return true;
   await ensureDashboardAccessTable(db);
   return Boolean(await db.prepare(
@@ -227,7 +238,10 @@ export async function requestEmailCode(db, rawEmail, env) {
 
   await ensureAuthTables(db);
 
-  if (!await canSignIn(db, email, env)) return { error: 'Ask your dashboard admin to add your email.', status: 403 };
+  if (!await canSignIn(db, email, env)) {
+    const domain = String(env?.ALLOWED_SIGNIN_DOMAIN || '').trim().toLowerCase().replace(/^@/, '');
+    return { error: domain ? `Only @${domain} email addresses are allowed to sign in.` : 'Ask your dashboard admin to add your email.', status: 403 };
+  }
 
   // Invalidate any previous unused codes for this email
   await db
@@ -271,7 +285,10 @@ export async function verifyEmailCode(db, rawEmail, rawCode, env = {}) {
   await ensureAuthTables(db);
   await ensureDashboardAccessTable(db);
 
-  if (!await canSignIn(db, email, env)) return { error: 'Ask your dashboard admin to add your email.', status: 403 };
+  if (!await canSignIn(db, email, env)) {
+    const domain = String(env?.ALLOWED_SIGNIN_DOMAIN || '').trim().toLowerCase().replace(/^@/, '');
+    return { error: domain ? `Only @${domain} email addresses are allowed to sign in.` : 'Ask your dashboard admin to add your email.', status: 403 };
+  }
 
   const row = await db
     .prepare(

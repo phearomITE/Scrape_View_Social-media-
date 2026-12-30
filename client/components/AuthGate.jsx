@@ -33,11 +33,17 @@ export default function AuthGate({ theme, onToggleTheme, onAuthenticated }) {
     return () => clearInterval(t);
   }, [cooldown]);
 
+  const ALLOWED_DOMAIN = 'chipmongfoodbev.com';
+
   const handleRequestCode = async (e) => {
     if (e) e.preventDefault();
     const cleaned = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleaned)) {
-      setError('Please enter a valid email address (any email provider is allowed).');
+      setError(`Please enter a valid @${ALLOWED_DOMAIN} email address.`);
+      return;
+    }
+    if (!cleaned.endsWith(`@${ALLOWED_DOMAIN}`)) {
+      setError(`Only @${ALLOWED_DOMAIN} email addresses are allowed to sign in.`);
       return;
     }
     setLoading(true);
@@ -46,12 +52,18 @@ export default function AuthGate({ theme, onToggleTheme, onAuthenticated }) {
       const res = await requestAuthCode(cleaned);
       setEmail(res.email || cleaned);
       setDeliveryInfo(res);
+      if (res.instantCode) {
+        const verified = await verifyAuthCode(res.email || cleaned, res.instantCode);
+        if (verified.token) setStoredAuthToken(verified.token);
+        onAuthenticated(verified.user, { signInAlertSent: Boolean(verified.signInAlertSent) });
+        return;
+      }
       setDigits(['', '', '', '', '', '']);
       setStep('code');
       setCooldown(45);
       setTimeout(() => inputRefs.current[0]?.focus(), 120);
     } catch (err) {
-      setError(err.message || 'Could not send verification code.');
+      setError(err.message || 'Could not sign in.');
     } finally {
       setLoading(false);
     }
@@ -195,7 +207,7 @@ export default function AuthGate({ theme, onToggleTheme, onAuthenticated }) {
                     Sign in with Email
                   </h1>
                   <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                    Enter any email address (Gmail, Outlook, Yahoo, or corporate). We will generate a 6-digit verification code.
+                    Enter your authorized Chip Mong FoodBev email address to access the dashboard.
                   </p>
                 </div>
 
@@ -214,7 +226,7 @@ export default function AuthGate({ theme, onToggleTheme, onAuthenticated }) {
                         setEmail(e.target.value);
                         if (error) setError('');
                       }}
-                      placeholder="analyst@example.com"
+                      placeholder="phearom.ra@chipmongfoodbev.com"
                       className="w-full rounded-xl border border-slate-200/90 bg-slate-50/70 py-3 pl-10 pr-4 text-sm font-medium text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#008037] focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:focus:bg-white/[0.07]"
                     />
                   </div>
@@ -235,11 +247,11 @@ export default function AuthGate({ theme, onToggleTheme, onAuthenticated }) {
                   {loading ? (
                     <>
                       <RefreshCw className="h-4 w-4 animate-spin" />
-                      Generating Code…
+                      Signing In…
                     </>
                   ) : (
                     <>
-                      Continue with Verification Code
+                      Sign In
                       <ArrowRight className="h-4 w-4" />
                     </>
                   )}
@@ -248,7 +260,7 @@ export default function AuthGate({ theme, onToggleTheme, onAuthenticated }) {
                 <div className="flex items-center justify-between pt-2 text-[11px] text-slate-400 dark:text-slate-500">
                   <span className="flex items-center gap-1.5">
                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                    All email providers allowed
+                    @chipmongfoodbev.com only
                   </span>
                   <span>30-day secure session</span>
                 </div>
