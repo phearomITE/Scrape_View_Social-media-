@@ -628,7 +628,6 @@ function renderAnalysisPages() {
     }).join('') || '<tr><td colspan="4" class="an-empty">No tracked posts in this selection.</td></tr>'}</tbody></table></div>`;
   };
   const fmtToggle = `<div class="an-seg-toggle" role="group" aria-label="Format view"><button type="button" class="${analysisFormatLayer==='creative'?'is-active':''}" onclick="setAnalysisFormatLayer('creative')">Creative</button><button type="button" class="${analysisFormatLayer==='platform'?'is-active':''}" onclick="setAnalysisFormatLayer('platform')">Platform</button></div>`;
-  const audienceCard = renderAudienceSentimentCard();
   const content = `<article class="an-card an-trend-panel"><div class="an-panel-head"><div><h3>Weekly video performance trend</h3><p>Cumulative recorded views · ${analysisWeeks} weeks · source filter only</p></div><select class="an-chip" aria-label="Trend comparison window" onchange="setAnalysisWeeks(this.value)">${[6,7,10].map(n=>`<option value="${n}" ${analysisWeeks===n?'selected':''}>${n} weeks</option>`).join('')}</select></div><div class="an-chart an-chart-wide"><canvas id="an-trend-chart" aria-label="Recorded views by activity week" role="img"></canvas></div><div id="an-trend-summary" class="an-chart-footer"></div></article>
     ${scorecardCard}
     <div class="an-mid-bento">
@@ -641,7 +640,7 @@ function renderAnalysisPages() {
     </div>
     <article class="an-card an-assets-panel"><div class="an-panel-head"><div><h3>${'Top performing campaign posts'}</h3><p>All ${videos.length} active videos ranked by views${disabledCount ? ` · ${disabledCount} disabled` : ''} · Scroll to view all</p></div><div class="an-controls">${disabledCount ? `<button class="an-link-button" onclick="showDisabledPosts=!showDisabledPosts;renderAnalysisPages()">${showDisabledPosts?'Hide disabled':'Show disabled ('+disabledCount+')'}</button>` : ''}</div></div>${analysisTable(allMatching)}</article>`;
   const pageTypeCard = `<article class="an-card"><h3>Page type efficiency</h3><p>Average recorded views per video by channel</p>${efficiency.map((r,i)=>`<div class="an-efficiency-row"><div><strong>${escapeVideoText(r.label)}</strong><b>${r.videos ? formatViews(r.average) : '—'}</b></div><progress max="${maxAverage}" value="${r.average}" style="--an-bar-color:${colors[i%colors.length]}"></progress><small>${r.videos} tracked videos</small></div>`).join('')}</article>`;
-  root.innerHTML = `<div class="an-report-template an-template-${templateKey}">${toolbar+stats+content}<div class="an-bottom-grid-2">${audienceCard+pageTypeCard}</div></div>`;
+  root.innerHTML = `<div class="an-report-template an-template-${templateKey}">${toolbar+stats+content+pageTypeCard}</div>`;
 
   function donut(id, labels, values) {
     if (!window.Chart) return;

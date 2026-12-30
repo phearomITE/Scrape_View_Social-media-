@@ -88,7 +88,7 @@ test('consolidated marketing analysis renders all templates without duplicated p
     assert.doesNotMatch(node(`view-${view}`).innerHTML, /Current opportunity analysis/);
     assert.doesNotMatch(node(`view-${view}`).innerHTML, /Own vs competitor · page type comparison/);
     assert.doesNotMatch(node(`view-${view}`).innerHTML, /View weekly comparison data/);
-    assert.match(node(`view-${view}`).innerHTML, /Audience &amp; Sentiment/);
+    assert.doesNotMatch(node(`view-${view}`).innerHTML, /Audience &amp; Sentiment/);
     assert.match(node(`view-${view}`).innerHTML, /Content Formats/);
     assert.doesNotMatch(node(`view-${view}`).innerHTML, /<th>Activity status<\/th>/);
   }
