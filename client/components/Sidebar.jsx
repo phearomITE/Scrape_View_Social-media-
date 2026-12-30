@@ -3,8 +3,6 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   Radar,
   ChartNoAxesCombined,
-  FileText,
-  Users,
   X,
   PanelLeftClose,
   PanelLeftOpen
@@ -16,9 +14,7 @@ const NAV_GROUPS = [
   {
     label: 'Workspace',
     items: [
-      { id: 'scraper', label: 'Link Extractor', icon: Radar },
-      { id: 'reports', label: 'Executive Reports', icon: FileText },
-      { id: 'users', label: 'User Management', icon: Users }
+      { id: 'scraper', label: 'Link Extractor', icon: Radar }
     ]
   }
 ];

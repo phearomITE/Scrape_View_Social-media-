@@ -67,7 +67,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState(() => {
     let saved;
     try { saved = sessionStorage.getItem('dashboard-page'); } catch {}
-    return ['scraper', 'reports', 'users', 'contentPulse'].includes(saved) ? saved : 'contentPulse';
+    return ['scraper', 'contentPulse'].includes(saved) ? saved : 'contentPulse';
   });
   const [contentPulseView, setContentPulseView] = useState(() => {
     let saved;
@@ -669,8 +669,6 @@ export default function App() {
               </motion.div>
             )}
 
-            {activeTab === 'reports' && <DashboardUsagePage key="reports" />}
-            {activeTab === 'users' && user?.isAdmin && <DashboardUsagePage key="users" manage />}
           </AnimatePresence>
         </main>
       </div>
