@@ -662,16 +662,14 @@
             <table class="cp-table cp-matrix cp-competitors w-full text-left" role="table">
               <thead>
                 <tr class="bg-[#116149] text-white text-xs font-semibold tracking-wide">
-<th class="py-3 px-3">#</th>
-<th class="py-3 px-3">Brand</th>
-<th class="py-3 px-3">Name</th>
-<th class="py-3 px-3">Event &amp; location</th>
-<th class="py-3 px-3">Category / Status</th>
-<th class="py-3 px-3">Brand Page</th>
-<th class="py-3 px-3">Artist / KOL</th>
-<th class="py-3 px-3">Admin Page</th>
-<th class="py-3 px-3">Ghost Account</th>
-<th class="py-3 px-3">Notes &amp; actions</th>
+                  <th class="py-3 px-4 w-40">សប្តាហ៍ (Week)</th>
+                  <th class="py-3 px-4 w-44">ក្រុមហ៊ុន / Brand ដៃគូ</th>
+                  <th class="py-3 px-4 min-w-[200px]">កម្មវិធី / យុទ្ធនាការ</th>
+                  <th class="py-3 px-3">Brand Page</th>
+                  <th class="py-3 px-3">Artist / KOL</th>
+                  <th class="py-3 px-3">Admin Page</th>
+                  <th class="py-3 px-3">Ghost Account</th>
+                  <th class="py-3 px-4 min-w-[190px]">ការវិភាគ (Insights)</th>
                 </tr>
               </thead>
               <tbody id="competitor-table-body" class="divide-y divide-slate-200/80 text-xs sm:text-[13px]">
@@ -1034,12 +1032,7 @@
 
       <form id="competitor-form" onsubmit="saveCompetitorEntry(event)" class="p-6 space-y-4">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <label class="text-xs font-semibold">Name (assigned person)<input id="comp-assigned-name" maxlength="120" class="mt-1 w-full border border-slate-200 rounded-lg p-2" /></label>
-          <label class="text-xs font-semibold">Category<select id="comp-category" class="mt-1 w-full border border-slate-200 rounded-lg p-2"></select></label>
-          <label class="text-xs font-semibold">Status<select id="comp-status" class="mt-1 w-full border border-slate-200 rounded-lg p-2"><option value="scheduled">Scheduled</option><option value="confirmed">Confirmed</option><option value="tentative">TBC</option><option value="cancelled">Cancelled</option><option value="delayed">Delayed</option></select></label>
-        </div>
-        <div>
+          <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">កាលបរិច្ឆេទសកម្មភាព (Activity Date) *</label>
             <input type="date" id="comp-date" required class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-amber-600 font-semibold" />
           </div>
@@ -2434,21 +2427,46 @@
 
       const tbody = document.getElementById('competitor-table-body');
       if (comps.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="10" class="py-10 text-center text-slate-400">មិនទាន់មានទិន្នន័យដៃគូប្រកួតប្រជែងសម្រាប់សប្តាហ៍ ឬ Brand នេះទេ</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-slate-400">មិនទាន់មានទិន្នន័យដៃគូប្រកួតប្រជែងសម្រាប់សប្តាហ៍ ឬ Brand នេះទេ</td></tr>`;
       } else {
-        tbody.innerHTML = comps.map((c, index) => {
+        tbody.innerHTML = comps.map(c => {
           const t = getEntityTotals(c.videos);
           const wMeta = getWeekMetadata(c.weekKey);
           const cbMeta = getCompBrandMeta(c.brand);
           return `
-            <tr class="cp-event-row align-top">
-              <td class="tabular-nums font-bold text-slate-500">${index + 1}</td>
-              <td><span class="inline-flex rounded-lg bg-amber-50 border border-amber-200 px-2 py-1 text-xs font-bold" title="${escapeVideoText(c.brand)}">${escapeVideoText(cbMeta.code)}</span></td>
-              <td class="cp-matrix-name" data-label="Name">${escapeVideoText(c.assignedName || '—')}</td>
-              <td><div class="font-bold text-slate-900">${escapeVideoText(c.campaign)}</div><div class="text-slate-500">${escapeVideoText(c.location || '—')}</div><div class="text-slate-500">${escapeVideoText(c.activityDate || wMeta.shortRange)}</div><div class="text-emerald-800 font-semibold">${formatExact(t.totalViews)} views · ${t.totalVideos} videos</div></td>
-              <td><span class="inline-block rounded-full bg-purple-50 text-purple-800 px-2 py-1">${escapeVideoText(c.category || 'Uncategorized')}</span><div class="mt-1 text-xs text-emerald-800">Status: ${escapeVideoText(EVENT_STATUS_LABELS[c.status] || 'Scheduled')}</div></td>
-              ${CHANNELS.map(channel => `<td class="cp-channel-cell" data-label="${channel.label}">${renderChannelCellPreview('competitor', c.id, c.videos, channel.key)}</td>`).join('')}
-              <td><div class="text-slate-500">${escapeVideoText(c.notes || '')}</div><div class="flex gap-1 mt-1"><button type="button" data-id="${escapeVideoText(c.id)}" onclick="openCompetitorModal(this.dataset.id)" class="p-1.5 rounded-lg bg-slate-100" aria-label="Edit competitor activity"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button><button type="button" data-id="${escapeVideoText(c.id)}" onclick="deleteCompetitorEntry(this.dataset.id)" class="p-1.5 rounded-lg bg-slate-100" aria-label="Delete competitor activity"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></div></td>
+            <tr class="cp-event-row hover:bg-slate-50/80 transition align-top">
+              <td class="py-3.5 px-4 tabular-nums">
+                <span class="font-bold text-slate-800 block">${wMeta.label} (${wMeta.year})</span>
+                <span class="text-[11px] text-slate-500">${c.activityDate || wMeta.shortRange}</span>
+              </td>
+              <td class="py-3.5 px-4">
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-50/80 border border-amber-200/80 font-bold text-slate-900 text-xs">
+                  <span class="w-2 h-2 rounded-full" style="background-color: ${cbMeta.color}"></span>
+                  <span>[${cbMeta.code}] ${escapeVideoText(c.brand)}</span>
+                </div>
+                <span class="block text-[10px] text-slate-400 mt-1">${cbMeta.category || 'Beer'}</span>
+              </td>
+              <td class="py-3.5 px-4">
+                <div class="font-bold text-slate-900">${escapeVideoText(c.campaign)}</div>
+                <div class="mt-1 text-xs font-semibold text-emerald-800">${formatExact(t.totalViews)} views · ${t.totalVideos} videos</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">${escapeVideoText(c.location || '-')}</div>
+              </td>
+              ${CHANNELS.map(channel => `<td class="cp-channel-cell" data-label="${channel.label}">
+                ${renderChannelCellPreview('competitor', c.id, c.videos, channel.key)}
+              </td>`).join('')}
+              <td class="py-3.5 px-4 text-xs text-slate-600">
+                <div class="flex items-start justify-between gap-2">
+                  <span>${escapeVideoText(c.notes || '-')}</span>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" data-id="${escapeVideoText(c.id)}" onclick="openCompetitorModal(this.dataset.id)" class="p-1 text-slate-400 hover:text-emerald-700 cursor-pointer" title="កែប្រែ">
+                      <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button type="button" data-id="${escapeVideoText(c.id)}" onclick="deleteCompetitorEntry(this.dataset.id)" class="p-1 text-slate-400 hover:text-rose-600 cursor-pointer" title="លុប">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </div>
+              </td>
             </tr>
           `;
         }).join('');
@@ -3403,16 +3421,12 @@
 
       document.getElementById('competitor-form').reset();
       const existing = appState.competitors.find(item => item.id === editId);
-      document.getElementById('comp-category').replaceChildren(new Option('Uncategorized', ''), ...appState.categories.map(value => new Option(value, value)));
       document.getElementById('comp-date').value = existing?.activityDate || getCambodiaDate();
       if (existing) {
         document.getElementById('comp-brand').value = existing.brand;
         document.getElementById('comp-campaign').value = existing.campaign || '';
         document.getElementById('comp-location').value = existing.location || '';
         document.getElementById('comp-notes').value = existing.notes || '';
-        document.getElementById('comp-assigned-name').value = existing.assignedName || '';
-        document.getElementById('comp-category').value = existing.category || '';
-        document.getElementById('comp-status').value = existing.status || 'scheduled';
       }
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -3430,9 +3444,6 @@
       const newComp = {
         ...existing,
         id: existing?.id || 'comp-' + Date.now(),
-        assignedName: document.getElementById('comp-assigned-name').value.trim(),
-        category: document.getElementById('comp-category').value,
-        status: document.getElementById('comp-status').value,
         weekKey: getDateWeekKey(document.getElementById('comp-date').value),
         activityDate: document.getElementById('comp-date').value,
         brand: document.getElementById('comp-brand').value,
