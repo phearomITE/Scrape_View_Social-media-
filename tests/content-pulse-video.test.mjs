@@ -106,3 +106,40 @@ test('Competitor marketing analysis uses SEA-LION and Khmer instructions', async
   assert.match((await response.json()).summary, /លទ្ធផល/);
   assert.equal(inferenceCalls, 1);
 });
+
+test('FREE_YT_TT_SCRAPE scrapes YouTube and TikTok free (0 ScrapeCreators calls) and pays only for Facebook', async (t) => {
+  let scCalls = 0;
+  t.mock.method(globalThis, 'fetch', async (target) => {
+    const u = String(target);
+    if (u.startsWith('https://api.scrapecreators.com')) {
+      scCalls++;
+      return Response.json({ success: true, view_count: 999, author: { name: 'FB Page' } });
+    }
+    if (u.includes('youtube.com/watch')) {
+      return new Response('<html><script>var ytInitialPlayerResponse={"videoDetails":{"viewCount":"12345","author":"YT Free","title":"Test YT"}};</script></html>', { status: 200 });
+    }
+    if (u.includes('tikwm.com/api')) {
+      return Response.json({ data: { play_count: 54321, digg_count: 100, comment_count: 10, share_count: 5, collect_count: 2, author: { nickname: 'TT Free' }, title: 'Test TT', create_time: 1735500000 } });
+    }
+    return new Response('<html></html>', { status: 200 });
+  });
+  const env = { DB: db, SCRAPECREATORS_API_KEY: 'fixture-key', FREE_YT_TT_SCRAPE: 'true' };
+
+  const ytRes = await worker.fetch(request('https://youtu.be/dQw4w9WgXcQ'), env);
+  assert.equal(ytRes.status, 200);
+  const yt = await ytRes.json();
+  assert.equal(yt.views, 12345);
+  assert.equal(yt.scrapeSource, 'free_youtube');
+  assert.equal(scCalls, 0);
+
+  const ttRes = await worker.fetch(request('https://vt.tiktok.com/ZSthaP1FT/'), env);
+  assert.equal(ttRes.status, 200);
+  const tt = await ttRes.json();
+  assert.equal(tt.views, 54321);
+  assert.equal(tt.scrapeSource, 'free_tiktok');
+  assert.equal(scCalls, 0);
+
+  const fbRes = await worker.fetch(request('https://www.facebook.com/reel/4524710794449506/'), env);
+  assert.equal(fbRes.status, 200);
+  assert.equal(scCalls, 1);
+});

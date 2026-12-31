@@ -482,6 +482,42 @@ async function scrapeTikTok(classified) {
     note = `Fetch warning: ${err.message}`;
   }
 
+  // Free TikWM public metadata fallback when TikTok edge HTML withholds view counters (0 paid credits)
+  if (!parsedData.parsed) {
+    try {
+      const tikwmRes = await safeFetch(
+        `https://www.tikwm.com/api/?url=${encodeURIComponent(finalUrl)}`,
+        { headers: { Accept: 'application/json', 'User-Agent': BROWSER_UA } },
+        10000
+      );
+      if (tikwmRes.ok) {
+        const tikwm = await tikwmRes.json().catch(() => null);
+        const d = tikwm?.data;
+        if (d && Number.isFinite(Number(d.play_count)) && Number(d.play_count) >= 0) {
+          parsedData.views = Number(d.play_count) || 0;
+          parsedData.likes = Number(d.digg_count) || 0;
+          parsedData.comments = Number(d.comment_count) || 0;
+          parsedData.shares = Number(d.share_count) || 0;
+          parsedData.saves = Number(d.collect_count) || 0;
+          if (!parsedData.creator) {
+            parsedData.creator = String(d.author?.nickname || d.author?.unique_id || '').trim();
+          }
+          if (!parsedData.caption) {
+            parsedData.caption = String(d.title || '').slice(0, 260);
+          }
+          if (!parsedData.postedAt && d.create_time) {
+            parsedData.postedAt = normalizePostedAt(d.create_time);
+          }
+          parsedData.parsed = true;
+          source = 'free_tiktok';
+          note = 'Extracted free via public TikTok metadata (0 paid credits)';
+        }
+      }
+    } catch {
+      // ignore and continue to oEmbed / fallback
+    }
+  }
+
   // Enrich with official TikTok oEmbed API (always reliable for creator & title/caption)
   if (!parsedData.creator || !parsedData.caption) {
     try {
@@ -1913,6 +1949,32 @@ export async function scrapeViaScrapeCreators(classified, { apiKey, videoMetrics
   }
 }
 
+export async function scrapeFreeVideoMetrics(classified, env = {}) {
+  if (!classified?.valid) return null;
+  if (classified.platform !== 'youtube' && classified.platform !== 'tiktok') return null;
+  const raw = classified.platform === 'youtube'
+    ? await scrapeYouTube(classified, env)
+    : await scrapeTikTok(classified, env);
+  if (!raw || raw.error) return null;
+  const hasRealStats = classified.platform === 'youtube'
+    ? raw.views > 0 || raw.scrapeSource === 'youtube_api_v3'
+    : raw.scrapeSource !== 'oembed_partial' && raw.views >= 0;
+  if (!hasRealStats) return null;
+  return {
+    platform: raw.platform,
+    views: Number(raw.views) || 0,
+    likes: Number.isFinite(raw.likes) ? raw.likes : null,
+    comments: Number.isFinite(raw.comments) ? raw.comments : null,
+    shares: raw.platform === 'tiktok' && Number.isFinite(raw.shares) ? raw.shares : null,
+    saves: raw.platform === 'tiktok' && Number.isFinite(raw.saves) ? raw.saves : null,
+    postedAt: raw.postedAt || '',
+    creator: String(raw.creator || '').trim().slice(0, 160),
+    caption: String(raw.caption || '').trim().slice(0, 260),
+    scrapeSource: raw.platform === 'youtube' ? 'free_youtube' : 'free_tiktok',
+    scrapedAt: raw.scrapedAt || new Date().toISOString()
+  };
+}
+
 export async function scrapeUrl(rawUrl, { env = {}, provider = 'live', brightData = {}, onCredits } = {}) {
   const classified = classifyUrl(rawUrl);
   if (!classified || !classified.valid) {
@@ -1921,6 +1983,29 @@ export async function scrapeUrl(rawUrl, { env = {}, provider = 'live', brightDat
       url: rawUrl,
       message: 'Unsupported URL. Only TikTok, Facebook, and YouTube links are supported.'
     };
+  }
+
+  // Free-first routing for YouTube & TikTok (pay ScrapeCreators only for Facebook)
+  if (
+    env.FREE_YT_TT_SCRAPE === 'true' &&
+    provider === 'scrapecreators' &&
+    (classified.platform === 'youtube' || classified.platform === 'tiktok')
+  ) {
+    const freeRes = classified.platform === 'youtube'
+      ? await scrapeYouTube(classified, env)
+      : await scrapeTikTok(classified, env);
+    const freeOk = freeRes && !freeRes.error && (
+      classified.platform === 'youtube'
+        ? freeRes.views > 0 || freeRes.scrapeSource === 'youtube_api_v3'
+        : freeRes.scrapeSource !== 'oembed_partial'
+    );
+    if (freeOk) {
+      return {
+        ...freeRes,
+        scrapeSource: classified.platform === 'youtube' ? 'free_youtube' : 'free_tiktok',
+        scrapeNote: `Extracted free (0 paid credits)`
+      };
+    }
   }
 
   const scKey = String(env.SCRAPECREATORS_API_KEY || '').trim();

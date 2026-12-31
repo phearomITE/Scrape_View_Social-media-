@@ -7,7 +7,8 @@
   "vars": {
     "DASHBOARD_ADMIN_EMAIL": "phearom.ra@chipmongfoodbev.com",
     "ALLOWED_SIGNIN_DOMAIN": "chipmongfoodbev.com",
-    "REQUIRE_AUTH": "true"
+    "REQUIRE_AUTH": "true",
+    "FREE_YT_TT_SCRAPE": "true"
   },
   "observability": {
     "enabled": true

@@ -7,6 +7,7 @@ import { generateMarketingAnalysis, DEFAULT_MARKETING_MODEL } from './marketing-
 import {
   classifyUrl,
   scrapeUrl,
+  scrapeFreeVideoMetrics,
   scrapeViaScrapeCreators,
   triggerBrightDataBatch,
   pollBrightDataSnapshot,
@@ -406,6 +407,14 @@ export default {
         if (!video?.valid || !['http:', 'https:'].includes(video.parsed.protocol) ||
             video.parsed.username || video.parsed.password || video.parsed.port) {
           return jsonResponse({ error: 'Enter a public Facebook, TikTok, YouTube, or Instagram link.' }, 400);
+        }
+
+        if (env.FREE_YT_TT_SCRAPE === 'true' && (video.platform === 'youtube' || video.platform === 'tiktok')) {
+          const freeMetrics = await scrapeFreeVideoMetrics(video, env);
+          if (freeMetrics) {
+            await recordLookups(env.DB, ownerEmail, 1);
+            return jsonResponse(freeMetrics);
+          }
         }
 
         const apiKey = env.SCRAPECREATORS_API_KEY?.trim();
