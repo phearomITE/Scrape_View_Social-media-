@@ -864,13 +864,8 @@ async function runSmartScrapeBatch(env, ownerEmail, urls, brightData = {}, fastO
       });
       continue;
     }
-    if (info.platform === 'tiktok') {
-      // TikTok: Live Edge first (0 credits, 1-2s), auto-fallback to ScrapeCreators -> Bright Data
-      fastCandidates.push({ rawUrl, platform: info.platform, primary: 'live' });
-    } else if (info.platform === 'youtube' && env.YOUTUBE_API_KEY) {
-      fastCandidates.push({ rawUrl, platform: info.platform, primary: 'live' });
-    } else if (hasScKey) {
-      // Facebook & YouTube: ScrapeCreators (1-3s instant!), auto-fallback to Bright Data if needed
+    if (hasScKey) {
+      // Paid ScrapeCreators directly for ALL platforms (TikTok, YouTube, Facebook) — 1-3s fast!
       fastCandidates.push({ rawUrl, platform: info.platform, primary: 'scrapecreators' });
     } else if (!hasBdKey) {
       fastCandidates.push({ rawUrl, platform: info.platform, primary: 'live' });

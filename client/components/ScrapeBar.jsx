@@ -26,7 +26,7 @@ const PLACEHOLDERS = {
 };
 
 const HINTS = {
-  all: 'Smart Fast Mode: TikTok scrapes in 1–2s (0 credits) · YouTube & Facebook in 1–3s via ScrapeCreators',
+  all: 'ScrapeCreators Active: TikTok, YouTube & Facebook scrape in 1–3s',
   tiktok: 'Fast TikTok Mode: 1–2s direct extraction (auto-fallback to ScrapeCreators / Bright Data if restricted)',
   youtube: 'YouTube Mode: 1–2s extraction of Views, Reactions, Comments & Channel Name for Videos and Shorts',
   facebook: 'Facebook Mode: 1–3s extraction of Reactions, Views, Comments & Shares via ScrapeCreators'
